@@ -28,7 +28,7 @@
           ink.custom_palette=window.COFdrawScience.groupPalette(view.palette).slice(0,8);
         }
         ink.element_scheme=spec.element_colors[view.palette]?view.palette:
-          ({cpk:'conventional',contrast:'deep_ink',petal:'jewel',mineral:'sea_glass',soft:'style_default'})[view.palette];
+          ({cpk:'conventional',contrast:'deep_ink',petal:'jewel',mineral:'sea_glass',soft:'style_default'})[view.palette]||'style_default';
       }
     }
     const style=scope==='viewer'&&['spacefill','halfspace','ballstick','envelope','depthmixed','mixed'].includes(view.representation)?

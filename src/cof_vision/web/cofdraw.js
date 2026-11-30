@@ -698,7 +698,7 @@ function drawStyleControls(){
     Object.assign(names,{linkage:'Terminal linkage (full)',aryl:'Adjacent aryl ring',hub:'Aromatic hub'});
   }
   const highlighted=['node_highlight','glow_outline','pastel_blocks'].includes(state.style);
-  const usesBlockColors=!crystal||highlighted||['depth_ink','reticular_depth','ring_fill','reticular_blocks','red_blue','bold_color'].includes(state.style);
+  const usesBlockColors=!crystal||highlighted||hasSpheres||['depth_ink','reticular_depth','ring_fill','reticular_blocks','red_blue','bold_color'].includes(state.style);
   function changed(key,value){
     state.styleOptions[key]=value;
     if(key==='palette')delete state.styleOptions.custom_palette;
@@ -710,6 +710,32 @@ function drawStyleControls(){
   for(const[key,label,values]of lists){if(crystal&&(key==='abbreviation_mode'||key==='edge_style'&&!window.COFdrawCrystalDesign.visible?.text?.includes('data-cut=')||(key==='palette'&&!usesBlockColors)))continue;const field=document.createElement("label");field.className="field";const span=document.createElement("span");span.textContent=label;const select=document.createElement("select");select.id=`style-${key}`;select.dataset.styleOption=key;for(const value of values)select.append(option(value,(key==='sphere_finish'&&value==='ink'?'Flat with outlines':names[value])||value.replaceAll('_',' ')));select.value=current[key];select.addEventListener("change",()=>changed(key,select.value));field.append(span,select);root.append(field);}
   const swatches=document.createElement('div');swatches.className='palette-swatches';
   for(const [name,colors] of Object.entries(spec.palette_colors||{})){const button=document.createElement('button');button.className='palette-swatch'+(name===current.palette?' selected':'');button.title=name.replaceAll('_',' ');button.setAttribute('aria-label',button.title+' palette');for(const color of colors){const i=document.createElement('i');i.style.background=color;button.append(i);}button.addEventListener('click',()=>{delete state.styleOptions.custom_palette;changed('palette',name);if(crystal){drawStyleControls();}else if(state.recipe&&!state.inputsDirty&&!state.jsonPending)render();else drawStyleControls();});swatches.append(button);}if(usesBlockColors)root.prepend(swatches);
+  if(hasSpheres){
+    const field=document.createElement('label');
+    field.className='field';
+    const treatments=$('reference-colors').cloneNode(true);
+    treatments.id='drawing-figure-colors';
+    treatments.value='';
+    treatments.addEventListener('change',()=>{
+      const key=treatments.value;
+      if(!key)return;
+      const opt=state.styleOptions;
+      opt.carbon_tone='style_default';
+      opt.element_scheme=key==='boron_oxygen'?key:'conventional';
+      opt.sphere_coloring=key==='rose_blue'?'component':'element';
+      if(key!=='cpk'){
+        opt.palette=key;
+        delete opt.custom_palette;
+      }
+      if(state.recipe&&!crystal)state.dirty=true;
+      sync();
+      drawStyleControls();
+      if(crystal)window.COFdrawCrystalDesign.redraw();
+      else if(state.recipe&&!state.inputsDirty&&!state.jsonPending)render();
+    });
+    field.append('Figure colors',treatments);
+    root.prepend(field);
+  }
   const custom=document.createElement('div');custom.className='custom-colors';const title=document.createElement('span');title.textContent='Your colors';custom.append(title);const selected=current.custom_palette||spec.palette_colors?.[current.palette]||['#167d9a','#ee796b','#6796b5','#cfb86d'];
   for(let i=0;i<(crystal?2:4);i++){const input=document.createElement('input');input.type='color';input.value=selected[i%selected.length];input.setAttribute('aria-label',`Custom building-block color ${i+1}`);input.addEventListener('input',()=>changed('custom_palette',[...custom.querySelectorAll('input')].map(x=>x.value)));custom.append(input);}if(usesBlockColors)root.append(custom);
   for(const[key,label,min,max,step]of[['font_scale','Label size',.6,1.6,.05],['bond_scale','Bond weight',.5,2.5,.1],['fill_opacity','Fill opacity',.05,.6,.05],['highlight_width','Highlight width',.5,2.5,.1],...(state.style==='glow_outline'?[['glow_strength','Glow softness',0,1,.05]]:[]),...(hasSpheres?[['sphere_scale','Sphere size',.5,1.6,.05]]:[]),...(hasLayers?[['layer_count','Illustrative layers',2,5,1],['layer_opacity','Back-layer opacity',.05,.7,.05],['layer_spacing','Layer separation',.015,.09,.005]]:[]),...(hasLayers||state.style==='perspective'?[['projection_tilt','Perspective tilt',0,65,1]]:[])]){

@@ -228,11 +228,12 @@
         groups.forEach(group=>group.removeAttribute('display'));
         const ns=svg.namespaceURI,defs=document.createElementNS(ns,'defs');
         const made=new Set(),finish=opt.sphere_finish||'studio';
-        const carbon={silver:'#c7ccce',graphite:'#90989c',warm:'#afa8a0'}[opt.carbon_tone]||'#a7afb3';
+        const sphereElements=(scheme==='conventional'?spec.molecular_elements:scheme&&scheme!=='style_default'?elementInk:spec.element_colors?.[opt.palette])||spec.molecular_elements||{};
+        const carbon={silver:'#c7ccce',graphite:'#90989c',warm:'#afa8a0'}[opt.carbon_tone]||sphereElements.C||'#989d9f';
         for(const atom of svg.querySelectorAll('[data-projected-sites] circle')){
           const el=atom.dataset.element;
           const blockIndex=['A','B','C'].indexOf(atom.dataset.block);
-          const color=opt.sphere_coloring==='component'&&blockIndex>=0?colors[blockIndex%colors.length]:el==='C'?carbon:elementInk[el]||spec.element_colors?.[opt.palette]?.[el]||spec.element_colors?.conventional?.[el]||'#aea7ad';
+          const color=opt.sphere_coloring==='component'&&blockIndex>=0?colors[blockIndex%colors.length]:el==='C'?carbon:sphereElements[el]||spec.molecular_elements?.[el]||'#aea7ad';
           const radius=(Number(atom.parentNode.dataset.radius)||(el==='H'?2.5:3.8))*(opt.sphere_scale||1);
           atom.setAttribute('r',radius);
           const key='projected-atom-'+color.slice(1);

@@ -117,7 +117,7 @@
     }
     if(!keepAppearance){
       $('viewer-axis').value='free';
-      $('viewer-color').value=['layer','stack'].includes(key)?'layer':['single','spotlight'].includes(key)||(key==='cell'&&networkIds.length>1)?'network':key==='blocknet'?'component':'element';
+      $('viewer-color').value=['layer','stack'].includes(key)?'layer':['single','spotlight'].includes(key)?'network':key==='blocknet'?'component':'element';
     }
     note.textContent=descriptions[key]+(drawOverlay?' Overlay: '+source.crystal_details.periodic_topology.kind.toLowerCase()+'.':'');
     window.dispatchEvent(new Event('cofdraw:crystal-scene'));
@@ -282,6 +282,7 @@
     recipe.value=buildNets.value;
     recipe.dispatchEvent(new Event('change'));
   };
+  window.addEventListener('cofdraw:figure-colors',()=>{if(isFigure)paint();});
   scene.addEventListener('change',selectScene);
   window.addEventListener('cofdraw:atomic-view',()=>{
     if(!source||tools.hidden)return;
@@ -324,7 +325,7 @@
     note.textContent=descriptions.cell;syncPackingControls('cell');
     if(lab.origin==='catalog-design'){
       viewer.hideHydrogen=true;$('viewer-hide-h').checked=true;
-      $('viewer-color').value=ids.length>1?'network':'element';viewer.draw();
+      viewer.draw();
       const previous=sceneChoices.get(source.structure);
       if(previous&&[...scene.options].some(o=>o.value===previous.key)){
         scene.value=previous.key;

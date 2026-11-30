@@ -98,15 +98,8 @@
   function details(container,data){const el=document.createElement('details'),summary=document.createElement('summary'),pre=document.createElement('pre');summary.textContent='Method, units, and diagnostics';pre.textContent=JSON.stringify(data,null,2);el.append(summary,pre);container.append(el);}
   function report(container,data,labels={}){container.replaceChildren();for(const [key,value] of Object.entries(data||{}))if(typeof value==='number'&&Number.isFinite(value))metric(container,labels[key]||key.replaceAll('_',' '),fmt(value,3));}
   function exportsFor(result){$('structure-exports').replaceChildren();for(const [ext,path] of Object.entries(result.downloads||{})){const b=document.createElement('button');b.className='button outline';b.textContent=ext.toUpperCase();b.addEventListener('click',()=>S.saveExport(path,ext));$('structure-exports').append(b);}if(result.viewer){const b=document.createElement('button');b.className='button outline';b.textContent='View PNG';b.addEventListener('click',async()=>{try{const data=$('structure-canvas').toDataURL('image/png');if(window.pywebview?.api?.save_image)await window.pywebview.api.save_image('COFdraw-3D-view.png',data);else{const a=document.createElement('a');a.href=data;a.download='COFdraw-3D-view.png';a.click();}}catch(e){status(e.message,true);}});$('structure-exports').append(b);}}
-  let automaticNetworkColor=false;
-  $('viewer-color').addEventListener('change',()=>{automaticNetworkColor=false;});
   function display(result,title,kind='periodic',parentLayer=null){
     if(kind!=='monomer')lastFramework={result,title,kind,parentLayer,key:signature(),extent:window.COFdrawExtent?.value};
-    if(result.structure?.provenance?.network_dimension===3&&$('viewer-color').value==='element'){
-      $('viewer-color').value='network';automaticNetworkColor=true;
-    }else if(automaticNetworkColor&&result.structure?.provenance?.network_dimension!==3){
-      $('viewer-color').value='element';automaticNetworkColor=false;
-    }
     comparisonParent=parentLayer;
     syncDisplayCells(result);
     currentStructure=result.structure||null;origin=kind;viewer.set(result.viewer||{atoms:[],bonds:[]});$('viewer-title').textContent=title;
@@ -384,7 +377,7 @@
     if(!spec||select.querySelector('optgroup'))return;
     const group=document.createElement('optgroup');group.label='Drawing palettes';
     for(const key of Object.keys(spec.palette_colors)){
-      if(spec.element_colors?.[key])group.append(new Option(key.replaceAll('_',' '),key));
+      if(spec.element_colors?.[key]||key==='rose_blue')group.append(new Option(key.replaceAll('_',' '),key));
     }
     select.append(group);
   }
@@ -400,14 +393,16 @@
     const spec=S.state.library?.style_controls||{},ink=drawingInk(),match=palette==='drawing';
     const groupColors=(match?(ink.custom_palette||spec.palette_colors?.[ink.palette||'classic']):
       groupPalettes[palette]||spec.palette_colors?.[palette])||groupPalette;
-    const elements=match?spec.element_colors?.[ink.element_scheme]||spec.element_colors?.[ink.palette]:
-      elementPalettes[palette]||spec.element_colors?.[palette];
+    const molecular=spec.molecular_elements||elementPalettes.cpk;
+    const elements=match?(ink.element_scheme==='conventional'?molecular:
+      spec.element_colors?.[ink.element_scheme]||spec.element_colors?.[ink.palette]||molecular):
+      palette==='cpk'?molecular:elementPalettes[palette]||spec.element_colors?.[palette];
     const colors=new Map(),keys=new Map();
     legend.replaceChildren();
     const carbonTone={silver:'#c7ccce',graphite:'#90989c',warm:'#afa8a0'}[$('viewer-carbon').value];
     const inferred=mode==='network'&&atoms.every(a=>a.network===undefined);
     for(const atom of atoms){
-      let color=elements?.[atom.element]||elementColors[atom.element]||'#a59bc0';
+      let color=elements?.[atom.element]||molecular[atom.element]||elementColors[atom.element]||'#a59bc0';
       if(atom.element==='C'&&carbonTone)color=carbonTone;
       const key=mode==='element'?(atom.isotope||'')+atom.element:mode==='network'?(atom.network??atom.inferred_component):atom[mode];
       if(mode!=='element'&&key!==undefined){
@@ -575,15 +570,29 @@
   viewer.colorsFor=viewerColors;
   viewer.topologyInk=topologyInk;
   const molecularFigures={
-    'channel-depth':{tilt:0,turn:0,perspective:95,fade:68,finish:'polished',palette:'cpk',color:'element'},
-    'layer-staircase':{tilt:.77,turn:-.16,perspective:20,fade:17,finish:'matte',palette:'mineral',color:'layer'},
-    'soft-depth':{tilt:.26,turn:-.13,perspective:44,fade:100,finish:'satin',palette:'petal',color:'component'},
-    'ink-spheres':{tilt:.12,turn:.06,perspective:0,fade:18,finish:'ink',palette:'contrast',color:'element'},
-    'front-skeletal':{tilt:.52,turn:-.25,perspective:52,fade:80,finish:'studio',palette:'petal',color:'layer',mode:'depthmixed'},
-    envelope:{tilt:.38,turn:-.30,perspective:22,fade:46,finish:'matte',palette:'soft',color:'element',mode:'envelope'}
+    'channel-depth':{tilt:0,turn:0,perspective:95,fade:68,finish:'polished'},
+    'layer-staircase':{tilt:.77,turn:-.16,perspective:20,fade:17,finish:'matte'},
+    'soft-depth':{tilt:.26,turn:-.13,perspective:44,fade:100,finish:'satin'},
+    'ink-spheres':{tilt:.12,turn:.06,perspective:0,fade:18,finish:'ink'},
+    'front-skeletal':{tilt:.52,turn:-.25,perspective:52,fade:80,finish:'studio',mode:'depthmixed'},
+    envelope:{tilt:.38,turn:-.30,perspective:22,fade:46,finish:'matte',mode:'envelope'}
   };
+  $('reference-colors').addEventListener('change',()=>{
+    const select=$('reference-colors'),key=select.value;
+    if(!key)return;
+    const mapped=viewer.atoms.some(a=>a.component!==undefined&&a.component!==null&&a.component!=='');
+    const group=key==='rose_blue'&&mapped;
+    $('viewer-color').value=group?'component':'element';
+    $('viewer-palette').value=key==='rose_blue'&&!mapped?'cpk':key;
+    $('viewer-carbon').value='';
+    if(key==='rose_blue'&&!mapped)status('This model has no precursor assignments. Showing element colors.');
+    select.value='';
+    viewer.draw();window.dispatchEvent(new Event('cofdraw:figure-colors'));
+  });
   function applyMolecularFigure(style){
+    const coloring=$('viewer-color').value;
     if(!spaceFillingPlot())return;
+    $('viewer-color').value=coloring;
     const mode=style.mode||'spacefill',axis=$('viewer-axis');
     viewer.theta=0;viewer.phi=0;
     if(viewer.model.cell){
@@ -593,11 +602,7 @@
     viewer.theta+=style.turn;viewer.phi+=style.tilt;
     viewer.zoom=1;
     chosenRepresentation=mode;$('viewer-mode').value=mode;
-    const hasGroup=k=>viewer.atoms.some(a=>a[k]!==undefined);
-    const group=hasGroup(style.color)?style.color:['layer','network','component'].find(hasGroup);
-    $('viewer-color').value=style.color==='element'?'element':group||'element';
-    automaticNetworkColor=false;
-    $('viewer-finish').value=style.finish;$('viewer-palette').value=style.palette;
+    $('viewer-finish').value=style.finish;
     $('camera-perspective').value=style.perspective;$('camera-fade').value=style.fade;
     updateCamera();return true;
   }
@@ -632,7 +637,7 @@
     $('pore-visible').checked=false;
     $('viewer-measure').checked=false;
     viewer.selected=[];$('viewer-distance').textContent='';
-    $('camera-perspective').value=45;$('camera-fade').value=80;
+    $('camera-perspective').value=45;$('camera-fade').value=38;
     updateCamera();return true;
   }
   $('spacefill-plot').addEventListener('click',spaceFillingPlot);
@@ -651,10 +656,9 @@
       if(ink.sphere_finish)$('viewer-finish').value=ink.sphere_finish;
       $('viewer-carbon').value=ink.carbon_tone&&ink.carbon_tone!=='style_default'?ink.carbon_tone:'';
       $('viewer-palette').value='drawing';
-      if(ink.sphere_coloring==='element'){$('viewer-color').value='element';automaticNetworkColor=false;}
-      else if((ink.sphere_coloring==='component'||(S.state.style!=='molecular_spheres'&&(S.state.styleOptions.custom_palette||S.state.styleOptions.palette)))&&viewer.atoms.some(a=>a.component!==undefined)){
-        $('viewer-color').value='component';automaticNetworkColor=false;
-      }
+      const roleColors=ink.sphere_coloring==='component'||(ink.sphere_coloring!=='element'&&S.state.style!=='molecular_spheres'&&(S.state.styleOptions.custom_palette||S.state.styleOptions.palette));
+      const assigned=viewer.atoms.some(a=>a.component!==undefined&&a.component!==null&&a.component!=='');
+      $('viewer-color').value=roleColors&&assigned?'component':'element';
       viewer.draw();
     }
   });

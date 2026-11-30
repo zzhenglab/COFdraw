@@ -4,7 +4,7 @@
 
 Draw covalent organic frameworks from their building blocks, explore periodic crystal models, and compare simulated properties. The desktop app opens in a 2D chemical drawing workspace. You can start with monomers, a COF name, a COFex record, or a description. The drawing engine and catalog run locally.
 
-**[Download for Windows](https://github.com/zzhenglab/COFdraw/releases/download/v0.10.7-appearance.1/COFdraw-Windows.zip)** · **[Download for Mac (beta)](https://github.com/zzhenglab/COFdraw/releases/tag/v0.10.7-mac-beta.21)** · **[Download the screening dataset](https://github.com/zzhenglab/COFdraw/releases/tag/screening-2026-11-26-paused)**
+**[Download for Windows](https://github.com/zzhenglab/COFdraw/releases/download/v0.10.7-figure-colors.1/COFdraw-Windows.zip)** · **[Download for Mac (beta)](https://github.com/zzhenglab/COFdraw/releases/tag/v0.10.7-mac-beta.21)** · **[Download the screening dataset](https://github.com/zzhenglab/COFdraw/releases/tag/screening-2026-11-26-paused)**
 
 **409 monomers · 38 topology entries · 24,760 hypothetical periodic CIFs.** For an agent, paste this repository URL and ask it to read [SKILL.md](SKILL.md). For a paper, pin the software version and dataset snapshot under [Citing COFdraw](#citing-cofdraw).
 
@@ -81,7 +81,11 @@ The table counts structural motifs in distinct monomers. Classes overlap. The **
 
 [![Space-filling views of a finite three-pore drawing, a periodic stack of imine COF sheets and interpenetrated COF-300](docs/assets/cofdraw-space-filling-views.png)](docs/assets/cofdraw-space-filling-views.png)
 
-**Molecular figure styles.** Under **Rendering → View preset**, compare a channel-axis perspective, oblique stack, soft rear layers, outlined spheres, foreground spheres with a skeletal background, or a projected framework envelope. All six views below use the same three-pore TFB + TAPB drawing and three layers. The envelope shows the projected atom silhouette. The pore surface below comes from a separate probe calculation.
+**Figure colors.** In either Rendering panel, choose **Figure colors** for a molecular sphere drawing. Conventional element colors use gray carbon, blue nitrogen, red oxygen and yellow sulfur. The COF-1 view uses gold for boron and silver for carbon. Choose pink and blue to distinguish the precursors in an assembled framework. Imported CIFs without precursor assignments use element colors. Rotating the structure or switching the view preset preserves the color assignment.
+
+[![Three COFdraw exports showing element-colored imine pores, red oxygen and gold boron in COF-1, and pink and blue precursor groups](docs/assets/cofdraw-reference-colors.png)](docs/assets/cofdraw-reference-colors.png)
+
+**Molecular figure styles.** Under **Rendering → View preset**, compare a channel-axis perspective, oblique stack, soft rear layers, outlined spheres, foreground spheres with a skeletal background, or a projected framework envelope. The six examples pair different views and palettes on the same three-pore TFB + TAPB drawing and three layers. The envelope shows the projected atom silhouette. The pore surface below comes from a separate probe calculation.
 
 [![Six rendering treatments of the same TFB and TAPB pore patch](docs/assets/cofdraw-molecular-styles.png)](docs/assets/cofdraw-molecular-styles.png)
 

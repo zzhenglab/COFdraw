@@ -25,6 +25,8 @@ PALETTES.update({
     'orchid': ['#6d548e', '#c3739f', '#7999bd', '#a9b67d'],
     'ember': ['#a8464a', '#dd9768', '#665f91', '#bca570'],
     'jade': ['#32795f', '#a2b97d', '#617faa', '#d28983'],
+    'rose_blue': ['#df91ae', '#588cc5', '#c3b79d', '#829b88'],
+    'boron_oxygen': ['#dfb441', '#dd3d35', '#8e979b', '#567bad'],
     'sea_glass': ['#267f78', '#cb8466', '#7989bb', '#a7b875'],
     'indigo_apricot': ['#525898', '#e39a66', '#68a498', '#bb7290'],
     'mulberry_sage': ['#964e76', '#7aa08a', '#d59c66', '#698eb1'],
@@ -86,6 +88,11 @@ for name, tones in {
     'fjords': ('#3f688d','#bf695e','#368875','#a6883b'),
 }.items():
     ELEMENT_SCHEMES[name] = {**ELEMENT_SCHEMES['conventional'], **dict(zip((7, 8, 9, 16), tones))}
+# Common molecular-graphics colors. Gold boron is a separate figure convention.
+MOLECULAR_ELEMENTS = {1:'#f4f4f1', 5:'#d5aa91', 6:'#989d9f', 7:'#3059bd', 8:'#df3530',
+                      9:'#62b953', 14:'#b7a899', 15:'#e38a37', 16:'#eac832', 17:'#37a84c',
+                      26:'#bd7947', 29:'#b77e50', 30:'#9293af', 35:'#a15139', 53:'#935da9'}
+ELEMENT_SCHEMES['boron_oxygen'] = {**MOLECULAR_ELEMENTS, 5:'#eabd38', 6:'#b6babc'}
 CARBON_TONES = {'silver':'#c7ccce', 'graphite':'#90989c', 'warm':'#afa8a0'}
 
 RANDOM_STYLES = (
@@ -254,8 +261,9 @@ def _gradient_layers(tag, defs, root, mol, xy, palette, bond, size, options, sph
 
 def _sphere_layer(tag, defs, mol, xy, colors, audit, bond, options, *, cutaway=False, half_space=False, component_carbon=False):
     from rdkit import Chem
-    atom_colors={6:'#a7afb3',7:'#476fcd',8:'#db5d59',16:'#d3ac41',5:'#c99a7d',9:'#61b887',17:'#61b887'}
-    atom_colors.update(ELEMENT_SCHEMES.get(options.get("element_scheme"), ELEMENT_SCHEMES.get(options.get("palette"), {})))
+    atom_colors=dict(MOLECULAR_ELEMENTS)
+    if options.get('element_scheme')!='conventional':
+        atom_colors.update(ELEMENT_SCHEMES.get(options.get("element_scheme"), ELEMENT_SCHEMES.get(options.get("palette"), {})))
     finish=options.get('sphere_finish','studio')
     carbon=CARBON_TONES.get(options.get('carbon_tone'))
     if carbon:

@@ -96,6 +96,38 @@ def main():
         compare_finishes()
         print("Finite three-pore drawing:", len(result["viewer"]["atoms"]), "layer sites", flush=True)
 
+        def reference_colors(key):
+            page.locator("#reference-colors").select_option(key)
+            return page.evaluate("""() => {
+                const v=COFdrawScience.viewer,colors=v.colorsFor(v.atoms);
+                return Object.fromEntries(v.atoms.map(a=>[a.element,colors.get(a.index)]));
+            }""")
+
+        element_ink=reference_colors("cpk")
+        assert element_ink["C"]=="#989d9f" and element_ink["N"]=="#3059bd"
+        page.locator("#viewer-preset").select_option("channel-depth")
+        (args.output_dir/"reference-element.png").write_bytes(base64.b64decode(image().split(",",1)[1]))
+        reference_colors("rose_blue")
+        page.locator("#viewer-preset").select_option("soft-depth")
+        assert page.locator("#viewer-color").input_value()=="component"
+        assert set(page.evaluate("Array.from(new Set(COFdrawScience.viewer.colorsFor(COFdrawScience.viewer.atoms).values()))"))=={"#df91ae","#588cc5"}
+        (args.output_dir/"reference-precursors.png").write_bytes(base64.b64decode(image().split(",",1)[1]))
+        page.locator("#close-science").click()
+        page.locator("#assembly-count").select_option("1")
+        page.locator("#assembly-example").select_option("cof-1")
+        expect(page.locator("#drawing-summary")).to_contain_text("atoms", timeout=90000)
+        expect(page.locator("#extent-options")).to_be_enabled(timeout=90000)
+        if page.locator('#extent-options option[value="three-pores"]').count():
+            page.locator("#extent-options").select_option("three-pores")
+        with page.expect_response(lambda r:r.url.endswith("/science/patch") and r.ok,timeout=90000):
+            page.locator("#draw-spacefill").click()
+        expect(page.locator("#science-status")).to_contain_text("Finite layers ready",timeout=90000)
+        page.locator("#viewer-preset").select_option("layer-staircase")
+        ink=reference_colors("boron_oxygen")
+        assert (ink["B"],ink["O"],ink["C"])==("#eabd38","#df3530","#b6babc"),ink
+        page.locator("#viewer-finish").select_option("studio")
+        page.evaluate("() => { const v=COFdrawScience.viewer; v.phi=.23; v.theta=-.10; v.draw(); }")
+        (args.output_dir/"reference-boroxine.png").write_bytes(base64.b64decode(image().split(",",1)[1]))
         page.goto(args.base_url + "?workspace=crystal")
         expect(page.locator("#science-status")).to_contain_text("Periodic model ready", timeout=120000)
         for stem, crystal in (("layered-hcb", "hcb-imine-aa"), ("cof-300", "cof-300-c5")):
@@ -204,6 +236,10 @@ def main():
             return sites && !sites.hasAttribute('display') && sites.querySelectorAll('circle').length>20;
         }""")
         print("Reused the same appearance on an edited fluorinated drawing and a generated COF-300 projection.")
+        page.locator("#style-controls").evaluate("e=>e.open=true")
+        for treatment, expected in (("rose_blue", ["df91ae","588cc5"]),("cpk",["989d9f","3059bd"])):
+            page.locator("#drawing-figure-colors").select_option(treatment)
+            page.wait_for_function("colors => colors.every(hex=>COFdrawCrystalDesign.visible.text.includes('projected-atom-'+hex))",arg=expected)
         assert not errors, errors
         browser.close()
 

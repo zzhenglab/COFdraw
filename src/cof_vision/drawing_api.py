@@ -399,6 +399,7 @@ def validate_recipe(recipe: dict) -> None:
 
 def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -> APIRouter:
     from .framework_drawing import LINKAGE_LIBRARY, VERSION, linkage_fragment, matches_linkage_family, render_recipe, build_patch
+    from .cofdraw_styles import MOLECULAR_ELEMENTS
     from .cofdraw_core import STYLES, PRESETS, catalog_monomers, read_catalog, normalize_monomer, render_styled, export_chemical_formats
     from .cofdraw_chemistry import TEMPLATES, library_linkages, library_topologies, decorated_monomers, prepare_template, refresh_design_identity, design_signature
     from .cofdraw_styles import PALETTES, FONTS, ELEMENT_SCHEMES, style_configuration
@@ -560,6 +561,7 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
         return {"schema_version": VERSION, "linkages": library_linkages(catalog), "source_recipes": sources,
                 "templates": TEMPLATES, "topology_catalog": library_topologies(catalog),
                 "style_controls": {"hydrogen_labels":["show","compact"], "element_schemes": ["style_default", *ELEMENT_SCHEMES], "palettes":list(PALETTES),"palette_colors":PALETTES,"fonts":FONTS,"edge_styles":["wavy_cross","dashed","crossbar","bond_stub"],"boundary_cuts":["linkage","aryl","hub"],
+                                   "molecular_elements":{Chem.GetPeriodicTable().GetElementSymbol(z):color for z,color in MOLECULAR_ELEMENTS.items()},
                                    "element_colors":{scheme:{Chem.GetPeriodicTable().GetElementSymbol(z):color for z,color in colors.items()} for scheme,colors in ELEMENT_SCHEMES.items()},
                                    "defaults":{s['id']:style_configuration(s['id'])[2] for s in STYLES},
                                    "abbreviation_modes":["explicit","condensed","OMe"],"layer_count":[2,5],"layer_opacity":[.05,.7],
