@@ -41,6 +41,26 @@ def main():
             download.value.save_as(target)
             assert target.read_bytes() == base64.b64decode(image().split(",", 1)[1])
 
+        def compare_finishes():
+            page.locator("#spacefill-plot").click()
+            page.locator("#viewer-color").select_option("element")
+            original = image()
+            page.locator("#viewer-carbon").select_option("silver")
+            assert image() != original
+            assert page.evaluate("""() => {
+                const view = COFdrawScience.viewer;
+                const atom = view.atoms.find(a => a.element === 'C');
+                return view.colorsFor(view.atoms).get(atom.index) === '#c7ccce';
+            }""")
+            finishes = set()
+            for finish in ("matte", "satin", "polished"):
+                page.locator("#viewer-finish").select_option(finish)
+                rendered = image()
+                assert rendered not in finishes
+                finishes.add(rendered)
+                (args.output_dir / f"silver-{finish}.png").write_bytes(base64.b64decode(rendered.split(",", 1)[1]))
+            page.locator("#viewer-carbon").select_option("")
+
         def compare_styles(prefix):
             model = page.evaluate("JSON.stringify(COFdrawScience.viewer.model.atoms)")
             seen = set()
@@ -71,6 +91,7 @@ def main():
         expect(page.locator("#science-status")).to_contain_text("Finite layers ready")
         check_view("finite-tfb-tapb")
         compare_styles("finite")
+        compare_finishes()
         print("Finite three-pore drawing:", len(result["viewer"]["atoms"]), "layer sites", flush=True)
 
         page.goto(args.base_url + "?workspace=crystal")

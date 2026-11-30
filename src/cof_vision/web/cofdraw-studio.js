@@ -367,7 +367,7 @@
     const r=await api('science/bet',{relative_pressures:rows.map(r=>r[0]),uptake_mmol_g:rows.map(r=>r[1]),fit_min:Number($('bet-min').value),fit_max:Number($('bet-max').value),cross_section_nm2:Number($('bet-cross-section').value)});const el=$('bet-results');report(el,r,{surface_area_m2_g:'BET area / m² g⁻¹',bet_area_m2_g:'BET area / m² g⁻¹',monolayer_capacity_mmol_g:'Monolayer capacity / mmol g⁻¹',C:'BET C',r_squared:'R²',points_used:'Fit points'});note(el,r.all_basic_checks_pass?'Basic consistency checks pass.':'One or more basic consistency checks fail. Do not report this fit as a validated BET area.',!r.all_basic_checks_pass);for(const warning of r.warnings||[])note(el,warning,true);details(el,r);if(r.downloads?.json){const b=document.createElement('button');b.className='button outline';b.textContent='Save BET report';b.addEventListener('click',()=>S.saveExport(r.downloads.json,'json'));el.append(b);}status('BET fit calculated from your supplied isotherm. Check the consistency criteria before reporting the area.');}));
 
   // The 3D canvas displays actual supplied coordinates. It never infers a cell.
-  const elementColors={C:'#73818c',H:'#e8edf0',N:'#5597dc',O:'#e76769',S:'#e7c356',P:'#d99a55',B:'#d5ac85',F:'#72cfa4',Cl:'#66bb8c',Br:'#b88b65',I:'#a77ac0',Si:'#bcae9a',Cu:'#d5a477',Zn:'#939eb7',Fe:'#cb895b','*':'#b8bbc3'};
+  const elementColors={C:'#a7afb3',H:'#e8edf0',N:'#5597dc',O:'#e76769',S:'#e7c356',P:'#d99a55',B:'#d5ac85',F:'#72cfa4',Cl:'#66bb8c',Br:'#b88b65',I:'#a77ac0',Si:'#bcae9a',Cu:'#d5a477',Zn:'#939eb7',Fe:'#cb895b','*':'#b8bbc3'};
   const radii={H:.31,C:.76,N:.71,O:.66,F:.57,P:1.07,S:1.05,Cl:1.02,Br:1.2,I:1.39,B:.84,Si:1.11,Cu:1.32,Zn:1.22,Fe:1.32};
   const vdw={H:1.2,C:1.7,N:1.55,O:1.52,F:1.47,P:1.8,S:1.8,Cl:1.75,Br:1.85,I:1.98,B:1.92,Si:2.1,Cu:1.4,Zn:1.39,Fe:1.4};
   const groupPalette=['#28949c','#d89755','#8475b4','#6c9b68','#c97589','#5d8abe','#ae9666','#967b9f','#355b45','#775449','#474b8a','#bd9bb5'];
@@ -376,17 +376,19 @@
     cpk:['#3672b8','#cf514c','#409469','#a77bc0','#ce9934','#638994','#b97357'],
     contrast:['#0072b2','#d55e00','#009e73','#cc79a7','#e69f00','#56b4e9','#7d684c'],
     mineral:['#327977','#d19458','#66658e','#9c4860','#73964e','#608eae','#8f684e']};
-  const elementPalettes={soft:elementColors,petal:{...elementColors,C:'#8293ad',H:'#ece5dd',O:'#ce7496',N:'#5485bc',S:'#d3a15c',B:'#af96cc'},cpk:{...elementColors,C:'#525252',O:'#ef272c',N:'#224db9',H:'#ffffff',F:'#76c94e',Cl:'#29aa39',Br:'#9a3b2e',S:'#dcc320',P:'#e88a1a'},
-    contrast:{...elementColors,C:'#424756',N:'#245fa5',O:'#dc532d',F:'#16896d',S:'#c99b12',P:'#a7569f',H:'#f4f3ea'},
-    mineral:{...elementColors,C:'#65757a',H:'#f1eee7',N:'#456da8',O:'#be6256',F:'#549a83',S:'#c59a43',P:'#b57d5c',Cl:'#6e986c'}};
+  const elementPalettes={soft:elementColors,petal:{...elementColors,C:'#afb1ba',H:'#ece5dd',O:'#ce7496',N:'#5485bc',S:'#d3a15c',B:'#af96cc'},cpk:{...elementColors,C:'#969da1',O:'#ef272c',N:'#224db9',H:'#ffffff',F:'#76c94e',Cl:'#29aa39',Br:'#9a3b2e',S:'#dcc320',P:'#e88a1a'},
+    contrast:{...elementColors,C:'#858d93',N:'#245fa5',O:'#dc532d',F:'#16896d',S:'#c99b12',P:'#a7569f',H:'#f4f3ea'},
+    mineral:{...elementColors,C:'#a1aaa5',H:'#f1eee7',N:'#456da8',O:'#be6256',F:'#549a83',S:'#c59a43',P:'#b57d5c',Cl:'#6e986c'}};
   function viewerColors(atoms){
     const net=viewer.model?.representation==='building_block_net';
     const mode=net?'component':$('viewer-color').value, palette=$('viewer-palette').value, legend=$('viewer-legend');
     const colors=new Map(), keys=new Map(), groupColors=groupPalettes[palette]||groupPalette;
     legend.replaceChildren();
+    const carbonTone={silver:'#c7ccce',graphite:'#90989c',warm:'#afa8a0'}[$('viewer-carbon').value];
     const inferred=mode==='network'&&atoms.every(a=>a.network===undefined);
     for(const atom of atoms){
       let color=(elementPalettes[palette]||elementColors)[atom.element]||'#a59bc0';
+      if(atom.element==='C'&&carbonTone)color=carbonTone;
       const key=mode==='element'?(atom.isotope||'')+atom.element:mode==='network'?(atom.network??atom.inferred_component):atom[mode];
       if(mode!=='element'&&key!==undefined){
         // An isolated network keeps its original color when the other nets are hidden.
@@ -507,12 +509,35 @@
             const g=c.createLinearGradient(p.x,p.y-r,p.x,p.y+r);
             g.addColorStop(0,tint(base,255,.25,fog));g.addColorStop(1,tint(base,30,.22,fog));c.fillStyle=g;
           }
-          else{
+          else if(finish==='polished'||finish==='satin'){
+            const polished=finish==='polished';
+            const g=c.createRadialGradient(p.x-r*.33,p.y-r*.39,0,p.x,p.y,r);
+            g.addColorStop(0,tint(base,255,polished?.94:.56,fog));
+            g.addColorStop(polished?.18:.43,tint(base,255,polished?.25:.18,fog));
+            g.addColorStop(.76,tint(base,58,.21,fog));
+            g.addColorStop(1,tint(base,polished?205:86,polished?.44:.31,fog));
+            c.fillStyle=g;
+          }else{
             const g=c.createRadialGradient(p.x-r*.34,p.y-r*.38,r*.03,p.x,p.y,r*1.07);
             g.addColorStop(0,tint(base,255,.61,fog));g.addColorStop(.34,tint(base,255,.20,fog));
             g.addColorStop(.75,tint(base,0,0,fog));g.addColorStop(1,tint(base,20,.43,fog));c.fillStyle=g;
           }
           c.fill();if(finish==='ink'&&!skeletal&&!envelope){c.strokeStyle=tint(base,30,.65,fog);c.lineWidth=.85;c.stroke();}
+          if(!envelope&&!skeletal&&r>=5&&(finish==='satin'||finish==='polished')){
+            c.save();c.clip();
+            if(finish==='polished'){
+              c.beginPath();c.ellipse(p.x-.32*r,p.y-.41*r,.19*r,.085*r,-.48,0,2*Math.PI);
+              c.fillStyle=tint(base,255,.80,fog);c.fill();
+              c.beginPath();c.arc(p.x,p.y,.78*r,.14*Math.PI,.42*Math.PI);
+              c.lineWidth=Math.max(.6,.045*r);c.strokeStyle=tint(base,245,.55,fog);c.stroke();
+            }else{
+              c.strokeStyle=tint(base,246,.39,fog);c.lineWidth=Math.max(.45,.025*r);
+              for(let band=-1;band<=1;band++){
+                c.beginPath();c.ellipse(p.x-.23*r,p.y+band*.15*r,.66*r,.21*r,-.48,Math.PI,1.74*Math.PI);c.stroke();
+              }
+            }
+            c.restore();c.beginPath();c.arc(p.x,p.y,r,0,2*Math.PI);
+          }
           if(this.selected.includes(o.index)){c.strokeStyle='#ec9e30';c.lineWidth=2;c.stroke();}
         }
       }
@@ -524,13 +549,13 @@
       }
       if(this.selected.length===2){const [a,b]=this.selected.map(i=>this.projected[i]);c.strokeStyle='#d98c22';c.lineWidth=2;c.setLineDash([4,3]);c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();c.setLineDash([]);}if(!$('viewer-guides').checked)return;c.fillStyle='#82988d';c.font='10px Segoe UI';c.fillText(this.model.representation==='building_block_net'?`${this.atoms.length} building blocks · relative coordinates`:`${this.atoms.length} atoms · Å`,13,h-14);
     }};
-  for(const id of ['viewer-palette','viewer-finish','viewer-guides'])$(id).addEventListener('change',()=>viewer.draw());
+  for(const id of ['viewer-palette','viewer-finish','viewer-carbon','viewer-guides'])$(id).addEventListener('change',()=>viewer.draw());
   viewer.colorsFor=viewerColors;
   viewer.topologyInk=topologyInk;
   const molecularFigures={
-    'channel-depth':{tilt:0,turn:0,perspective:95,fade:68,finish:'studio',palette:'cpk',color:'element'},
+    'channel-depth':{tilt:0,turn:0,perspective:95,fade:68,finish:'polished',palette:'cpk',color:'element'},
     'layer-staircase':{tilt:.77,turn:-.16,perspective:20,fade:17,finish:'matte',palette:'mineral',color:'layer'},
-    'soft-depth':{tilt:.26,turn:-.13,perspective:44,fade:100,finish:'studio',palette:'petal',color:'component'},
+    'soft-depth':{tilt:.26,turn:-.13,perspective:44,fade:100,finish:'satin',palette:'petal',color:'component'},
     'ink-spheres':{tilt:.12,turn:.06,perspective:0,fade:18,finish:'ink',palette:'contrast',color:'element'},
     'front-skeletal':{tilt:.52,turn:-.25,perspective:52,fade:80,finish:'studio',palette:'petal',color:'layer',mode:'depthmixed'},
     envelope:{tilt:.38,turn:-.30,perspective:22,fade:46,finish:'matte',palette:'soft',color:'element',mode:'envelope'}
@@ -601,7 +626,7 @@
     if(viewer.atoms.length)spaceFillingPlot();
   });
   function clearPreset(){$('viewer-preset').value='';}
-  for(const id of ['viewer-mode','viewer-color','viewer-palette','viewer-finish','viewer-axis','viewer-hide-h'])
+  for(const id of ['viewer-mode','viewer-color','viewer-palette','viewer-finish','viewer-carbon','viewer-axis','viewer-hide-h'])
     $(id).addEventListener('change',clearPreset);
   for(const id of ['camera-fade','camera-perspective'])$(id).addEventListener('input',clearPreset);
   $('viewer-reset').addEventListener('click',clearPreset);

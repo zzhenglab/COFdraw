@@ -85,6 +85,10 @@ The table counts structural motifs in distinct monomers. Classes overlap. The **
 
 [![Six rendering treatments of the same TFB and TAPB pore patch](docs/assets/cofdraw-molecular-styles.png)](docs/assets/cofdraw-molecular-styles.png)
 
+**Carbon and atom finishes.** Choose **Elements → Carbon in element colors** for light silver, graphite gray, or warm gray. **Atom finish** controls the surface lighting independently. For a reaction scheme, choose **Building blocks** to color atoms by precursor when the model includes those assignments.
+
+![The same light-silver carbon atoms with matte, brushed satin and polished reflective lighting](docs/assets/cofdraw-silver-carbon-finishes.png)
+
 **Pore surface and volume.** Map probe-center voids in the periodic viewer, then open **Pore geometry** for limiting and cavity diameters, accessible volume, surface area, and void fraction. The example uses the same DMTP–TAPB cell. Values depend on the probe and grid, and gas uptake comes from a separate adsorption calculation. [Geometric methods and property definitions](docs/geometric-properties.md)
 
 [![Blue pore surfaces inside the generated DMTP–TAPB crystal beside geometric property results](docs/assets/feature-pore-surface-volume.png)](docs/assets/feature-pore-surface-volume.png)

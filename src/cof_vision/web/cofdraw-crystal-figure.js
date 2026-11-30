@@ -332,5 +332,5 @@
     if([...$('crystal-net-index').options].some(o=>o.value===previous))$('crystal-net-index').value=previous;
     choose(true);
   });
-  for(const id of ['viewer-axis','viewer-reset','viewer-preset','viewer-color','viewer-palette','viewer-hide-h'])$(id).addEventListener(id==='viewer-reset'?'click':'change',()=>requestAnimationFrame(paint));
+  for(const id of ['viewer-axis','viewer-reset','viewer-preset','viewer-color','viewer-palette','viewer-carbon','viewer-hide-h'])$(id).addEventListener(id==='viewer-reset'?'click':'change',()=>requestAnimationFrame(paint));
 })();
