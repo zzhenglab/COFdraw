@@ -192,6 +192,15 @@
         'data-depth':depth.toFixed(3),'data-block':atom.component||'','data-element':atom.element,
         'stroke-opacity':(.26+.74*depth).toFixed(3),'stroke-width':(.70+1.15*depth).toFixed(2)}));
     });
+    if(window.COFdrawStudio.state.style==='molecular_spheres'){
+      const sites=node('g',{'data-projected-sites':'','data-radius':scale*.35,display:'none'});
+      for(const {a,i} of model.atoms.map((a,i)=>({a,i})).filter(({a})=>a.element!=='H')
+        .sort((left,right)=>projected[left.i][2]-projected[right.i][2])){
+        sites.append(node('circle',{cx:xy[i][0],cy:xy[i][1],r:scale*.35,
+          'data-element':a.element,'data-block':a.component||''}));
+      }
+      modelGroup.append(sites);
+    }
     return new XMLSerializer().serializeToString(svg);
   }
   window.COFdrawChemicalNetworkFigure=chemicalNetworkFigure;

@@ -1,6 +1,8 @@
 """Verify full-sphere plots from a drawing, a layered crystal and a 3D CIF."""
 import argparse
 import base64
+import json
+import re
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
@@ -131,6 +133,68 @@ def main():
         assert image() != sticks
         check_view("imported-cif")
         compare_styles("imported")
+        # Transfer a look from an imported CIF to a new fluorinated precursor pair.
+        page.locator("#spacefill-plot").click()
+        page.locator("#viewer-color").select_option("element")
+        page.locator("#viewer-palette").select_option("mulberry_sage")
+        page.locator("#viewer-carbon").select_option("silver")
+        page.locator("#viewer-finish").select_option("polished")
+        with page.expect_download() as saved:
+            page.locator("#viewer-save-look").click()
+        appearance = args.output_dir / "appearance.json"
+        saved.value.save_as(appearance)
+        record = json.loads(appearance.read_bytes())
+        assert record["ink"]["palette"] == "mulberry_sage" and "recipe" not in record
+        page.locator("#close-science").click()
+        page.locator("#smiles-b").fill("Nc1c(F)ccc(N)c1")
+        with page.expect_response("**/api/drawing/render", timeout=90000):
+            page.locator("#build").click()
+        expect(page.locator("#framework-image")).to_be_visible(timeout=90000)
+        if not page.locator("#appearance-options").evaluate("e=>e.open"):
+            page.locator("#appearance-options summary").first.click()
+        def load_drawing_appearance():
+            with page.expect_file_chooser() as opened:
+                page.locator("#drawing-load-look").click()
+            opened.value.set_files(appearance)
+        with page.expect_response(lambda r: r.url.endswith("/api/drawing/render")
+                                  and r.request.post_data_json.get("style_options",{}).get("sphere_finish") == "polished",
+                                  timeout=90000) as styled:
+            load_drawing_appearance()
+        result=styled.value.json()
+        assert result["audit"]["drawing_style"]["options"]["sphere_finish"] == "polished"
+        from urllib.parse import urljoin
+        svg=page.request.get(urljoin(args.base_url,result["downloads"]["svg"])).text()
+        assert "#c7ccce" in svg and "#58699d" in svg
+        assert "sphere-" in svg
+        page.locator("#draw-spacefill").click()
+        expect(page.locator("#viewer-palette")).to_have_value("drawing",timeout=90000)
+        expect(page.locator("#viewer-finish")).to_have_value("polished")
+        assert page.evaluate("COFdrawScience.viewer.atoms.some(a=>a.element==='F')")
+        page.locator("#viewer-color").select_option("component")
+        for name in ("sea_glass","indigo_apricot","mulberry_sage","ceramic_blue","iris_amber","fjords"):
+            page.locator("#viewer-palette").select_option(name)
+            (args.output_dir / (name+".png")).write_bytes(base64.b64decode(image().split(",",1)[1]))
+        coords = page.evaluate("JSON.stringify(COFdrawScience.viewer.model.atoms)")
+        page.locator("#viewer-mode").select_option("wireframe")
+        with page.expect_file_chooser() as opened:
+            page.locator("#viewer-load-look").click()
+        opened.value.set_files(appearance)
+        expect(page.locator("#science-status")).to_have_text("Appearance applied.")
+        expect(page.locator("#viewer-palette")).to_have_value("mulberry_sage")
+        expect(page.locator("#viewer-mode")).to_have_value("spacefill")
+        assert page.evaluate("JSON.stringify(COFdrawScience.viewer.model.atoms)") == coords
+        page.locator("#close-science").click()
+        page.locator("#cof-preset").select_option("crystal:cof-300-c5")
+        expect(page.locator("main.studio")).to_have_class(re.compile("crystal-design-active"),timeout=90000)
+        expect(page.locator("#framework-image")).to_be_visible(timeout=90000)
+        load_drawing_appearance()
+        expect(page.locator("#notice")).to_contain_text("Appearance applied",timeout=90000)
+        assert page.evaluate("""() => {
+            const doc=new DOMParser().parseFromString(COFdrawCrystalDesign.visible.text,'image/svg+xml');
+            const sites=doc.querySelector('[data-projected-sites]');
+            return sites && !sites.hasAttribute('display') && sites.querySelectorAll('circle').length>20;
+        }""")
+        print("Reused the same appearance on an edited fluorinated drawing and a generated COF-300 projection.")
         assert not errors, errors
         browser.close()
 

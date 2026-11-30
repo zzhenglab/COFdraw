@@ -25,6 +25,12 @@ PALETTES.update({
     'orchid': ['#6d548e', '#c3739f', '#7999bd', '#a9b67d'],
     'ember': ['#a8464a', '#dd9768', '#665f91', '#bca570'],
     'jade': ['#32795f', '#a2b97d', '#617faa', '#d28983'],
+    'sea_glass': ['#267f78', '#cb8466', '#7989bb', '#a7b875'],
+    'indigo_apricot': ['#525898', '#e39a66', '#68a498', '#bb7290'],
+    'mulberry_sage': ['#964e76', '#7aa08a', '#d59c66', '#698eb1'],
+    'ceramic_blue': ['#396b9c', '#ba875d', '#64a4ae', '#9d7291'],
+    'iris_amber': ['#7760a3', '#d3a24b', '#488e91', '#c47785'],
+    'fjords': ['#315e76', '#82b6b1', '#d99270', '#8d80ac'],
 })
 FONTS=["Arial","Times New Roman","Cambria","Calibri","Verdana","Courier New","Segoe UI"]
 STYLES=[
@@ -70,6 +76,18 @@ ELEMENT_SCHEMES = {
     "deep_ink": {7:"#244487", 8:"#ad3540", 9:"#207458", 16:"#946c09", 15:"#a95522", 5:"#9e557e", 17:"#437b38", 35:"#86432b", 53:"#704582"},
     "jewel": {7:"#5944a6", 8:"#c64059", 9:"#10857d", 16:"#ab7213", 15:"#c36225", 5:"#9e528c", 17:"#317544", 35:"#98452f", 53:"#7f3c80"},
 }
+# Coordinated heteroatom colors for the same named palettes in the drawing and crystal viewer.
+for name, tones in {
+    'sea_glass': ('#4175a1','#ca6c62','#348a76','#b39338'),
+    'indigo_apricot': ('#555699','#cb6a49','#578665','#be963e'),
+    'mulberry_sage': ('#58699d','#a44968','#56876c','#ae8832'),
+    'ceramic_blue': ('#2d659b','#b85e53','#41877e','#af872e'),
+    'iris_amber': ('#655297','#bb5267','#408575','#ae8625'),
+    'fjords': ('#3f688d','#bf695e','#368875','#a6883b'),
+}.items():
+    ELEMENT_SCHEMES[name] = {**ELEMENT_SCHEMES['conventional'], **dict(zip((7, 8, 9, 16), tones))}
+CARBON_TONES = {'silver':'#c7ccce', 'graphite':'#90989c', 'warm':'#afa8a0'}
+
 RANDOM_STYLES = (
     ('hetero_colors', ('classic', 'ink')),
     ('gradient_stack', ('lagoon', 'orchid', 'ember', 'jade')),
@@ -93,7 +111,7 @@ STYLE_FAMILIES = {
 def style_configuration(style_id, seed=None, options=None, recent_styles=()):
     options=dict(options or {})
     allowed={"palette","font_family","font_scale","bond_scale","layer_count","layer_opacity","fill_opacity","edge_style","transparent_background","abbreviation_mode",
-             "element_scheme", "hydrogen_labels", "custom_palette", "highlight_width", "glow_strength", "layer_spacing", "projection_tilt", "sphere_scale", "boundary_cut"}
+             "sphere_finish", "sphere_coloring", "carbon_tone", "element_scheme", "hydrogen_labels", "custom_palette", "highlight_width", "glow_strength", "layer_spacing", "projection_tilt", "sphere_scale", "boundary_cut"}
     if set(options)-allowed: raise ValueError("Unknown style options: "+", ".join(sorted(set(options)-allowed)))
     if style_id=="random":
         seed=random.SystemRandom().randrange(2**31) if seed is None else seed
@@ -114,7 +132,7 @@ def style_configuration(style_id, seed=None, options=None, recent_styles=()):
     defaults={"palette":"classic","font_family":"Times New Roman" if style_id=="serif" else "Arial","font_scale":1.,"bond_scale":1.,
               "layer_count":3,"layer_opacity":.24,"fill_opacity":.18,"edge_style":"dashed" if style_id=="mono_dashed" else "crossbar" if style_id=="serif" else "wavy_cross",
               "transparent_background":False,"abbreviation_mode":"condensed" if style_id=="compact_labels" else "explicit"}
-    defaults.update(element_scheme="style_default", hydrogen_labels="show", boundary_cut="linkage", custom_palette=None, highlight_width=1., glow_strength=.55,
+    defaults.update(sphere_coloring='style_default', sphere_finish='studio', carbon_tone='style_default', element_scheme="style_default", hydrogen_labels="show", boundary_cut="linkage", custom_palette=None, highlight_width=1., glow_strength=.55,
                     layer_spacing=.04, projection_tilt=35., sphere_scale=1.)
     if style_id in ('pastel_blocks', 'cartoon_overlay'):
         defaults['palette'] = 'lavender_mint'
@@ -129,7 +147,7 @@ def style_configuration(style_id, seed=None, options=None, recent_styles=()):
         defaults.update(palette='cobalt_citrus', layer_count=5, layer_spacing=.04, layer_opacity=.64,
                         projection_tilt=12., transparent_background=True)
     elif style_id == 'element_compact':
-        defaults.update(element_scheme='jewel',hydrogen_labels='compact')
+        defaults.update(sphere_finish='studio', carbon_tone='style_default', element_scheme='jewel',hydrogen_labels='compact')
     elif style_id == 'sphere_cutaway':
         defaults.update(palette='orchid', sphere_scale=1.)
     defaults.update(options)
@@ -142,6 +160,12 @@ def style_configuration(style_id, seed=None, options=None, recent_styles=()):
     if defaults["palette"] not in PALETTES or defaults["font_family"] not in FONTS: raise ValueError("Choose a supported palette and font")
     if defaults["edge_style"] not in {"wavy_cross","dashed","crossbar","bond_stub"}: raise ValueError("Unknown continuation mark")
     if defaults["abbreviation_mode"] not in {"explicit","condensed","OMe",'source_aldehyde'}: raise ValueError("Unknown abbreviation style")
+    if defaults['sphere_coloring'] not in ('style_default','element','component'):
+        raise ValueError('Choose element or building-block sphere colors')
+    if defaults['sphere_finish'] not in ('studio','matte','satin','polished','ink'):
+        raise ValueError('Choose a supported atom finish')
+    if defaults['carbon_tone'] not in ('style_default', *CARBON_TONES):
+        raise ValueError('Choose a supported carbon tone')
     custom = defaults['custom_palette']
     if custom is not None and (not isinstance(custom, list) or not 2 <= len(custom) <= 8 or
                                any(not isinstance(c, str) or not re.fullmatch(r'#[0-9a-fA-F]{6}', c) for c in custom)):
@@ -230,11 +254,26 @@ def _gradient_layers(tag, defs, root, mol, xy, palette, bond, size, options, sph
 
 def _sphere_layer(tag, defs, mol, xy, colors, audit, bond, options, *, cutaway=False, half_space=False, component_carbon=False):
     from rdkit import Chem
-    atom_colors={6:'#6c8190',7:'#476fcd',8:'#db5d59',16:'#d3ac41',5:'#c99a7d',9:'#61b887',17:'#61b887'}
-    atom_colors.update(ELEMENT_SCHEMES.get(options.get("element_scheme"), {}))
+    atom_colors={6:'#a7afb3',7:'#476fcd',8:'#db5d59',16:'#d3ac41',5:'#c99a7d',9:'#61b887',17:'#61b887'}
+    atom_colors.update(ELEMENT_SCHEMES.get(options.get("element_scheme"), ELEMENT_SCHEMES.get(options.get("palette"), {})))
+    finish=options.get('sphere_finish','studio')
+    carbon=CARBON_TONES.get(options.get('carbon_tone'))
+    if carbon:
+        atom_colors[6]=carbon
     for color in sorted(set(atom_colors.values())|set(colors.values())):
-        gradient=ET.SubElement(defs,tag('radialGradient'),{'id':'sphere-'+color[1:],'cx':'29%','cy':'24%','r':'76%'})
-        for stop, shade in (('0%','#ffffff'),('35%',color),('100%',_mix(color,'#22313b',.72))):
+        if finish=='matte':
+            gradient=ET.SubElement(defs,tag('linearGradient'),{'id':'sphere-'+color[1:],'x2':'0%','y2':'100%'})
+            stops=[('0%',_mix(color,'#ffffff',.30)),('100%',_mix(color,'#3e4852',.32))]
+        else:
+            gradient=ET.SubElement(defs,tag('radialGradient'),{'id':'sphere-'+color[1:],'cx':'29%','cy':'24%','r':'76%'})
+            stops=[('0%','#ffffff'),('35%',color),('100%',_mix(color,'#26343c',.55))]
+            if finish=='polished':
+                stops=[('0%','#ffffff'),('13%',_mix(color,'#ffffff',.86)),('22%',color),
+                       ('76%',_mix(color,'#34424b',.45)),('100%',_mix(color,'#dae1e0',.44))]
+            elif finish=='satin':
+                stops=[('0%',_mix(color,'#ffffff',.65)),('45%',_mix(color,'#ffffff',.18)),
+                       ('74%',color),('100%',_mix(color,'#435259',.36))]
+        for stop,shade in stops:
             ET.SubElement(gradient,tag('stop'),{'offset':stop,'stop-color':shade})
     spheres=ET.Element(tag('g'),{'data-layer':'illustrative-spheres','data-coordinate-scope':'Illustrative shaded atoms on drawing coordinates'})
     ET.SubElement(spheres,tag('path'),{'d':' '.join(_segments(mol,xy,real_only=cutaway or half_space)),
@@ -244,16 +283,26 @@ def _sphere_layer(tag, defs, mol, xy, colors, audit, bond, options, *, cutaway=F
         if not atomic and (cutaway or half_space):
             continue
         component=colors[audit['atom_origin'][i]['component']]
-        color=component if (cutaway or component_carbon) and atomic==6 else atom_colors.get(atomic,component)
+        coloring=options.get('sphere_coloring','style_default')
+        role_color=coloring=='component' or (coloring=='style_default' and (cutaway or component_carbon) and atomic==6 and not carbon)
+        color=component if role_color else atom_colors.get(atomic,component)
         radius=bond*(.43 if cutaway else .22 if atomic==6 else .26)*options['sphere_scale']
         if half_space:
             radius = .5 * Chem.GetPeriodicTable().GetRvdw(atomic) * bond / 1.4 * options['sphere_scale']
         attrs={'cx':str(p[0]),'cy':str(p[1]),'r':str(radius),'stroke':color,'stroke-width':'.5','data-atom':str(i)}
         if atomic:
-            attrs['fill']='url(#sphere-'+color[1:]+')'
+            attrs['fill']=color if finish=='ink' else 'url(#sphere-'+color[1:]+')'
         else:
             attrs.update(fill='none',r=str(bond*.10),stroke='#6d7b83',**{'stroke-dasharray':'2,2'})
         ET.SubElement(spheres,tag('circle'),attrs)
+        if atomic and finish=='polished':
+            ET.SubElement(spheres,tag('ellipse'),cx=str(p[0]-.30*radius),cy=str(p[1]-.40*radius),
+                          rx=str(.16*radius),ry=str(.09*radius),fill='#ffffff',opacity='.65')
+        elif atomic and finish=='satin':
+            for dy in (-.16, .06):
+                x,y=p[0]-.53*radius,p[1]+dy*radius
+                ET.SubElement(spheres,tag('path'),d=f'M{x},{y} q{.13*radius},{-.17*radius} {.48*radius},{-.27*radius}',
+                              fill='none',stroke='#ffffff',opacity='.22',attrib={'stroke-width':str(.035*radius)})
     if cutaway:
         lo, hi = xy.min(0), xy.max(0)
         ramp = ET.SubElement(defs,tag('linearGradient'),{'id':'cutaway-fade','gradientUnits':'userSpaceOnUse',

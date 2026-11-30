@@ -54,6 +54,8 @@ def _circuit_svg(mol, coordinates, elements, ports, blocks, rings):
         hydrogens=atom.GetNumExplicitHs()
         label.set("data-depth",f"{depths[i]:.3f}");label.set("data-block",blocks[i])
         label.text=(str(atom.GetIsotope()) if atom.GetIsotope() else "")+el+("H"+(str(hydrogens) if hydrogens>1 else "") if hydrogens else "")
+    from .cofdraw_reticular_scheme import projected_atom_sites
+    projected_atom_sites(root,mol,points,depths,blocks)
     return ET.tostring(root,encoding="unicode")
 
 

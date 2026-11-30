@@ -128,6 +128,22 @@ def test_custom_palette_is_used_in_actual_svg_and_transparent_highlights(tmp_pat
     assert '<rect width="100%"' not in svg
 
 
+def test_sphere_coloring_reuses_atom_sites_and_distinguishes_precursors(tmp_path):
+    recipe = pore()
+    views = {}
+    for mode in ('element', 'component'):
+        render_styled(recipe, tmp_path, 650, 'molecular_spheres', style_options={
+            'sphere_finish': 'polished', 'carbon_tone': 'silver', 'sphere_coloring': mode,
+            'custom_palette': ['#206e72', '#cb854e']})
+        svg = ET.parse(tmp_path / 'layout-fixture.svg')
+        spheres = svg.find('.//{*}g[@data-layer="illustrative-spheres"]')
+        views[mode] = {c.get('data-atom'): (c.get('cx'), c.get('cy'), c.get('stroke'))
+                       for c in spheres.findall('{*}circle') if c.get('fill') != 'none'}
+    assert {i: v[:2] for i,v in views['component'].items()} == {i: v[:2] for i,v in views['element'].items()}
+    assert '#c7ccce' in {v[2] for v in views['element'].values()}
+    assert {v[2] for v in views['component'].values()} == {'#206e72', '#cb854e'}
+
+
 def test_coordinate_override_requires_exact_graph_keys():
     recipe = pore(); mol, audit = build_patch(recipe)
     recipe['atom_coordinates'] = [{**o, 'xy': [0, 0]} for o in audit['atom_origin']]

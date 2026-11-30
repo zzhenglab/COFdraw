@@ -12,7 +12,7 @@
   let preparedCells=null, preferredView='Framework drawing',count=1,job=0,patchStyle=null,scope='';
   const cache=new Map();
   let poreText='', poreRequest=0;
-  const sharedStyles=new Set(['standard','mono_dashed','mono_wave','serif','red_blue','hetero_colors',
+  const sharedStyles=new Set(['molecular_spheres','standard','mono_dashed','mono_wave','serif','red_blue','hetero_colors',
     'element_compact','node_highlight','ring_fill','pastel_blocks','bold_color','glow_outline']);
   const depthStyles=[
     ['reticular_depth','Depth fade · ink and ring wash','Fade rear bonds and shade aromatic rings.'],
@@ -41,7 +41,7 @@
       const {style,styleOptions}=studio.state;
       Object.assign(studio.state,patchStyle);
       if(sharedStyles.has(style))Object.assign(studio.state,{style,styleCategory:'all',styleOptions,resolvedStyleOptions:{}});
-      else for(const k of ['palette','custom_palette','element_scheme'])if(k in styleOptions)studio.state.styleOptions[k]=styleOptions[k];
+      else for(const k of ['palette','custom_palette','element_scheme','carbon_tone','sphere_finish','sphere_coloring'])if(k in styleOptions)studio.state.styleOptions[k]=styleOptions[k];
       patchStyle=null;
     }
     $('canvas-title').textContent='Framework canvas';$('canvas-sheet').classList.remove('transparent-preview');
@@ -222,6 +222,48 @@
     }
     const box=svg.viewBox.baseVal;
     if(box.width&&box.height){svg.setAttribute('width',box.width);svg.setAttribute('height',box.height);}
+    if(style==='molecular_spheres'){
+      const groups=svg.querySelectorAll('[data-projected-sites]');
+      if(groups.length){
+        groups.forEach(group=>group.removeAttribute('display'));
+        const ns=svg.namespaceURI,defs=document.createElementNS(ns,'defs');
+        const made=new Set(),finish=opt.sphere_finish||'studio';
+        const carbon={silver:'#c7ccce',graphite:'#90989c',warm:'#afa8a0'}[opt.carbon_tone]||'#a7afb3';
+        for(const atom of svg.querySelectorAll('[data-projected-sites] circle')){
+          const el=atom.dataset.element;
+          const blockIndex=['A','B','C'].indexOf(atom.dataset.block);
+          const color=opt.sphere_coloring==='component'&&blockIndex>=0?colors[blockIndex%colors.length]:el==='C'?carbon:elementInk[el]||spec.element_colors?.[opt.palette]?.[el]||spec.element_colors?.conventional?.[el]||'#aea7ad';
+          const radius=(Number(atom.parentNode.dataset.radius)||(el==='H'?2.5:3.8))*(opt.sphere_scale||1);
+          atom.setAttribute('r',radius);
+          const key='projected-atom-'+color.slice(1);
+          if(!made.has(key)){
+            const gradient=document.createElementNS(ns,finish==='matte'?'linearGradient':'radialGradient');
+            gradient.id=key;
+            const attrs=finish==='matte'?{x2:'0%',y2:'100%'}:{cx:'29%',cy:'24%',r:'78%'};
+            for(const [k,v] of Object.entries(attrs))gradient.setAttribute(k,v);
+            const stops=finish==='polished'?[[0,'#ffffff'],[.12,'#ffffff'],[.24,color],[.78,color],[1,'#9ca5ab']]:
+              [[0,'#eff3f4'],[finish==='satin'?.52:.38,color],[1,'#7c878e']];
+            for(const [offset,shade] of stops){
+              const stop=document.createElementNS(ns,'stop');stop.setAttribute('offset',offset);
+              stop.setAttribute('stop-color',shade);gradient.append(stop);
+            }
+            defs.append(gradient);made.add(key);
+          }
+          atom.setAttribute('fill',finish==='ink'?color:'url(#'+key+')');
+          atom.setAttribute('stroke',color);atom.setAttribute('stroke-width',Math.min(.45,radius*.08));
+          if(finish==='polished'||finish==='satin'){
+            const mark=document.createElementNS(ns,'path'),x=Number(atom.getAttribute('cx')),y=Number(atom.getAttribute('cy'));
+            mark.setAttribute('d',finish==='polished'?
+              'M '+(x-radius*.48)+' '+(y-radius*.32)+' q '+radius*.10+' '+(-radius*.23)+' '+radius*.30+' '+(-radius*.20):
+              'M '+(x-radius*.54)+' '+y+' q '+radius*.20+' '+(-radius*.27)+' '+radius*.54+' '+(-radius*.29));
+            mark.setAttribute('fill','none');mark.setAttribute('stroke','#fff');mark.setAttribute('stroke-linecap','round');
+            mark.setAttribute('opacity',finish==='polished'?'.78':'.30');mark.setAttribute('stroke-width',radius*(finish==='polished'?.13:.07));
+            atom.after(mark);
+          }
+        }
+        svg.prepend(defs);
+      }
+    }
     return new XMLSerializer().serializeToString(svg);
   }
   function drawGeometry(source){

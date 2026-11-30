@@ -341,6 +341,17 @@ def reference_scheme(mol, xyz, blocks, rings, tilt_degrees=0):
     return vector_art(mol,positions,depth,blocks)
 
 
+def projected_atom_sites(root, mol, points, depths, blocks):
+    """Atom centers in the same projection as the chemical bonds, ordered back to front."""
+    sites = ET.SubElement(root, 'g', attrib={'data-projected-sites':'', 'display':'none'})
+    for index in sorted(range(mol.GetNumAtoms()), key=depths.__getitem__):
+        atom = mol.GetAtomWithIdx(index)
+        if atom.GetAtomicNum():
+            x, y = points[index]
+            ET.SubElement(sites, 'circle', cx=f'{x:.2f}', cy=f'{y:.2f}', r='3.5',
+                          attrib={'data-element':atom.GetSymbol(), 'data-block':blocks[index] or ''})
+
+
 def vector_art(mol,positions,depths=None,blocks=None):
     pts=np.array([positions[i] for i in range(mol.GetNumAtoms())])
     # Use a fixed bond scale so exports retain consistent strokes and labels.
@@ -437,4 +448,5 @@ def vector_art(mol,positions,depths=None,blocks=None):
         halfwidth=4.8*len(label)+1.2
         ET.SubElement(labels,"rect",x=f"{x-halfwidth:.2f}",y=f"{y-7.4:.2f}",width=f"{halfwidth*2:.2f}",height="14.8",fill="white")
         ET.SubElement(labels,"text",x=f"{x:.2f}",y=f"{y+4.8:.2f}",fill={"N":"#17679b","O":"#b32e35","S":"#986619","F":"#247656"}.get(symbol,"#292a32"),attrib=attributes([i])).text=label
+    projected_atom_sites(root,mol,pts,depths,blocks)
     return ET.tostring(root,encoding="unicode")

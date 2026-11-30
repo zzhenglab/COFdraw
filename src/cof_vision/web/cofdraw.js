@@ -686,7 +686,11 @@ function drawStyleControls(){
   const hasLayers=['stacked_eclipsed','stacked_slipped','gradient_stack','half_space_stack','pore_perspective'].includes(state.style);
   const hasSpheres=['molecular_spheres','sphere_cutaway','half_space_stack','pore_perspective'].includes(state.style);
   const lists=[['palette','Color palette',spec.palettes||[]],['element_scheme','Atom colors',spec.element_schemes||['style_default']],['hydrogen_labels','Functional-group H',spec.hydrogen_labels||['show','compact']],['font_family','Atom-label font',spec.fonts||[]],['edge_style','Continuation marks',spec.edge_styles||[]],['abbreviation_mode','Substituent labels',spec.abbreviation_modes||['explicit','condensed','OMe']]];
-  const names={show:'Show H labels',compact:'Hide inferable H labels',style_default:"Style default",conventional:"Conventional elements",deep_ink:"Deep ink",jewel:"Jewel tones",classic:"Red / blue",teal_orange:"Teal / orange",purple_gold:"Purple / gold",pastel:"Pastel",ink:"Black",wavy_cross:"Transverse wave",dashed:"Dashed",crossbar:"Crossbar",bond_stub:"Plain bond end",explicit:"Explicit atoms",condensed:"OCH3 / SO3H",OMe:"OMe / OEt / SO3H"};
+  if(hasSpheres){
+    lists.push(['sphere_coloring','Color spheres by',['style_default','element','component']],['sphere_finish','Atom finish',['studio','matte','satin','polished','ink']],
+               ['carbon_tone','Carbon tone',['style_default','silver','graphite','warm']]);
+  }
+  const names={element:'Elements',component:'Building blocks',studio:'Studio lighting',satin:'Brushed satin',polished:'Polished reflection',silver:'Light silver',graphite:'Graphite gray',warm:'Warm gray',show:'Show H labels',compact:'Hide inferable H labels',style_default:"Style default",conventional:"Conventional elements",deep_ink:"Deep ink",jewel:"Jewel tones",classic:"Red / blue",teal_orange:"Teal / orange",purple_gold:"Purple / gold",pastel:"Pastel",ink:"Black",wavy_cross:"Transverse wave",dashed:"Dashed",crossbar:"Crossbar",bond_stub:"Plain bond end",explicit:"Explicit atoms",condensed:"OCH3 / SO3H",OMe:"OMe / OEt / SO3H"};
   const crystal=window.COFdrawCrystalDesign?.active;
   if(!crystal&&spec.boundary_cuts&&state.style!=='cartoon_nodes'){
     const cuts=spec.boundary_cuts.filter(cut=>cut!=='hub'||state.recipe?.assembly?.kind==='self_kagome'||current.boundary_cut==='hub');
@@ -703,7 +707,7 @@ function drawStyleControls(){
     if(crystal)window.COFdrawCrystalDesign.redraw();
     else if(key==='boundary_cut'&&state.recipe&&!state.inputsDirty&&!state.jsonPending)render();
   }
-  for(const[key,label,values]of lists){if(crystal&&(key==='abbreviation_mode'||key==='edge_style'&&!window.COFdrawCrystalDesign.visible?.text?.includes('data-cut=')||(key==='palette'&&!usesBlockColors)))continue;const field=document.createElement("label");field.className="field";const span=document.createElement("span");span.textContent=label;const select=document.createElement("select");select.id=`style-${key}`;select.dataset.styleOption=key;for(const value of values)select.append(option(value,names[value]||value));select.value=current[key];select.addEventListener("change",()=>changed(key,select.value));field.append(span,select);root.append(field);}
+  for(const[key,label,values]of lists){if(crystal&&(key==='abbreviation_mode'||key==='edge_style'&&!window.COFdrawCrystalDesign.visible?.text?.includes('data-cut=')||(key==='palette'&&!usesBlockColors)))continue;const field=document.createElement("label");field.className="field";const span=document.createElement("span");span.textContent=label;const select=document.createElement("select");select.id=`style-${key}`;select.dataset.styleOption=key;for(const value of values)select.append(option(value,(key==='sphere_finish'&&value==='ink'?'Flat with outlines':names[value])||value.replaceAll('_',' ')));select.value=current[key];select.addEventListener("change",()=>changed(key,select.value));field.append(span,select);root.append(field);}
   const swatches=document.createElement('div');swatches.className='palette-swatches';
   for(const [name,colors] of Object.entries(spec.palette_colors||{})){const button=document.createElement('button');button.className='palette-swatch'+(name===current.palette?' selected':'');button.title=name.replaceAll('_',' ');button.setAttribute('aria-label',button.title+' palette');for(const color of colors){const i=document.createElement('i');i.style.background=color;button.append(i);}button.addEventListener('click',()=>{delete state.styleOptions.custom_palette;changed('palette',name);if(crystal){drawStyleControls();}else if(state.recipe&&!state.inputsDirty&&!state.jsonPending)render();else drawStyleControls();});swatches.append(button);}if(usesBlockColors)root.prepend(swatches);
   const custom=document.createElement('div');custom.className='custom-colors';const title=document.createElement('span');title.textContent='Your colors';custom.append(title);const selected=current.custom_palette||spec.palette_colors?.[current.palette]||['#167d9a','#ee796b','#6796b5','#cfb86d'];
@@ -722,7 +726,7 @@ function setStyleDescription(){
 function portableInkOptions(next){
   if(next==='random')return state.styleOptions.boundary_cut?{boundary_cut:state.styleOptions.boundary_cut}:{};
   if(state.style===next)return {...state.styleOptions};
-  return Object.fromEntries(Object.entries(state.styleOptions).filter(([key])=>['palette','custom_palette','element_scheme','boundary_cut'].includes(key)));
+  return Object.fromEntries(Object.entries(state.styleOptions).filter(([key])=>['palette','custom_palette','element_scheme','boundary_cut','sphere_finish','carbon_tone','sphere_coloring'].includes(key)));
 }
 function chooseStyle(id,seed=null){if(window.COFdrawCrystalDesign?.active){window.COFdrawCrystalDesign.chooseStyle(id);return;}state.styleOptions=portableInkOptions(id);state.style=id;state.seed=seed;state.resolvedStyleOptions={};setStyleDescription();drawStyleControls();if(state.recipe){state.dirty=true;sync();render();}else sync();}
 $("apply-style-options").addEventListener("click",()=>window.COFdrawCrystalDesign?.active?window.COFdrawCrystalDesign.redraw():render());

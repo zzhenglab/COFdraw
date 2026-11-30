@@ -4,7 +4,7 @@
 
 Draw covalent organic frameworks from their building blocks, explore periodic crystal models, and compare simulated properties. The desktop app opens in a 2D chemical drawing workspace. You can start with monomers, a COF name, a COFex record, or a description. The drawing engine and catalog run locally.
 
-**[Download for Windows](https://github.com/zzhenglab/COFdraw/releases/download/v0.10.7-spacefill.2/COFdraw-Windows.zip)** · **[Download for Mac (beta)](https://github.com/zzhenglab/COFdraw/releases/tag/v0.10.7-mac-beta.21)** · **[Download the screening dataset](https://github.com/zzhenglab/COFdraw/releases/tag/screening-2026-11-26-paused)**
+**[Download for Windows](https://github.com/zzhenglab/COFdraw/releases/download/v0.10.7-appearance.1/COFdraw-Windows.zip)** · **[Download for Mac (beta)](https://github.com/zzhenglab/COFdraw/releases/tag/v0.10.7-mac-beta.21)** · **[Download the screening dataset](https://github.com/zzhenglab/COFdraw/releases/tag/screening-2026-11-26-paused)**
 
 **409 monomers · 38 topology entries · 24,760 hypothetical periodic CIFs.** For an agent, paste this repository URL and ask it to read [SKILL.md](SKILL.md). For a paper, pin the software version and dataset snapshot under [Citing COFdraw](#citing-cofdraw).
 
@@ -88,6 +88,10 @@ The table counts structural motifs in distinct monomers. Classes overlap. The **
 **Carbon and atom finishes.** Choose **Elements → Carbon in element colors** for light silver, graphite gray, or warm gray. **Atom finish** controls the surface lighting independently. For a reaction scheme, choose **Building blocks** to color atoms by precursor when the model includes those assignments.
 
 ![The same light-silver carbon atoms with matte, brushed satin and polished reflective lighting](docs/assets/cofdraw-silver-carbon-finishes.png)
+
+**Reuse an appearance.** Both Rendering panels offer **Save appearance** and **Load appearance**. A small JSON file carries colors, carbon tone and atom finish between drawings and crystal views. In the 3D viewer it also restores the saved representation, perspective and depth fading. Select **Match drawing colors** to use the drawing's own palette, including custom building-block colors. Six coordinated palettes are available in both workspaces: Sea glass, Indigo apricot, Mulberry sage, Ceramic blue, Iris amber and Fjords.
+
+[![Six coordinated building-block palettes on the same custom fluorinated COF drawing](docs/assets/cofdraw-transferable-palettes.png)](docs/assets/cofdraw-transferable-palettes.png)
 
 **Pore surface and volume.** Map probe-center voids in the periodic viewer, then open **Pore geometry** for limiting and cavity diameters, accessible volume, surface area, and void fraction. The example uses the same DMTP–TAPB cell. Values depend on the probe and grid, and gas uptake comes from a separate adsorption calculation. [Geometric methods and property definitions](docs/geometric-properties.md)
 
