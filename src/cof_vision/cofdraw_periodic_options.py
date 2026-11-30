@@ -93,7 +93,11 @@ def validated_design(recipe, *, source_rule=None, source_sha256=None):
     legacy_possible = selected['id'] in ('mtf_4_3', 'sql_4_4') and count == 4
     for legacy in ((False, True) if legacy_possible else (False,)):
         try:
-            fresh = _assemble_template(checked, recipe['linkage'], count, selected['id'], legacy_pore=legacy)
+            saved_pairs = None
+            if legacy and selected['id'] == 'sql_4_4':
+                saved_pairs = {i['component']: (i['incoming_port'], i['outgoing_port']) for i in recipe['instances']}
+            fresh = _assemble_template(checked, recipe['linkage'], count, selected['id'],
+                                       legacy_pore=legacy, saved_pairs=saved_pairs)
         except ProjectionConflict:
             if legacy_possible and not legacy:
                 continue

@@ -300,14 +300,14 @@ def decorated_monomers(rows):
             continue
     return output
 
-def best_port_pair(component, angle):
+def best_port_pair(component, angle, *, saved_pair=None):
     roles = tuple((s["port"],s["site_role"]) for s in component.get("reactive_sites",[]) if "site_role" in s)
-    error,incoming,outgoing,actual = _port_fit(component["fragment_smiles"], angle, roles)
+    error,incoming,outgoing,actual = _port_fit(component["fragment_smiles"], angle, roles, saved_pair)
     return incoming,outgoing,{"target_angle":angle,"depicted_site_angle":actual,"absolute_angle_difference":error,
                               "basis":"Closest pair in a monomer 2D drawing; inspect incidence before assigning source identity."}
 
 @lru_cache(maxsize=1024)
-def _port_fit(fragment_smiles, angle, site_roles):
+def _port_fit(fragment_smiles, angle, site_roles, saved_pair=None):
     mol=Chem.MolFromSmiles(fragment_smiles); compute_2d_coords(mol)
     xy=np.asarray(mol.GetConformer().GetPositions())[:,:2]
     center=xy[[a.GetIdx() for a in mol.GetAtoms() if a.GetAtomicNum()]].mean(0)
@@ -322,7 +322,14 @@ def _port_fit(fragment_smiles, angle, site_roles):
             actual=math.degrees(math.acos(float(np.clip(np.dot(left,right)/scale,-1,1))))
             candidates.append((abs(actual-angle),incoming,outgoing,actual))
     if not candidates: raise ValueError("Cannot orient the selected reactive sites")
-    return min(candidates)
+    best = min(candidates)
+    # Equivalent square corners can differ at floating-point precision across
+    # platforms. Honor the saved incidence only among equally good valid fits.
+    if saved_pair is not None:
+        for candidate in candidates:
+            if candidate[1:3] == saved_pair and math.isclose(candidate[0], best[0], abs_tol=1e-7, rel_tol=0):
+                return candidate
+    return best
 
 def design_signature(recipe):
     value={"components":{k:{f:c.get(f) for f in ("fragment_smiles","monomer_smiles","role")} for k,c in recipe["components"].items()},
@@ -439,7 +446,7 @@ def _mtf_drawing(components, instances, legacy):
         return size, mol, summary, note
 
 
-def _assemble_template(components, linkage, instances, template_id, *, legacy_pore=False):
+def _assemble_template(components, linkage, instances, template_id, *, legacy_pore=False, saved_pairs=None):
     rule=LINKAGE_LIBRARY[linkage]
     monomer_a, monomer_b=(components[k]['monomer_smiles'] for k in ('A','B'))
     label_a, label_b=(components[k]['label'] for k in ('A','B'))
@@ -518,7 +525,7 @@ def _assemble_template(components, linkage, instances, template_id, *, legacy_po
         kinds=["A" if i%2==0 else "B" for i in range(n)]; angles=[180-360/n]*n
     items=[]; selected=[]
     for i,(position,kind,angle) in enumerate(zip(positions,kinds,angles)):
-        incoming,outgoing,fit=best_port_pair(components[kind],angle)
+        incoming,outgoing,fit=best_port_pair(components[kind],angle, saved_pair=(saved_pairs or {}).get(kind))
         items.append({"id":f"{kind}{i+1}","component":kind,"incoming_port":incoming,"outgoing_port":outgoing,"layout_position":position})
         selected.append({"instance":items[-1]["id"],**fit})
     connections=[{"a":{"instance":items[i]["id"],"port":items[i]["outgoing_port"]},
