@@ -372,10 +372,11 @@
   const vdw={H:1.2,C:1.7,N:1.55,O:1.52,F:1.47,P:1.8,S:1.8,Cl:1.75,Br:1.85,I:1.98,B:1.92,Si:2.1,Cu:1.4,Zn:1.39,Fe:1.4};
   const groupPalette=['#28949c','#d89755','#8475b4','#6c9b68','#c97589','#5d8abe','#ae9666','#967b9f','#355b45','#775449','#474b8a','#bd9bb5'];
   const groupPalettes={soft:groupPalette,
+    petal:['#669bd0','#d98eac','#afaa91','#917eae','#64a5a0','#d4a466'],
     cpk:['#3672b8','#cf514c','#409469','#a77bc0','#ce9934','#638994','#b97357'],
     contrast:['#0072b2','#d55e00','#009e73','#cc79a7','#e69f00','#56b4e9','#7d684c'],
     mineral:['#327977','#d19458','#66658e','#9c4860','#73964e','#608eae','#8f684e']};
-  const elementPalettes={soft:elementColors,cpk:{...elementColors,C:'#525252',O:'#ef272c',N:'#224db9',H:'#ffffff',F:'#76c94e',Cl:'#29aa39',Br:'#9a3b2e',S:'#dcc320',P:'#e88a1a'},
+  const elementPalettes={soft:elementColors,petal:{...elementColors,C:'#8293ad',H:'#ece5dd',O:'#ce7496',N:'#5485bc',S:'#d3a15c',B:'#af96cc'},cpk:{...elementColors,C:'#525252',O:'#ef272c',N:'#224db9',H:'#ffffff',F:'#76c94e',Cl:'#29aa39',Br:'#9a3b2e',S:'#dcc320',P:'#e88a1a'},
     contrast:{...elementColors,C:'#424756',N:'#245fa5',O:'#dc532d',F:'#16896d',S:'#c99b12',P:'#a7569f',H:'#f4f3ea'},
     mineral:{...elementColors,C:'#65757a',H:'#f1eee7',N:'#456da8',O:'#be6256',F:'#549a83',S:'#c59a43',P:'#b57d5c',Cl:'#6e986c'}};
   function viewerColors(atoms){
@@ -412,7 +413,7 @@
     const palette=groupPalettes[$('viewer-palette').value]||groupPalette;
     return $('viewer-color').value==='network'&&Number.isInteger(id)?palette[id%palette.length]:'#ae591e';
   }
-  const viewer={model:null,atoms:[],bonds:[],theta:-.3,phi:.6,zoom:1,selected:[],projected:[],set(model,retainZoom=false){this.model=model;this.projected=[];this.atoms=(model.atoms||[]).map((a,i)=>({...a,index:i,x:a.x??a.position?.[0]??a.cartesian?.[0]??0,y:a.y??a.position?.[1]??a.cartesian?.[1]??0,z:a.z??a.position?.[2]??a.cartesian?.[2]??0}));this.selected=[];$('viewer-distance').textContent='';$('viewer-legend').replaceChildren();if(!retainZoom)this.zoom=1;this.bonds=Array.isArray(model.bonds)&&!(model.periodic===true&&model.bonds.length===0)?model.bonds.map(b=>Array.isArray(b)?b:[b.a,b.b]):this.inferBonds();this.draw();},inferBonds(){const bins=new Map(),bond=[],width=3;for(let i=0;i<this.atoms.length;i++){const a=this.atoms[i],base=[a.x,a.y,a.z].map(x=>Math.floor(x/width));for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){const key=[base[0]+x,base[1]+y,base[2]+z].join(',');for(const j of bins.get(key)||[]){const b=this.atoms[j];if(a.network!==undefined&&b.network!==undefined&&a.network!==b.network)continue;if(a.layer!==undefined&&b.layer!==undefined&&a.layer!==b.layer)continue;const distance=Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),cut=1.18*((radii[a.element]||.8)+(radii[b.element]||.8));if(distance>.35&&distance<cut)bond.push([i,j]);}}const key=base.join(',');if(!bins.has(key))bins.set(key,[]);bins.get(key).push(i);}return bond;},draw(){const canvas=$('structure-canvas'),rect=canvas.getBoundingClientRect();if(rect.width<1)return;const dpr=Math.min(devicePixelRatio||1,2),w=rect.width,h=rect.height;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);const c=canvas.getContext('2d');c.scale(dpr,dpr);c.fillStyle='#f8fbfa';c.fillRect(0,0,w,h);if(!this.atoms.length){c.fillStyle='#91a59b';c.font='14px Segoe UI';c.textAlign='center';c.fillText('Your 3D structure will appear here',w/2,h/2);return;}const coords=this.atoms.map(a=>[a.x,a.y,a.z]),lo=[0,1,2].map(k=>Math.min(...coords.map(p=>p[k]))),hi=[0,1,2].map(k=>Math.max(...coords.map(p=>p[k]))),center=lo.map((v,k)=>(v+hi[k])/2);const rotate=p=>{const x=p[0]-center[0],y=p[1]-center[1],z=p[2]-center[2],x1=x*Math.cos(this.theta)+z*Math.sin(this.theta),z1=-x*Math.sin(this.theta)+z*Math.cos(this.theta);return {x:x1,y:y*Math.cos(this.phi)-z1*Math.sin(this.phi),z:y*Math.sin(this.phi)+z1*Math.cos(this.phi)};};
+  const viewer={model:null,atoms:[],bonds:[],theta:-.3,phi:.6,zoom:1,selected:[],projected:[],set(model,retainZoom=false){this.model=model;this.projected=[];this.atoms=(model.atoms||[]).map((a,i)=>({...a,index:i,x:a.x??a.position?.[0]??a.cartesian?.[0]??0,y:a.y??a.position?.[1]??a.cartesian?.[1]??0,z:a.z??a.position?.[2]??a.cartesian?.[2]??0}));this.selected=[];$('viewer-distance').textContent='';$('viewer-legend').replaceChildren();if(!retainZoom)this.zoom=1;this.bonds=Array.isArray(model.bonds)&&!(model.periodic===true&&model.bonds.length===0)?model.bonds.map(b=>Array.isArray(b)?b:[b.a,b.b]):this.inferBonds();this.draw();},inferBonds(){const bins=new Map(),bond=[],width=3;for(let i=0;i<this.atoms.length;i++){const a=this.atoms[i],base=[a.x,a.y,a.z].map(x=>Math.floor(x/width));for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){const key=[base[0]+x,base[1]+y,base[2]+z].join(',');for(const j of bins.get(key)||[]){const b=this.atoms[j];if(a.network!==undefined&&b.network!==undefined&&a.network!==b.network)continue;if(a.layer!==undefined&&b.layer!==undefined&&a.layer!==b.layer)continue;const distance=Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z),cut=1.18*((radii[a.element]||.8)+(radii[b.element]||.8));if(distance>.35&&distance<cut)bond.push([i,j]);}}const key=base.join(',');if(!bins.has(key))bins.set(key,[]);bins.get(key).push(i);}return bond;},draw(){const canvas=$('structure-canvas'),rect=canvas.getBoundingClientRect();if(rect.width<1)return;const dpr=Math.min(devicePixelRatio||1,2),w=rect.width,h=rect.height;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);let c=canvas.getContext('2d');c.scale(dpr,dpr);c.fillStyle='#f8fbfa';c.fillRect(0,0,w,h);if(!this.atoms.length){c.fillStyle='#91a59b';c.font='14px Segoe UI';c.textAlign='center';c.fillText('Your 3D structure will appear here',w/2,h/2);return;}const coords=this.atoms.map(a=>[a.x,a.y,a.z]),lo=[0,1,2].map(k=>Math.min(...coords.map(p=>p[k]))),hi=[0,1,2].map(k=>Math.max(...coords.map(p=>p[k]))),center=lo.map((v,k)=>(v+hi[k])/2);const rotate=p=>{const x=p[0]-center[0],y=p[1]-center[1],z=p[2]-center[2],x1=x*Math.cos(this.theta)+z*Math.sin(this.theta),z1=-x*Math.sin(this.theta)+z*Math.cos(this.theta);return {x:x1,y:y*Math.cos(this.phi)-z1*Math.sin(this.phi),z:y*Math.sin(this.phi)+z1*Math.cos(this.phi)};};
       const rotated=coords.map(rotate);
       const extent=Math.max(1,Math.hypot(...hi.map((v,k)=>v-lo[k]))/2);
       const perspective=Number($('camera-perspective').value)*.006/extent;
@@ -438,7 +439,14 @@
       if(this.model?.cell&&$('viewer-guides').checked){c.strokeStyle='#9cb4aa';c.lineWidth=.8;c.setLineDash([4,4]);const cell=this.model.cell,corner=[];for(let i=0;i<8;i++)corner.push(project([0,1,2].map(k=>((i&1)?cell[0][k]:0)+((i&2)?cell[1][k]:0)+((i&4)?cell[2][k]:0))));for(let i=0;i<8;i++)for(const bit of [1,2,4])if(!(i&bit)){const a=corner[i],b=corner[i|bit];c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();}c.setLineDash([]);}
       const objects=this.atoms.map((a,i)=>({kind:'atom',index:i,z:this.projected[i].z})).filter(o=>!this.hideHydrogen||this.atoms[o.index].element!=='H');
       const zmin=Math.min(...this.projected.map(p=>p.z)),zmax=Math.max(...this.projected.map(p=>p.z));
-      if(mode!=='spacefill'){
+      const envelope=mode==='envelope', background=c;
+      if(envelope){
+        // Composite the visible sphere surface once so hidden atoms cannot bleed through it.
+        const surface=document.createElement('canvas');
+        surface.width=canvas.width;surface.height=canvas.height;
+        c=surface.getContext('2d');c.scale(dpr,dpr);
+      }
+      if(mode!=='spacefill'&&!envelope){
         for(const [a,b] of this.bonds){
           const p=this.projected[a],q=this.projected[b];
           if(!p||!q||this.hideHydrogen&&(this.atoms[a].element==='H'||this.atoms[b].element==='H'))continue;
@@ -479,7 +487,7 @@
           c.beginPath();c.moveTo(o.p.x,o.p.y);c.lineTo(o.q.x,o.q.y);c.stroke();c.restore();continue;
         }
         const a=this.atoms[o.index],p=this.projected[o.index],base=color(a);
-        if(mode==='spacefill'&&(a.continuation_site||a.element==='*'))continue;
+        if((mode==='spacefill'||envelope)&&(a.continuation_site||a.element==='*'))continue;
         const localScale=scale*p.factor;
         if(o.kind==='bond'){
           const width=mode==='ballstick'?Math.max(1.15,localScale*.17):Math.max(.85,localScale*.075);
@@ -490,7 +498,10 @@
           const r=skeletal?Math.max(.85,localScale*.06):Math.max(1.2,localScale*(vdw[a.element]||1.7)*(mode==='ballstick'?.25:mode==='halfspace'?.5:1));
           c.globalAlpha=emphasis;c.beginPath();c.arc(p.x,p.y,r,0,Math.PI*2);
           const finish=$('viewer-finish').value;
-          if(skeletal||finish==='ink'){c.fillStyle=tint(base,0,0,fog);}
+          if(envelope){
+            const g=c.createRadialGradient(p.x-r*.3,p.y-r*.35,0,p.x,p.y,r);
+            g.addColorStop(0,tint(base,246,.82,fog));g.addColorStop(1,tint(base,190,.48,fog));c.fillStyle=g;
+          }else if(skeletal||finish==='ink'){c.fillStyle=tint(base,0,0,fog);}
           else if(finish==='matte'){
             const g=c.createLinearGradient(p.x,p.y-r,p.x,p.y+r);
             g.addColorStop(0,tint(base,255,.25,fog));g.addColorStop(1,tint(base,30,.22,fog));c.fillStyle=g;
@@ -500,18 +511,53 @@
             g.addColorStop(0,tint(base,255,.61,fog));g.addColorStop(.34,tint(base,255,.20,fog));
             g.addColorStop(.75,tint(base,0,0,fog));g.addColorStop(1,tint(base,20,.43,fog));c.fillStyle=g;
           }
-          c.fill();if(finish==='ink'&&!skeletal){c.strokeStyle=tint(base,30,.65,fog);c.lineWidth=.85;c.stroke();}
+          c.fill();if(finish==='ink'&&!skeletal&&!envelope){c.strokeStyle=tint(base,30,.65,fog);c.lineWidth=.85;c.stroke();}
           if(this.selected.includes(o.index)){c.strokeStyle='#ec9e30';c.lineWidth=2;c.stroke();}
         }
       }
       c.globalAlpha=1;
+      if(envelope){
+        const surface=c.canvas;c=background;c.save();
+        c.globalAlpha=.79;c.shadowColor='#55738a';c.shadowBlur=3*dpr;
+        c.drawImage(surface,0,0,w,h);c.restore();
+      }
       if(this.selected.length===2){const [a,b]=this.selected.map(i=>this.projected[i]);c.strokeStyle='#d98c22';c.lineWidth=2;c.setLineDash([4,3]);c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();c.setLineDash([]);}if(!$('viewer-guides').checked)return;c.fillStyle='#82988d';c.font='10px Segoe UI';c.fillText(this.model.representation==='building_block_net'?`${this.atoms.length} building blocks · relative coordinates`:`${this.atoms.length} atoms · Å`,13,h-14);
     }};
   for(const id of ['viewer-palette','viewer-finish','viewer-guides'])$(id).addEventListener('change',()=>viewer.draw());
   viewer.colorsFor=viewerColors;
   viewer.topologyInk=topologyInk;
+  const molecularFigures={
+    'channel-depth':{tilt:0,turn:0,perspective:95,fade:68,finish:'studio',palette:'cpk',color:'element'},
+    'layer-staircase':{tilt:.77,turn:-.16,perspective:20,fade:17,finish:'matte',palette:'mineral',color:'layer'},
+    'soft-depth':{tilt:.26,turn:-.13,perspective:44,fade:100,finish:'studio',palette:'petal',color:'component'},
+    'ink-spheres':{tilt:.12,turn:.06,perspective:0,fade:18,finish:'ink',palette:'contrast',color:'element'},
+    'front-skeletal':{tilt:.52,turn:-.25,perspective:52,fade:80,finish:'studio',palette:'petal',color:'layer',mode:'mixed'},
+    envelope:{tilt:.38,turn:-.30,perspective:22,fade:46,finish:'matte',palette:'soft',color:'element',mode:'envelope'}
+  };
+  function applyMolecularFigure(style){
+    if(!spaceFillingPlot())return;
+    const mode=style.mode||'spacefill',axis=$('viewer-axis');
+    viewer.theta=0;viewer.phi=0;
+    if(viewer.model.cell){
+      axis.value='c';axis.dispatchEvent(new Event('change'));
+    }
+    if(!viewer.model.cell||style.tilt||style.turn)axis.value='free';
+    viewer.theta+=style.turn;viewer.phi+=style.tilt;
+    viewer.zoom=1;
+    chosenRepresentation=mode;$('viewer-mode').value=mode;
+    const hasGroup=k=>viewer.atoms.some(a=>a[k]!==undefined);
+    const group=hasGroup(style.color)?style.color:['layer','network','component'].find(hasGroup);
+    $('viewer-color').value=style.color==='element'?'element':group||'element';
+    automaticNetworkColor=false;
+    $('viewer-finish').value=style.finish;$('viewer-palette').value=style.palette;
+    $('camera-perspective').value=style.perspective;$('camera-fade').value=style.fade;
+    updateCamera();return true;
+  }
   $('viewer-preset').addEventListener('change',()=>{
     const key=$('viewer-preset').value;
+    if(molecularFigures[key]){
+      $('viewer-preset').value=applyMolecularFigure(molecularFigures[key])?key:'';return;
+    }
     const presets={pore:[0,0,'spacefill'],layers:[-.06,1.38,'ballstick'],oblique:[-.36,.72,'mixed']};
     if(key==='projection'&&currentStructure){
       $('viewer-mode').value='wireframe';viewer.hideHydrogen=true;$('viewer-hide-h').checked=true;
@@ -531,6 +577,7 @@
       status('An atomic model is needed for a space-filling plot. Choose finite layers, a molecular framework, or an imported CIF.');
       return;
     }
+    $('viewer-preset').value='';
     chosenRepresentation='spacefill';
     $('viewer-mode').value='spacefill';
     $('viewer-guides').checked=false;
@@ -538,7 +585,7 @@
     $('viewer-measure').checked=false;
     viewer.selected=[];$('viewer-distance').textContent='';
     $('camera-perspective').value=45;$('camera-fade').value=80;
-    updateCamera();
+    updateCamera();return true;
   }
   $('spacefill-plot').addEventListener('click',spaceFillingPlot);
   $('draw-spacefill').addEventListener('click',async()=>{
@@ -552,6 +599,12 @@
     }
     if(viewer.atoms.length)spaceFillingPlot();
   });
+  function clearPreset(){$('viewer-preset').value='';}
+  for(const id of ['viewer-mode','viewer-color','viewer-palette','viewer-finish','viewer-axis','viewer-hide-h'])
+    $(id).addEventListener('change',clearPreset);
+  for(const id of ['camera-fade','camera-perspective'])$(id).addEventListener('input',clearPreset);
+  $('viewer-reset').addEventListener('click',clearPreset);
+  window.addEventListener('cofdraw:structure',clearPreset);
   let rotation=null;
   const canvas=$('structure-canvas');
   function clearDistance(){
@@ -566,7 +619,7 @@
   canvas.addEventListener('pointermove',event=>{
     if(rotation?.pointer!==event.pointerId)return;
     const dx=event.clientX-rotation.x,dy=event.clientY-rotation.y;
-    if(dx||dy)$('viewer-axis').value='free';
+    if(dx||dy){$('viewer-axis').value='free';clearPreset();}
     viewer.theta+=dx*.008;viewer.phi+=dy*.008;rotation.moved+=Math.abs(dx)+Math.abs(dy);
     rotation.x=event.clientX;rotation.y=event.clientY;viewer.draw();
   });

@@ -2,7 +2,6 @@
 import argparse
 import base64
 from pathlib import Path
-from urllib.parse import urljoin
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -42,6 +41,19 @@ def main():
             download.value.save_as(target)
             assert target.read_bytes() == base64.b64decode(image().split(",", 1)[1])
 
+        def compare_styles(prefix):
+            model = page.evaluate("JSON.stringify(COFdrawScience.viewer.model.atoms)")
+            seen = set()
+            for style in ("channel-depth", "layer-staircase", "soft-depth", "ink-spheres", "front-skeletal", "envelope"):
+                page.locator("#viewer-preset").select_option(style)
+                expect(page.locator("#viewer-preset")).to_have_value(style)
+                rendered = image()
+                assert rendered not in seen, style
+                seen.add(rendered)
+                assert model == page.evaluate("JSON.stringify(COFdrawScience.viewer.model.atoms)")
+                target = args.output_dir / f"{prefix}-{style}.png"
+                target.write_bytes(base64.b64decode(rendered.split(",", 1)[1]))
+
         page.goto(args.base_url)
         expect(page.locator("#framework-image")).to_be_visible(timeout=120000)
         with page.expect_response("**/api/drawing/repeat", timeout=90000) as repeated:
@@ -58,6 +70,7 @@ def main():
         assert len(result["viewer"]["atoms"]) == sites * result["parameters"]["layers"]
         expect(page.locator("#science-status")).to_contain_text("Finite layers ready")
         check_view("finite-tfb-tapb")
+        compare_styles("finite")
         print("Finite three-pore drawing:", len(result["viewer"]["atoms"]), "layer sites", flush=True)
 
         page.goto(args.base_url + "?workspace=crystal")
@@ -68,7 +81,6 @@ def main():
                 with page.expect_response("**/science/model", timeout=90000) as pending:
                     page.locator("#build-crystal").click()
                 assert pending.value.ok, pending.value.text()
-                cif_url = pending.value.json()["downloads"]["cif"]
                 expect(page.locator("#science-status")).to_contain_text("Periodic model ready", timeout=90000)
             if crystal == "hcb-imine-aa":
                 page.locator("#display-settings summary").click()
@@ -84,21 +96,20 @@ def main():
             assert page.evaluate("COFdrawScience.structure.periodic")
             page.locator("#spacefill-plot").click()
             check_view(stem)
+            compare_styles(stem)
             assert before == page.evaluate("JSON.stringify(COFdrawScience.structure)")
             print("Periodic space-filling export:", crystal, flush=True)
-        cif = page.request.get(urljoin(args.base_url, cif_url))
-        assert cif.ok
+        cif = Path(__file__).resolve().parents[1] / "data/crystal-models/cof-300.cif"
         with page.expect_file_chooser() as picker:
             page.locator("#import-cif").click()
-        picker.value.set_files({
-            "name": "cof-300.cif", "mimeType": "chemical/x-cif", "buffer": cif.body()
-        })
+        picker.value.set_files(cif)
         expect(page.locator("#science-status")).to_contain_text("CIF imported", timeout=90000)
         page.locator("#viewer-mode").select_option("ballstick")
         sticks = image()
         page.locator("#spacefill-plot").click()
         assert image() != sticks
         check_view("imported-cif")
+        compare_styles("imported")
         assert not errors, errors
         browser.close()
 
