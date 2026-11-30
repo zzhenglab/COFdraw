@@ -146,6 +146,7 @@
       <p id="representation-note" class="representation-note" hidden role="status"></p><div class="canvas-status"><span id="drawing-summary">Your drawing stays on this computer.</span><span id="dirty-status"></span></div>
       <aside class="appearance-panel canvas-appearance" aria-label="Appearance">
       <details id="appearance-options" class="appearance-options"><summary title="Styles, colors and image size">Rendering</summary><div class="drawing-render-body">
+      <button type="button" id="draw-spacefill" class="button outline">3D space-filling plot</button>
       <label id="crystal-view-field" class="field" hidden><span>Crystal projection</span><select id="crystal-drawing-view" aria-label="Crystal projection"></select></label>
       <div id="style-categories" class="style-categories" role="group" aria-label="Style categories"></div><div id="style-list" class="style-list" role="group" aria-label="Drawing styles"><button class="style-choice selected" data-style="standard"><span class="style-icon standard">N═C</span><span><strong>Standard</strong><small>Clean chemical bonds</small></span><span class="style-check">✓</span></button></div>
       <p id="style-description" class="small-note">Styles alter the visual presentation. Source chemistry and user edits remain distinct.</p>
@@ -338,7 +339,7 @@
     <header class="dialog-header"><div><div class="eyebrow">STRUCTURE LAB</div><h2>3D models &amp; molecular properties</h2></div><button id="close-science" class="button outline">Back to drawing</button></header>
     <div class="science-tabs" role="tablist"><button data-science-tab="monomer" role="tab" aria-selected="false">Monomer properties</button><button data-science-tab="model" role="tab" aria-selected="true">COF structure</button><button data-science-tab="pxrd" role="tab" aria-selected="false">PXRD</button><button data-science-tab="porosity" role="tab" aria-selected="false">Pore geometry</button><button data-science-tab="adsorption" role="tab" aria-selected="false">Gas adsorption</button><button data-science-tab="bet" role="tab" aria-selected="false">BET from isotherm</button></div>
     <div class="science-workspace"><section id="model-view" class="science-view"><button type="button" id="return-to-pattern" class="button outline" hidden>View calculated pattern</button>
-      <div class="viewer-toolbar"><span id="viewer-title">Choose or import a structure</span><button id="render-toggle" class="button outline" aria-controls="render-panel" aria-expanded="true">Rendering</button></div>
+      <div class="viewer-toolbar"><span id="viewer-title">Choose or import a structure</span><button type="button" id="spacefill-plot" class="button outline">Space-filling plot</button><button id="render-toggle" class="button outline" aria-controls="render-panel" aria-expanded="true">Rendering</button></div>
       <p id="viewer-provenance" class="viewer-provenance" role="status">Generate the current drawing as finite layers, or choose a separate periodic model.</p><div id="crystal-figure-tools" hidden>
         <label>Crystal view <select id="crystal-scene"></select></label>
         <label id="crystal-topology-field" hidden><input type="checkbox" id="crystal-topology"> Overlay topology</label>
@@ -358,17 +359,19 @@
         <output for="pattern-separation" id="pattern-separation-value">0 · Overlay</output>
       </div><div class="viewer-inspection" id="pattern-zoom"><button id="zoom-pattern" class="button outline" aria-pressed="false">Low-angle detail</button><label>Upper 2θ / ° <input id="pattern-limit" type="number" value="10" step="any" min="0.5" max="150" style="width:5em"></label></div><div id="pxrd-plot"></div><details id="pattern-peak-list" hidden><summary></summary><div></div></details>
     </section><section class="science-controls"><section id="render-panel" aria-label="Rendering settings"><h3>Rendering</h3><div class="render-choices"><select id="viewer-preset" aria-label="3D view preset"><option value="">View preset…</option><option value="projection">Crystal projection along c · skeletal</option><option value="pore">Pore face · space filling</option><option value="layers">Layer profile · ball &amp; stick</option><option value="oblique">Oblique · skeletal overlay</option></select><select id="viewer-mode" aria-label="3D representation"><option value="ballstick">Ball &amp; stick</option><option value="halfspace">Half space filling</option><option value="spacefill">Space filling</option><option value="wireframe">Skeletal</option><option value="mixed">Mixed spheres + skeletal</option></select><select id="viewer-color" aria-label="3D coloring"><option value="element">Elements</option><option value="component">Building blocks</option><option value="layer">Layers</option><option value="network">Networks / components</option></select><button id="viewer-reset" class="text-button">Reset view</button></div><div class="viewer-inspection"><label>View along <select id="viewer-axis"><option value="free">Free rotation</option><option value="a">a axis</option><option value="b">b axis</option><option value="c">c axis</option></select></label><label><input type="checkbox" id="viewer-hide-h"> Hide hydrogens</label><button id="show-atom-table" class="text-button">Atom coordinates</button></div>
-      <details id="display-settings"><summary>Display cells and depth</summary>
+              <div class="camera-controls">
+          <label>Perspective <output for="camera-perspective">0%</output><input id="camera-perspective" type="range" min="0" max="100" value="0"></label>
+          <label>Depth fading <output for="camera-fade">0%</output><input id="camera-fade" type="range" min="0" max="100" value="0"></label>
+        </div>
+      <label class="viewer-guides"><input type="checkbox" id="viewer-guides" checked> Cell outline and atom count</label>
+      <details id="display-settings"><summary>Displayed unit cells</summary>
         <fieldset id="display-cells" disabled><legend>Displayed unit cells</legend><div class="cell-counts">
           <label>a <select id="display-a" aria-label="Displayed cells along a"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
           <label>b <select id="display-b" aria-label="Displayed cells along b"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
           <label>c <select id="display-c" aria-label="Displayed cells along c"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
         </div></fieldset>
         <small id="cell-view-status" role="status">Available for periodic structures.</small>
-        <div class="camera-controls">
-          <label>Perspective <output for="camera-perspective">0%</output><input id="camera-perspective" type="range" min="0" max="100" value="0"></label>
-          <label>Depth fading <output for="camera-fade">0%</output><input id="camera-fade" type="range" min="0" max="100" value="0"></label>
-        </div>
+
       </details>
       <div class="render-choices"><label>Atom finish <select id="viewer-finish"><option value="studio">Studio lighting</option><option value="matte">Matte</option><option value="ink">Flat with outlines</option></select></label><label>Color palette <select id="viewer-palette"><option value="soft">Pastel</option><option value="cpk">Conventional CPK</option><option value="contrast">High contrast</option><option value="mineral">Mineral</option></select></label></div>
       <div class="render-pore"><label for="pore-layer">Pore surface</label><select id="pore-layer"><option value="all">All probe-center voids</option><option value="connected">Certified channels</option></select>

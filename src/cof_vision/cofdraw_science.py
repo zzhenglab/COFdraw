@@ -762,7 +762,7 @@ def _spatial_net_view(recipe, mol, audit, net):
                 exports={'xyz': '\n'.join(xyz) + '\n'})
 
 
-def patch_3d(recipe, *, layer_spacing=3.4, layers=3, stacking="AA", slip=None, bond_length=1.4, twist_degrees=15., topology_only=False):
+def patch_3d(recipe, *, layer_spacing=3.4, layers=3, stacking="AA", slip=None, bond_length=1.4, twist_degrees=15., topology_only=False, patch=None):
     """Chemically scaled finite drawing layers; explicitly not a periodic crystal."""
     from .cofdraw_spatial import net_preview
     from .framework_drawing import build_patch
@@ -785,7 +785,7 @@ def patch_3d(recipe, *, layer_spacing=3.4, layers=3, stacking="AA", slip=None, b
         raise ValueError("Layer slip must contain two finite angstrom offsets between -20 and 20")
     if stacking in ('AB', 'ABC', 'slipped') and slip is None:
         raise ValueError("Offset stacking requires an explicit two-coordinate slip; it is not inferred from pore shape")
-    mol, audit = build_patch(recipe)
+    mol, audit = patch if patch is not None else build_patch(recipe)
     if mol.GetNumAtoms() * layer_count > 12000:
         raise ValueError("Finite layer preview exceeds 12000 atom/continuation sites")
     base = mol.GetConformer().GetPositions()

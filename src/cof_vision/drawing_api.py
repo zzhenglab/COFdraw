@@ -114,6 +114,8 @@ class DisplayCells(BaseModel):
 
 class Patch3D(RenderDrawing):
     topology_only: bool = False
+    repeats: int = Field(default=1, ge=1, le=4)
+    extent_mode: Literal['pores','cells','triad','star','triangle','hexagon','small_pore','large_pore','mtf_patch'] = 'pores'
     layers: int = Field(default=3, ge=1, le=6)
     layer_spacing: float = Field(default=3.4, ge=2.5, le=12, allow_inf_nan=False)
     stacking: Literal['AA','AB','ABC','slipped','twisted'] = 'AA'
@@ -1212,7 +1214,18 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
     def patch_model(request: Patch3D):
         try:
             from .cofdraw_science import patch_3d
-            with lock:result=patch_3d(selected_recipe(request),layer_spacing=request.layer_spacing,layers=request.layers,stacking=request.stacking,slip=request.slip,twist_degrees=request.twist_degrees,topology_only=request.topology_only)
+            with lock:
+                recipe = selected_recipe(request)
+                patch = None
+                if request.repeats != 1 or request.extent_mode != 'pores':
+                    from .cofdraw_repeat import repeat_patch
+                    source_id = request.source_recipe_id
+                    rule = crystal_manifest().get('source_layer_designs', {}).get(source_id)
+                    digest = source_recipe(source_id)[1] if source_id else None
+                    mol, origins, _, summary, _ = repeat_patch(recipe, request.repeats, extent_mode=request.extent_mode,
+                                                              source_rule=rule, source_sha256=digest)
+                    patch = mol, {'atom_origin': origins, 'extent': summary['extent'], 'pore_count': summary['pore_count']}
+                result=patch_3d(recipe,layer_spacing=request.layer_spacing,layers=request.layers,stacking=request.stacking,slip=request.slip,twist_degrees=request.twist_degrees,topology_only=request.topology_only,patch=patch)
             result.setdefault('scope','Finite illustrative layers from scaled drawing coordinates; not a relaxed periodic crystal. X sites mark continuation boundaries.')
             return scientific_result(result, 'patch', request.model_dump())
         except (ValueError,KeyError,TypeError,RuntimeError) as exc:raise HTTPException(422,str(exc)) from exc

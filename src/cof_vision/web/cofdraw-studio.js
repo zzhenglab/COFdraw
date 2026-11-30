@@ -75,7 +75,7 @@
       return;
     }
     const activeDrawing=drawingReady();
-    const otherModel=activeDrawing&&($('structure-source').value!=='drawing'||origin==='monomer');
+    const otherModel=activeDrawing&&($('structure-source').value!=='drawing'||origin==='monomer'||(origin==='drawing'&&lastFramework?.extent!==window.COFdrawExtent?.value));
     if(otherModel||(!currentStructure&&!origin&&!scienceBusy)){
       tab('model');
       if(!activeDrawing){
@@ -101,7 +101,7 @@
   let automaticNetworkColor=false;
   $('viewer-color').addEventListener('change',()=>{automaticNetworkColor=false;});
   function display(result,title,kind='periodic',parentLayer=null){
-    if(kind!=='monomer')lastFramework={result,title,kind,parentLayer,key:signature()};
+    if(kind!=='monomer')lastFramework={result,title,kind,parentLayer,key:signature(),extent:window.COFdrawExtent?.value};
     if(result.structure?.provenance?.network_dimension===3&&$('viewer-color').value==='element'){
       $('viewer-color').value='network';automaticNetworkColor=true;
     }else if(automaticNetworkColor&&result.structure?.provenance?.network_dimension!==3){
@@ -157,14 +157,20 @@
   cellSelects.forEach(select=>select.addEventListener('change',changeCells));
   function drawingRequest(){if(!S.state.recipe)throw new Error('Create or open a drawing first.');if(S.state.inputsDirty||S.state.jsonPending)throw new Error('Apply your input changes first.');return S.state.sourceId?{source_recipe_id:S.state.sourceId}:{recipe:copy(S.state.recipe)};}
   const repeats=()=>['a','b','c'].map(x=>Number($(`repeat-${x}`).value));
-  function patchRequest(stacking=$('patch-stacking').value){return {...drawingRequest(),layers:Number($('patch-layers').value),layer_spacing:Number($('patch-spacing').value),stacking,slip:[Number($('patch-slip-x').value),Number($('patch-slip-y').value)],twist_degrees:Number($('patch-twist').value)};}
+  function finiteExtent(){
+    const extent=window.COFdrawExtent;
+    if(!extent?.expanded||spatialDesign())return null;
+    const option=S.state.result?.repeat_options?.extents.find(o=>String(o.value)===String(extent.value));
+    return option?{repeats:option.repeats||Number(option.value),extent_mode:option.extent_mode||'pores'}:null;
+  }
+  function patchRequest(stacking=$('patch-stacking').value){return {...drawingRequest(),...finiteExtent(),layers:Number($('patch-layers').value),layer_spacing:Number($('patch-spacing').value),stacking,slip:[Number($('patch-slip-x').value),Number($('patch-slip-y').value)],twist_degrees:Number($('patch-twist').value)};}
   async function showFinite(api,topologyOnly=false){
     const request=patchRequest();
     if(topologyOnly)request.topology_only=true;
     const result=await api('science/patch',request);
     if(result.kind === 'finite_dia_cage' || result.kind === 'finite_pts_patch'){
       const net = result.kind === 'finite_dia_cage' ? 'dia' : 'pts';
-      $('viewer-mode').value='wireframe';
+      $('viewer-mode').value=chosenRepresentation||'wireframe';
       display(result,'Current drawing · ' + (net === 'dia' ? 'dia cage' : 'pts net'),net);
       cellNote('');
       return;
@@ -398,9 +404,9 @@
     if(mode!=='element'&&!keys.size&&atoms.length)legend.textContent='Element colors shown. No '+(mode==='component'?'building-block':mode)+' assignments supplied.';
     return colors;
   }
-  function tint(hex,target,fraction){
+  function tint(hex,target,fraction,fog=0){
     const n=parseInt(hex.slice(1),16);
-    return 'rgb('+[n>>16,(n>>8)&255,n&255].map(v=>Math.round(v+(target-v)*fraction)).join(',')+')';
+    return 'rgb('+[n>>16,(n>>8)&255,n&255].map((v,i)=>{const lit=v+(target-v)*fraction;return Math.round(lit+([248,251,250][i]-lit)*fog);}).join(',')+')';
   }
   function topologyInk(id){
     const palette=groupPalettes[$('viewer-palette').value]||groupPalette;
@@ -410,7 +416,7 @@
       const rotated=coords.map(rotate);
       const extent=Math.max(1,Math.hypot(...hi.map((v,k)=>v-lo[k]))/2);
       const perspective=Number($('camera-perspective').value)*.006/extent;
-      const fading=Number($('camera-fade').value)*.008;
+      const fading=Number($('camera-fade').value)/100;
       function camera(r){
         const factor=1/Math.max(.25,1-perspective*r.z);
         return {x:r.x*factor,y:r.y*factor,z:r.z,factor};
@@ -429,7 +435,7 @@
       });
       const frontLayer=[...layers].sort(([,a],[,b])=>b[0]/b[1]-a[0]/a[1])[0]?.[0];
       const featured=a=>a.layer!==undefined?a.layer===frontLayer:a.network!==undefined?a.network===0:a.component!==undefined?a.component===this.atoms[0]?.component:!['C','H'].includes(a.element);
-      if(this.model?.cell){c.strokeStyle='#9cb4aa';c.lineWidth=.8;c.setLineDash([4,4]);const cell=this.model.cell,corner=[];for(let i=0;i<8;i++)corner.push(project([0,1,2].map(k=>((i&1)?cell[0][k]:0)+((i&2)?cell[1][k]:0)+((i&4)?cell[2][k]:0))));for(let i=0;i<8;i++)for(const bit of [1,2,4])if(!(i&bit)){const a=corner[i],b=corner[i|bit];c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();}c.setLineDash([]);}
+      if(this.model?.cell&&$('viewer-guides').checked){c.strokeStyle='#9cb4aa';c.lineWidth=.8;c.setLineDash([4,4]);const cell=this.model.cell,corner=[];for(let i=0;i<8;i++)corner.push(project([0,1,2].map(k=>((i&1)?cell[0][k]:0)+((i&2)?cell[1][k]:0)+((i&4)?cell[2][k]:0))));for(let i=0;i<8;i++)for(const bit of [1,2,4])if(!(i&bit)){const a=corner[i],b=corner[i|bit];c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();}c.setLineDash([]);}
       const objects=this.atoms.map((a,i)=>({kind:'atom',index:i,z:this.projected[i].z})).filter(o=>!this.hideHydrogen||this.atoms[o.index].element!=='H');
       const zmin=Math.min(...this.projected.map(p=>p.z)),zmax=Math.max(...this.projected.map(p=>p.z));
       if(mode!=='spacefill'){
@@ -459,7 +465,9 @@
         const highlighted=this.model.highlightNetwork;
         const molecular=o.kind==='atom'||o.kind==='bond';
         const ghost=molecular&&Number.isInteger(highlighted)&&this.atoms[o.index]?.network!==highlighted;
-        const visibility=(1-fading*depth)*(ghost ? .1 : molecular&&this.model.topologyOverlay ? .5 : 1);
+        const fog=fading*depth;
+        const emphasis=ghost ? .1 : molecular&&this.model.topologyOverlay ? .5 : 1;
+        const visibility=(1-fog)*emphasis;
         if(o.kind==='pore'){window.COFdrawPores.paint(c,o,visibility);continue;}
         if(o.kind==='vertex'){
           c.save();c.globalAlpha=visibility;c.fillStyle=topologyInk(o.network);c.beginPath();
@@ -471,34 +479,35 @@
           c.beginPath();c.moveTo(o.p.x,o.p.y);c.lineTo(o.q.x,o.q.y);c.stroke();c.restore();continue;
         }
         const a=this.atoms[o.index],p=this.projected[o.index],base=color(a);
+        if(mode==='spacefill'&&(a.continuation_site||a.element==='*'))continue;
         const localScale=scale*p.factor;
         if(o.kind==='bond'){
           const width=mode==='ballstick'?Math.max(1.15,localScale*.17):Math.max(.85,localScale*.075);
-          c.lineWidth=width;c.lineCap='round';c.strokeStyle=base;c.globalAlpha=(1-.30*depth)*visibility;
+          c.lineWidth=width;c.lineCap='round';c.strokeStyle=tint(base,0,0,fog);c.globalAlpha=emphasis;
           c.beginPath();c.moveTo(o.tip.x,o.tip.y);c.lineTo(o.mid.x,o.mid.y);c.stroke();
         }else{
           const skeletal=mode==='wireframe'||mode==='mixed'&&!featured(a);
           const r=skeletal?Math.max(.85,localScale*.06):Math.max(1.2,localScale*(vdw[a.element]||1.7)*(mode==='ballstick'?.25:mode==='halfspace'?.5:1));
-          c.globalAlpha=visibility;c.beginPath();c.arc(p.x,p.y,r,0,Math.PI*2);
+          c.globalAlpha=emphasis;c.beginPath();c.arc(p.x,p.y,r,0,Math.PI*2);
           const finish=$('viewer-finish').value;
-          if(skeletal||finish==='ink'){c.fillStyle=base;}
+          if(skeletal||finish==='ink'){c.fillStyle=tint(base,0,0,fog);}
           else if(finish==='matte'){
             const g=c.createLinearGradient(p.x,p.y-r,p.x,p.y+r);
-            g.addColorStop(0,tint(base,255,.25));g.addColorStop(1,tint(base,30,.22));c.fillStyle=g;
+            g.addColorStop(0,tint(base,255,.25,fog));g.addColorStop(1,tint(base,30,.22,fog));c.fillStyle=g;
           }
           else{
             const g=c.createRadialGradient(p.x-r*.34,p.y-r*.38,r*.03,p.x,p.y,r*1.07);
-            g.addColorStop(0,tint(base,255,.61));g.addColorStop(.34,tint(base,255,.20+depth*.12));
-            g.addColorStop(.75,base);g.addColorStop(1,tint(base,20,.43));c.fillStyle=g;
+            g.addColorStop(0,tint(base,255,.61,fog));g.addColorStop(.34,tint(base,255,.20,fog));
+            g.addColorStop(.75,tint(base,0,0,fog));g.addColorStop(1,tint(base,20,.43,fog));c.fillStyle=g;
           }
-          c.fill();if(finish==='ink'&&!skeletal){c.strokeStyle=tint(base,30,.65);c.lineWidth=.85;c.stroke();}
+          c.fill();if(finish==='ink'&&!skeletal){c.strokeStyle=tint(base,30,.65,fog);c.lineWidth=.85;c.stroke();}
           if(this.selected.includes(o.index)){c.strokeStyle='#ec9e30';c.lineWidth=2;c.stroke();}
         }
       }
       c.globalAlpha=1;
-      if(this.selected.length===2){const [a,b]=this.selected.map(i=>this.projected[i]);c.strokeStyle='#d98c22';c.lineWidth=2;c.setLineDash([4,3]);c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();c.setLineDash([]);}c.fillStyle='#82988d';c.font='10px Segoe UI';c.fillText(this.model.representation==='building_block_net'?`${this.atoms.length} building blocks · relative coordinates`:`${this.atoms.length} atoms · Å`,13,h-14);
+      if(this.selected.length===2){const [a,b]=this.selected.map(i=>this.projected[i]);c.strokeStyle='#d98c22';c.lineWidth=2;c.setLineDash([4,3]);c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();c.setLineDash([]);}if(!$('viewer-guides').checked)return;c.fillStyle='#82988d';c.font='10px Segoe UI';c.fillText(this.model.representation==='building_block_net'?`${this.atoms.length} building blocks · relative coordinates`:`${this.atoms.length} atoms · Å`,13,h-14);
     }};
-  for(const id of ['viewer-palette','viewer-finish'])$(id).addEventListener('change',()=>viewer.draw());
+  for(const id of ['viewer-palette','viewer-finish','viewer-guides'])$(id).addEventListener('change',()=>viewer.draw());
   viewer.colorsFor=viewerColors;
   viewer.topologyInk=topologyInk;
   $('viewer-preset').addEventListener('change',()=>{
@@ -515,6 +524,33 @@
     viewer.hideHydrogen=true;$('viewer-hide-h').checked=true;
     $('viewer-axis').value='free';viewer.zoom=1;viewer.selected=[];$('viewer-distance').textContent='';
     viewer.draw();$('viewer-preset').value='';
+  });
+  function spaceFillingPlot(){
+    window.dispatchEvent(new Event('cofdraw:atomic-view'));
+    if(!viewer.atoms.length||viewer.model?.representation==='building_block_net'){
+      status('An atomic model is needed for a space-filling plot. Choose finite layers, a molecular framework, or an imported CIF.');
+      return;
+    }
+    chosenRepresentation='spacefill';
+    $('viewer-mode').value='spacefill';
+    $('viewer-guides').checked=false;
+    $('pore-visible').checked=false;
+    $('viewer-measure').checked=false;
+    viewer.selected=[];$('viewer-distance').textContent='';
+    $('camera-perspective').value=45;$('camera-fade').value=80;
+    updateCamera();
+  }
+  $('spacefill-plot').addEventListener('click',spaceFillingPlot);
+  $('draw-spacefill').addEventListener('click',async()=>{
+    workspace(true);tab('model');
+    if(window.COFdrawCrystalDesign?.active){
+      window.COFdrawCrystalDesign.showPeriodic();
+    }else{
+      $('structure-source').value='drawing';sourceMode();
+      if(!drawingReady()){status('Apply your monomer changes and create the drawing first.');return;}
+      await generatePatch();
+    }
+    if(viewer.atoms.length)spaceFillingPlot();
   });
   let rotation=null;
   const canvas=$('structure-canvas');
@@ -567,7 +603,7 @@
   for(const id of ['camera-fade','camera-perspective'])$(id).addEventListener('input',updateCamera);
   $('viewer-mode').addEventListener('change',()=>viewer.draw());
   $('viewer-color').addEventListener('change',()=>viewer.draw());
-  $('viewer-reset').addEventListener('click',()=>{$('camera-perspective').value=0;$('camera-fade').value=0;updateCamera();viewer.theta=-.3;viewer.phi=.6;viewer.zoom=1;$('viewer-axis').value='free';clearDistance();});
+  $('viewer-reset').addEventListener('click',()=>{$('viewer-guides').checked=true;$('camera-perspective').value=0;$('camera-fade').value=0;updateCamera();viewer.theta=-.3;viewer.phi=.6;viewer.zoom=1;$('viewer-axis').value='free';clearDistance();});
   new ResizeObserver(()=>viewer.draw()).observe(canvas);
 
   // Edit the exact displayed coordinates; graph connectivity is not rewritten.

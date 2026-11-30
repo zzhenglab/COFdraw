@@ -274,6 +274,14 @@
     recipe.dispatchEvent(new Event('change'));
   };
   scene.addEventListener('change',selectScene);
+  window.addEventListener('cofdraw:atomic-view',()=>{
+    if(!source||tools.hidden)return;
+    if(isFigure)mode(false);
+    if(['pores','net','blocknet','overlay','block_overlay','cage_overlay','spotlight'].includes(scene.value)){
+      scene.value='cell';selectScene();
+    }
+    if(topology.checked)topology.click();
+  });
   $('crystal-net-index').addEventListener('change',selectScene);
   $('crystal-annotation').addEventListener('click',()=>{
     window.dispatchEvent(new CustomEvent('cofdraw:open-crystal',{detail:'cof-300-c5'}));

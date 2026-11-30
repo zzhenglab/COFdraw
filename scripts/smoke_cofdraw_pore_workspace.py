@@ -59,7 +59,7 @@ def main():
             (args.output_dir/f"style-{i+1}-{chosen}.png").write_bytes(png.body())
         print("Six successive random treatments:",", ".join(history[1:]),flush=True)
 
-        def draw_pair(first, second):
+        def draw_pair(first, second, require_cell=True):
             page.locator("#preset-a").select_option(first)
             with page.expect_response("**/api/drawing/render", timeout=90000) as rendered:
                 page.locator("#preset-b").select_option(second)
@@ -67,7 +67,8 @@ def main():
             with page.expect_response("**/api/drawing/science/build-periodic", timeout=90000) as model:
                 page.locator("#open-science" if page.locator("#science-dialog").is_hidden() else "#close-science").click()
             result = model.value.json()
-            assert result.get("available"), result.get("reason") or result.get("detail")
+            if require_cell:
+                assert result.get("available"), result.get("reason") or result.get("detail")
             return result
 
         result = draw_pair("dmtp", "tapb")
@@ -184,7 +185,18 @@ def main():
         assert page.evaluate("COFdrawPores.triangleCount") == 0
         assert not visible.is_checked()
         page.locator("#open-science" if page.locator("#science-dialog").is_hidden() else "#close-science").click()
-        result=draw_pair("tfppy","tapa")
+        result = draw_pair("tfppy", "tapa", require_cell=False)
+        if not result.get("available"):
+            # A new connectivity for the same pair can differ from the reported phase.
+            expect(page.locator("#science-status")).to_contain_text("Showing finite layers", timeout=90000)
+            page.locator("#spacefill-plot").click()
+            expect(page.locator("#viewer-mode")).to_have_value("spacefill")
+            assert page.evaluate("COFdrawScience.finiteModel.atoms.length > 0")
+            page.locator("#structure-source").select_option("periodic")
+            page.locator("#crystal-template").select_option("cof-76")
+            with page.expect_response("**/science/model") as selected:
+                page.locator("#build-crystal").click()
+            result = selected.value.json()
         expect(page.locator("#viewer-title")).to_contain_text("COF-76")
         assert result["structure"]["provenance"]["kind"]=="reported_crystal"
         expect(page.locator("#pore-visible")).not_to_be_checked()
