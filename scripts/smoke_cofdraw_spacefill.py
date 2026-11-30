@@ -183,6 +183,15 @@ def main():
         expect(page.locator("#viewer-palette")).to_have_value("mulberry_sage")
         expect(page.locator("#viewer-mode")).to_have_value("spacefill")
         assert page.evaluate("JSON.stringify(COFdrawScience.viewer.model.atoms)") == coords
+        custom = {**record, "ink": {**record["ink"], "custom_palette": ["#1a6070", "#c68e69"]},
+                  "view": {**record["view"], "palette": "drawing", "color": "component"}}
+        with page.expect_file_chooser() as opened:
+            page.locator("#viewer-load-look").click()
+        opened.value.set_files({"name": "lab-appearance.json", "mimeType": "application/json",
+                                "buffer": json.dumps(custom).encode()})
+        expect(page.locator("#viewer-palette")).to_have_value("drawing")
+        colors = page.evaluate("Array.from(new Set(COFdrawScience.viewer.colorsFor(COFdrawScience.viewer.atoms).values()))")
+        assert set(colors) == set(custom["ink"]["custom_palette"])
         page.locator("#close-science").click()
         page.locator("#cof-preset").select_option("crystal:cof-300-c5")
         expect(page.locator("main.studio")).to_have_class(re.compile("crystal-design-active"),timeout=90000)
