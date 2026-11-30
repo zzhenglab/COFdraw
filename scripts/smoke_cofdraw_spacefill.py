@@ -88,7 +88,9 @@ def main():
             print("Periodic space-filling export:", crystal, flush=True)
         cif = page.request.get(urljoin(args.base_url, cif_url))
         assert cif.ok
-        page.locator("#import-cif").set_input_files({
+        with page.expect_file_chooser() as picker:
+            page.locator("#import-cif").click()
+        picker.value.set_files({
             "name": "cof-300.cif", "mimeType": "chemical/x-cif", "buffer": cif.body()
         })
         expect(page.locator("#science-status")).to_contain_text("CIF imported", timeout=90000)
