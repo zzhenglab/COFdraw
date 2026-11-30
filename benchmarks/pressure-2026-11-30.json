@@ -1,0 +1,17 @@
+{
+  "sampled_utc": "2026-11-30T15:37:58Z",
+  "protocol_sha256": "535b8e04c49d63b1ebc716cf0f0b9c45d2e613b5a129af2d43060432b026cb39",
+  "state": "running",
+  "method": "Equimolar methane/hydrogen GCMC, 298 K, three independent seeds per pressure",
+  "structures_planned": 2960,
+  "structures_with_all_six_runs": 1757,
+  "runs_planned": 17760,
+  "committed_native_archives": 10564,
+  "runs_remaining": 7196,
+  "reported_failures": 0,
+  "active_workers": 32,
+  "completed_by_pressure_bar": {"1": 5292, "30": 5272},
+  "archive_completions_in_preceding_hours": {"1": 561, "2": 1185, "4": 2371, "6": 3466, "8": 4588},
+  "measurement": "Counted committed native ZIPs and grouped by model and pressure. The total matched the live worker journal. Throughput uses archive modification timestamps on the node.",
+  "release_scope": "Aggregate checkpoint. Individual long-series outcomes are reserved for prospective evaluation."
+}

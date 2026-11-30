@@ -4,7 +4,7 @@
 
 Draw covalent organic frameworks from their building blocks, explore periodic crystal models, and compare simulated properties. The desktop app opens in a 2D chemical drawing workspace. You can start with monomers, a COF name, a COFex record, or a description. The drawing engine and catalog run locally.
 
-**[Download for Windows](https://github.com/zzhenglab/COFdraw/releases/download/v0.10.7-catalog.1/COFdraw-Windows.zip)** · **[Download for Mac (beta)](https://github.com/zzhenglab/COFdraw/releases/tag/v0.10.7-mac-beta.21)** · **[Download the screening dataset](https://github.com/zzhenglab/COFdraw/releases/tag/screening-2026-11-26-paused)**
+**[Download for Windows](https://github.com/zzhenglab/COFdraw/releases/download/v0.10.7-planar.1/COFdraw-Windows.zip)** · **[Download for Mac (beta)](https://github.com/zzhenglab/COFdraw/releases/tag/v0.10.7-mac-beta.21)** · **[Download the screening dataset](https://github.com/zzhenglab/COFdraw/releases/tag/screening-2026-11-26-paused)**
 
 **409 monomers · 38 topology entries · 24,760 hypothetical periodic CIFs.** For an agent, paste this repository URL and ask it to read [SKILL.md](SKILL.md). For a paper, pin the software version and dataset snapshot under [Citing COFdraw](#citing-cofdraw).
 
@@ -130,6 +130,8 @@ The linkage gallery draws on the classification and reaction schemes discussed b
 </details>
 
 ## Explore the screening dataset
+
+On November 30 the equimolar methane/hydrogen pressure series reached **10,564 of 17,760 simulations** across 2,960 imine COFs. All six runs were complete for 1,757 structures. The downloadable first-pass dataset below covers 22,050 structures. [Pressure-series checkpoint (JSON)](benchmarks/pressure-2026-11-30.json)
 
 The **November 26, 2026 checkpoint** records all **45,439 eligible construction outcomes**, with **24,760 unique periodic CIFs** for generated, unrelaxed AA-stacked sheets. **22,050** have a first-pass gas screen in this snapshot. Each coordinate file is linked to its precursor SMILES and proposed net through the CSV index. The index also records rejected builds and held calculations. Empty property fields mean the result is unavailable. [Coverage and methods](benchmarks/screening-2026-11-26-paused.md)
 
