@@ -26,6 +26,8 @@ First copy the reviewed `data/framework-drawing` into `outputs/runtime-data/fram
 | `POST /api/drawing/monomer` | Validated monomer graph, SMILES, MOL block and depiction |
 | `POST /api/drawing/prepare` | Editable finite recipe for explicit monomer inputs |
 | `POST /api/drawing/render` | Audit and download URLs for actual generated files |
+| `POST /api/drawing/cofex/resolve` | Catalog, design or phase choices for the supplied `text` |
+| `POST /api/drawing/repeat` | Connected patch for a supported extent, with a face summary and downloadable files |
 | `POST /api/drawing/layout` | Explicitly requested cleanup revision and diagnostics; inspect the returned recipe |
 | `GET /api/drawing/exports/{drawing_id}/{extension}` | A generated SVG, PNG, MOL, SDF, CDXML, JSON, XYZ, CIF or PDB file, when available |
 
@@ -51,22 +53,10 @@ The audit's `atom_origin` maps output atoms back to these keys; direct graphs al
 
 ### Custom design
 
-Write this as `design.json` to create an explicitly chosen 3c+2c imine patch; the template is a design choice, not experimental topology:
-
-```json
-{
-  "monomer_a":"O=Cc1cc(C=O)cc(C=O)c1",
-  "monomer_b":"Nc1ccc(N)cc1",
-  "label_a":"TFB",
-  "label_b":"Pa",
-  "linkage":"imine",
-  "template_id":"hcb_3_2",
-  "instances":12
-}
-```
+The example combines a three-connected aldehyde and a two-connected amine into a finite honeycomb patch. Copy and edit the precursor file when designing another pair. [TFB + Pa request](tfb-pa.json)
 
 ```shell
-python skills/cofdraw/scripts/cofdraw_client.py --repo . --output outputs/design design --request design.json --style standard --size 1200
+python skills/cofdraw/scripts/cofdraw_client.py --repo . --output outputs/design design --request skills/cofdraw/references/tfb-pa.json --style standard --size 1200
 ```
 
 The helper sends this JSON to `/prepare`, saves `prepared.json`, then renders the returned `recipe`. Monomer inputs are finite, connected SMILES. Linkage support is bounded to the implemented transforms and compatible reactive groups. A reference-only linkage or unsupported template must not be presented as a working constructor.

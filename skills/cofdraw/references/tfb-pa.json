@@ -1,0 +1,9 @@
+{
+  "monomer_a": "O=Cc1cc(C=O)cc(C=O)c1",
+  "monomer_b": "Nc1ccc(N)cc1",
+  "label_a": "TFB",
+  "label_b": "Pa",
+  "linkage": "imine",
+  "template_id": "hcb_3_2",
+  "instances": 12
+}

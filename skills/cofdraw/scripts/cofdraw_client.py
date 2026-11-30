@@ -131,6 +131,11 @@ def main():
     design.add_argument("--request", type=Path, required=True, help="JSON /prepare body")
     render = commands.add_parser("render", help="Render a complete JSON /render request")
     render.add_argument("--request", type=Path, required=True)
+    for operation, help_text in (
+        ("resolve", "Resolve a COFex record into catalog or design choices"),
+        ("repeat", "Export a connected patch using an extent offered by the drawing"),
+    ):
+        commands.add_parser(operation, help=help_text).add_argument("--request", type=Path, required=True)
     layout = commands.add_parser("layout", help="Request an explicit layout revision; saves the returned recipe")
     layout.add_argument("--request", type=Path, required=True)
     science = commands.add_parser("science", help="Run a documented local structure/analysis endpoint")
@@ -167,7 +172,7 @@ def main():
         parser.error("A science calculation requires --request with its JSON request body")
     if args.operation == "science" and args.endpoint in science_get and args.request is not None:
         parser.error("This read-only science endpoint takes no request body")
-    if args.operation in {"design", "render", "layout", "describe"} or (args.operation == "science" and args.request):
+    if args.operation in {"design", "render", "repeat", "resolve", "layout", "describe"} or (args.operation == "science" and args.request):
         request_body = json.loads(args.request.read_text(encoding="utf-8-sig"))
         if not isinstance(request_body, dict):
             parser.error("Request JSON must be an object")
@@ -247,8 +252,9 @@ def main():
                     result = adsorption_job.wait()
                 else:
                     result = json.loads(fetch(base, "/api/drawing/science/" + science_get.get(args.endpoint, args.endpoint), request_body))
-            elif args.operation == "layout":
-                result = json.loads(fetch(base, "/api/drawing/layout", request_body))
+            elif args.operation in {"layout", "repeat", "resolve"}:
+                endpoint = "cofex/resolve" if args.operation == "resolve" else args.operation
+                result = json.loads(fetch(base, "/api/drawing/" + endpoint, request_body))
             elif args.operation == "describe-catalog":
                 result = json.loads(fetch(base, "/api/drawing/describe/catalog"))
             elif args.operation == "describe":

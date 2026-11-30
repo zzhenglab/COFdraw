@@ -162,7 +162,9 @@ The 1,133-model follow-up adds seven-pressure methane isotherms and three-seed e
 
 Paste this request into an agent with access to GitHub and local tools.
 
-> Use https://github.com/zzhenglab/COFdraw and read its SKILL.md. Find the reviewed TpPa drawing, render it in Standard style, and save SVG, PNG, available editable chemical formats, and the JSON with provenance. Then compare a separate custom design from my monomer SMILES. Report the chosen linkage, topology options, continuation points, and the files you actually generated.
+> Use https://github.com/zzhenglab/COFdraw to draw the reviewed TpPa pore in Standard style. Return the SVG, PNG, editable chemical files and provenance JSON.
+
+For a design from scratch, try “Draw a TFB + Pa imine honeycomb sheet with three connected pores.” The skill includes a runnable precursor file, commands for expanding the drawing, and instructions for resolving a pasted COFex record. [First drawing and custom-pair walkthrough](skills/cofdraw/SKILL.md) · [Plain-text instructions](https://raw.githubusercontent.com/zzhenglab/COFdraw/main/skills/cofdraw/SKILL.md)
 
 | Agent workflow | What to ask for |
 | --- | --- |
