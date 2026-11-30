@@ -430,7 +430,7 @@
       this.projected=plane.map(screen);
       const mode=$('viewer-mode').value,colors=viewerColors(this.atoms),color=a=>colors.get(a.index)||elementColors[a.element]||'#a59bc0';
       const layers=new Map();
-      if(mode==='mixed')this.atoms.forEach((a,i)=>{
+      if(mode==='mixed'||mode==='depthmixed')this.atoms.forEach((a,i)=>{
         if(a.layer===undefined)return;
         const stats=layers.get(a.layer)||[0,0];stats[0]+=this.projected[i].z;stats[1]++;layers.set(a.layer,stats);
       });
@@ -494,7 +494,8 @@
           c.lineWidth=width;c.lineCap='round';c.strokeStyle=tint(base,0,0,fog);c.globalAlpha=emphasis;
           c.beginPath();c.moveTo(o.tip.x,o.tip.y);c.lineTo(o.mid.x,o.mid.y);c.stroke();
         }else{
-          const skeletal=mode==='wireframe'||mode==='mixed'&&!featured(a);
+          const behindFront=layers.size>1?a.layer!==frontLayer:depth>.36;
+          const skeletal=mode==='wireframe'||(mode==='mixed'&&!featured(a))||(mode==='depthmixed'&&behindFront);
           const r=skeletal?Math.max(.85,localScale*.06):Math.max(1.2,localScale*(vdw[a.element]||1.7)*(mode==='ballstick'?.25:mode==='halfspace'?.5:1));
           c.globalAlpha=emphasis;c.beginPath();c.arc(p.x,p.y,r,0,Math.PI*2);
           const finish=$('viewer-finish').value;
@@ -531,7 +532,7 @@
     'layer-staircase':{tilt:.77,turn:-.16,perspective:20,fade:17,finish:'matte',palette:'mineral',color:'layer'},
     'soft-depth':{tilt:.26,turn:-.13,perspective:44,fade:100,finish:'studio',palette:'petal',color:'component'},
     'ink-spheres':{tilt:.12,turn:.06,perspective:0,fade:18,finish:'ink',palette:'contrast',color:'element'},
-    'front-skeletal':{tilt:.52,turn:-.25,perspective:52,fade:80,finish:'studio',palette:'petal',color:'layer',mode:'mixed'},
+    'front-skeletal':{tilt:.52,turn:-.25,perspective:52,fade:80,finish:'studio',palette:'petal',color:'layer',mode:'depthmixed'},
     envelope:{tilt:.38,turn:-.30,perspective:22,fade:46,finish:'matte',palette:'soft',color:'element',mode:'envelope'}
   };
   function applyMolecularFigure(style){
