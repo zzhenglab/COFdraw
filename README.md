@@ -151,7 +151,7 @@ The linkage gallery draws on the classification and reaction schemes discussed b
 
 ## Explore the screening dataset
 
-On November 30 the equimolar methane/hydrogen pressure series reached **10,564 of 17,760 simulations** across 2,960 imine COFs. All six runs were complete for 1,757 structures. The downloadable first-pass dataset below covers 22,050 structures. [Pressure-series checkpoint (JSON)](benchmarks/pressure-2026-11-30.json)
+At 6:28 p.m. Central on November 30, the equimolar CH₄/H₂ pressure series had completed **15,662 of 17,760 simulations (88.2%)**. All six runs were complete for **2,604 of 2,960 imine COFs**. The cluster recorded zero failures. At the four-hour rate of 556 runs per hour, the 2,098 remaining runs would finish around **10:15 p.m. Central on November 30** if the shared allocation holds. [Pressure-series counts and forecast](benchmarks/pressure-2026-11-30.json)
 
 The **November 26, 2026 checkpoint** records all **45,439 eligible construction outcomes**, with **24,760 unique periodic CIFs** for generated, unrelaxed AA-stacked sheets. **22,050** have a first-pass gas screen in this snapshot. Each coordinate file is linked to its precursor SMILES and proposed net through the CSV index. The index also records rejected builds and held calculations. Empty property fields mean the result is unavailable. [Coverage and methods](benchmarks/screening-2026-11-26-paused.md)
 
@@ -165,7 +165,7 @@ The **November 26, 2026 checkpoint** records all **45,439 eligible construction 
 | Keto-hydrazide | 39 | 34 |
 | **Total** | **45,439** | **24,760** |
 
-The 1,133-model follow-up adds seven-pressure methane isotherms and three-seed equimolar CH₄/H₂ mixture calculations. The temperature and paired force-field studies are complete. The latest coordinate cohort adds independent methane delivery checks for 192 models. Both 10-bar CH?/H? mixture series finished. The 1- and 30-bar follow-up paused after 2,138 of 17,760 runs. The public collection uses proposed honeycomb and square sheets. The bundled 3D reference crystals are a separate collection.
+The 1,133-model follow-up adds seven-pressure methane isotherms and three-seed equimolar CH₄/H₂ mixture calculations. The temperature and paired force-field studies are complete. The latest coordinate cohort adds independent methane delivery checks for 192 models. Both 10-bar CH₄/H₂ mixture series are complete. The public collection uses proposed honeycomb and square sheets. The bundled 3D reference crystals are a separate collection.
 
 | Download | How to use it |
 | --- | --- |
