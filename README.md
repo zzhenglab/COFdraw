@@ -151,7 +151,7 @@ The linkage gallery draws on the classification and reaction schemes discussed b
 
 ## Explore the screening dataset
 
-At 6:28 p.m. Central on November 30, the equimolar CH₄/H₂ pressure series had completed **15,662 of 17,760 simulations (88.2%)**. All six runs were complete for **2,604 of 2,960 imine COFs**. The cluster recorded zero failures. At the four-hour rate of 556 runs per hour, the 2,098 remaining runs would finish around **10:15 p.m. Central on November 30** if the shared allocation holds. [Pressure-series counts and forecast](benchmarks/pressure-2026-11-30.json)
+At 6:35 p.m. Central on November 30, the equimolar CH₄/H₂ pressure series had completed **15,725 of 17,760 simulations (88.5%)**. All six runs were complete for **2,618 of 2,960 imine COFs**. The cluster recorded zero failures. At the four-hour rate of 555 runs per hour, the 2,035 remaining runs would finish around **10:15 p.m. Central on November 30** if the shared allocation holds. [Pressure-series counts and forecast](benchmarks/pressure-2026-11-30.json)
 
 The **November 26, 2026 checkpoint** records all **45,439 eligible construction outcomes**, with **24,760 unique periodic CIFs** for generated, unrelaxed AA-stacked sheets. **22,050** have a first-pass gas screen in this snapshot. Each coordinate file is linked to its precursor SMILES and proposed net through the CSV index. The index also records rejected builds and held calculations. Empty property fields mean the result is unavailable. [Coverage and methods](benchmarks/screening-2026-11-26-paused.md)
 

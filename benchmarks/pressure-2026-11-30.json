@@ -1,34 +1,34 @@
 {
-  "sampled_utc": "2026-12-01T00:28:24Z",
+  "sampled_utc": "2026-12-01T00:35:14Z",
   "protocol_sha256": "535b8e04c49d63b1ebc716cf0f0b9c45d2e613b5a129af2d43060432b026cb39",
   "state": "running",
   "method": "Equimolar methane/hydrogen GCMC, 298 K, three independent seeds per pressure",
   "structures_planned": 2960,
-  "structures_with_all_six_runs": 2604,
+  "structures_with_all_six_runs": 2618,
   "runs_planned": 17760,
-  "committed_native_archives": 15662,
-  "runs_remaining": 2098,
+  "committed_native_archives": 15725,
+  "runs_remaining": 2035,
   "reported_failures": 0,
   "active_workers": 32,
   "completed_by_pressure_bar": {
-    "1": 7841,
-    "30": 7821
+    "1": 7871,
+    "30": 7854
   },
   "archive_completions_in_preceding_hours": {
-    "1": 552,
-    "2": 1109,
-    "4": 2225,
-    "6": 3447,
-    "8": 4606
+    "1": 557,
+    "2": 1106,
+    "4": 2220,
+    "6": 3441,
+    "8": 4605
   },
   "measurement": "Distinct native ZIP keys grouped by model, pressure and seed. The worker journal matched the archive count before and after enumeration. Throughput uses native archive commit timestamps.",
-  "estimated_finish_utc": "2026-12-01T04:14:42Z",
+  "estimated_finish_utc": "2026-12-01T04:15:14Z",
   "eta_sensitivity_utc": {
-    "1": "2026-12-01T04:16:27Z",
-    "2": "2026-12-01T04:15:25Z",
-    "4": "2026-12-01T04:14:42Z",
-    "6": "2026-12-01T04:07:31Z",
-    "8": "2026-12-01T04:07:02Z"
+    "1": "2026-12-01T04:14:26Z",
+    "2": "2026-12-01T04:16:01Z",
+    "4": "2026-12-01T04:15:14Z",
+    "6": "2026-12-01T04:08:08Z",
+    "8": "2026-12-01T04:07:21Z"
   },
   "forecast_basis": "Remaining simulations divided by observed four-hour throughput. Sensitivity uses the other observed windows. Shared worker capacity and run time for the remaining models can change.",
   "other_registered_cofdraw_queues": [
