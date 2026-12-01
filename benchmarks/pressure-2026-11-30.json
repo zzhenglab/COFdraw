@@ -1,36 +1,20 @@
 {
-  "sampled_utc": "2026-12-01T00:35:14Z",
+  "sampled_utc": "2026-12-01T04:08:21+00:00",
   "protocol_sha256": "535b8e04c49d63b1ebc716cf0f0b9c45d2e613b5a129af2d43060432b026cb39",
-  "state": "running",
+  "state": "complete",
   "method": "Equimolar methane/hydrogen GCMC, 298 K, three independent seeds per pressure",
   "structures_planned": 2960,
-  "structures_with_all_six_runs": 2618,
+  "structures_with_all_six_runs": 2960,
   "runs_planned": 17760,
-  "committed_native_archives": 15725,
-  "runs_remaining": 2035,
+  "committed_native_archives": 17760,
+  "runs_remaining": 0,
   "reported_failures": 0,
-  "active_workers": 32,
+  "active_workers": 0,
   "completed_by_pressure_bar": {
-    "1": 7871,
-    "30": 7854
-  },
-  "archive_completions_in_preceding_hours": {
-    "1": 557,
-    "2": 1106,
-    "4": 2220,
-    "6": 3441,
-    "8": 4605
+    "30": 8880,
+    "1": 8880
   },
   "measurement": "Distinct native ZIP keys grouped by model, pressure and seed. The worker journal matched the archive count before and after enumeration. Throughput uses native archive commit timestamps.",
-  "estimated_finish_utc": "2026-12-01T04:15:14Z",
-  "eta_sensitivity_utc": {
-    "1": "2026-12-01T04:14:26Z",
-    "2": "2026-12-01T04:16:01Z",
-    "4": "2026-12-01T04:15:14Z",
-    "6": "2026-12-01T04:08:08Z",
-    "8": "2026-12-01T04:07:21Z"
-  },
-  "forecast_basis": "Remaining simulations divided by observed four-hour throughput. Sensitivity uses the other observed windows. Shared worker capacity and run time for the remaining models can change.",
   "other_registered_cofdraw_queues": [
     {
       "name": "confirmation",
@@ -103,5 +87,8 @@
       "remaining": 0
     }
   ],
-  "release_scope": "Aggregate checkpoint. Individual long-series outcomes are reserved for prospective evaluation."
+  "release_scope": "Final 1- and 30-bar pressure series. The long 10-bar reference for this cohort is held for its separate prospective evaluation.",
+  "journal_state": "finished_sealed",
+  "journal_finished_utc": "2026-12-01T04:08:13.456108+00:00",
+  "last_native_archive_utc": "2026-12-01T04:08:13+00:00"
 }
