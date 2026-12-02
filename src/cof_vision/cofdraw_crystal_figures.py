@@ -192,6 +192,40 @@ def _reference_components(record, graph, elements, edges):
     return [owners[i] for i in range(len(elements))]
 
 
+def circuit_viewer(structure, edges, site_images):
+    """Lift selected atom images and their bonded hydrogens into the original crystal frame."""
+    from .cofdraw_science import _bounds
+
+    source = structure["atoms"]
+    graph = [[] for atom in source]
+    for edge in edges:
+        i, j, shift = edge["a"], edge["b"], tuple(edge["translation"])
+        graph[i].append((j, shift))
+        graph[j].append((i, tuple(-n for n in shift)))
+
+    def neighbors(i, image):
+        for j, shift in graph[i]:
+            yield j, tuple(a + b for a, b in zip(image, shift))
+
+    chosen = {(i, tuple(image)) for i, image in site_images}
+    hydrogens = {other for site in chosen for other in neighbors(*site) if source[other[0]]["element"] == "H"}
+    ordered = sorted(chosen | hydrogens)
+    if not 0 < len(ordered) <= 12000:
+        raise ValueError("Choose a pore view with 1 to 12,000 atom sites.")
+    indices = {site: idx for idx, site in enumerate(ordered)}
+    points = np.array([np.asarray(source[i]["fractional"]) + image for i, image in ordered]) @ structure["cell"]
+    atoms, bonds = [], []
+    for idx, ((i, image), (x, y, z)) in enumerate(zip(ordered, points)):
+        atom = {k: source[i][k] for k in ("element", "component", "isotope", "network", "layer", "charge")
+                if k in source[i]}
+        atoms.append(dict(atom, x=x, y=y, z=z, source_site=i, image=list(image)))
+        for other in neighbors(i, image):
+            j = indices.get(other)
+            if j is not None and idx < j:
+                bonds.append([idx, j])
+    return dict(atoms=atoms, bonds=bonds, periodic=False, units="angstrom", bounds=_bounds(points))
+
+
 def chemical_drawing(structure, edges, *, circuit=None, scheme=False, arm_spread=0):
     """Depict an unwrapped, connected local chemical graph with continuation ports."""
     from rdkit import Chem
@@ -423,43 +457,81 @@ def diamond_cage(ring, cell):
     def neighbors(site):
         return {lift(end, site): path for end, path in arms[str(site[0])]}
 
-    vertex = tuple(ring['backbone'][0])
-    for middle in combinations(sorted(neighbors(vertex)), 3):
-        for corners in product(*(sorted(set(neighbors(v)) - {vertex}) for v in middle)):
-            if len(set(corners)) != 3:
-                continue
-            joins = [(vertex, v) for v in middle] + list(zip(middle, corners))
-            used = {vertex, *middle, *corners}
-            for a, b in combinations(corners, 2):
-                shared = (neighbors(a).keys() & neighbors(b).keys()) - used
-                if len(shared) != 1:
-                    break
-                via = shared.pop()
-                joins.extend(((a, via), (via, b)))
-                used.add(via)
-            else:
-                if len(used) != 10 or sum(len(neighbors(v).keys() & used) for v in used) != 24:
+    def candidates(vertex):
+        for middle in combinations(sorted(neighbors(vertex)), 3):
+            for corners in product(*(sorted(set(neighbors(v)) - {vertex}) for v in middle)):
+                if len(set(corners)) != 3:
                     continue
-                sites = set(used)
-                for a, b in joins:
-                    sites.update(lift(v, a) for v in neighbors(a)[b])
-                for node in used:
-                    sites.update(lift(v, node) for v in ring['junction_caps'].get(str(node[0]), []))
-                # Match the oblique perspective of the drawn diamond cage using
-                # the four branch vertices in this model's own Cartesian frame.
-                ideal = np.array([[1,1,1],[1,-1,-1],[-1,1,-1],[-1,-1,1]])
-                xyz = np.array([(np.asarray(ring['junction_fractional'][str(i)]) + shift) @ cell
-                                for i, *shift in (vertex, *corners)])
-                left, _, right = np.linalg.svd(ideal.T @ (xyz - xyz.mean(0)))
-                rotation = left @ right
-                direction = np.array([-.4312, .8936, -.1249])
-                direction /= np.linalg.norm(direction)
-                horizontal = np.cross(ideal[0], direction)
-                horizontal /= np.linalg.norm(horizontal)
-                return {'site_images': [[i, list(image)] for i, *image in sorted(sites)],
-                        'direction': (direction @ rotation).tolist(), 'horizontal': (horizontal @ rotation).tolist(),
-                        'junctions': [list(v) for v in sorted(used)], 'links': [list(pair) for pair in joins]}
-    return None
+                joins = [(vertex, v) for v in middle] + list(zip(middle, corners))
+                used = {vertex, *middle, *corners}
+                for a, b in combinations(corners, 2):
+                    shared = (neighbors(a).keys() & neighbors(b).keys()) - used
+                    if len(shared) != 1:
+                        break
+                    via = shared.pop()
+                    joins.extend(((a, via), (via, b)))
+                    used.add(via)
+                else:
+                    if len(used) != 10 or sum(len(neighbors(v).keys() & used) for v in used) != 24:
+                        continue
+                    yield (vertex, *corners), used, joins
+
+
+    def site_images(nodes, joins):
+        sites = set(nodes)
+        for a, b in joins:
+            sites.update(lift(v, a) for v in neighbors(a)[b])
+        for node in nodes:
+            sites.update(lift(v, node) for v in ring['junction_caps'].get(str(node[0]), []))
+        return sites
+
+    def pack(sites):
+        return [[i, list(image)] for i, *image in sorted(sites)]
+
+    first = next(candidates(tuple(ring['backbone'][0])), None)
+    if first is None:
+        return None
+    corners, nodes, joins = first
+    sites = site_images(nodes, joins)
+    # A diamond cage has four hexagonal chair faces. Accept a neighbor only
+    # when the two ten-junction subgraphs share one complete six-edge cycle.
+    by_face = {}
+    for anchor in sorted(nodes):
+        for _, other, other_joins in candidates(anchor):
+            face = nodes & other
+            if len(face) != 6 or any(len(neighbors(n).keys() & face) != 2 for n in face):
+                continue
+            by_face.setdefault(frozenset(face), {})[frozenset(other)] = other_joins
+    extensions = []
+    for matches in by_face.values():
+        if len(matches) == 1:
+            other, other_joins = next(iter(matches.items()))
+            extensions.append(pack(site_images(other, other_joins) - sites))
+    # Match the oblique perspective of the drawn diamond cage using the four
+    # branch vertices in this model's own Cartesian frame.
+    ideal = np.array([[1,1,1],[1,-1,-1],[-1,1,-1],[-1,-1,1]])
+    xyz = np.array([(np.asarray(ring['junction_fractional'][str(i)]) + shift) @ cell
+                    for i, *shift in corners])
+    left, _, right = np.linalg.svd(ideal.T @ (xyz - xyz.mean(0)))
+    rotation = left @ right
+    direction = np.array([-.4312, .8936, -.1249])
+    direction /= np.linalg.norm(direction)
+    horizontal = np.cross(ideal[0], direction)
+    horizontal /= np.linalg.norm(horizontal)
+    return {'site_images': pack(sites), 'face_extensions': extensions,
+            'direction': (direction @ rotation).tolist(), 'horizontal': (horizontal @ rotation).tolist(),
+            'junctions': [list(v) for v in sorted(nodes)], 'links': [list(pair) for pair in joins]}
+
+
+def crystal_cage_view(report, count):
+    """Display connected diamond cages using only sites in the original crystal."""
+    groups = report.get('crystal_details', {}).get('cage_site_groups') or []
+    if type(count) is not int or not 1 <= count <= len(groups):
+        raise ValueError('Choose an available number of face-sharing diamond cages.')
+    sites = [site for group in groups[:count] for site in group]
+    viewer = circuit_viewer(report['structure'], report['display_edges'], sites)
+    motif = 'diamond cage' if count == 1 else 'face-sharing diamond cages'
+    return dict(count=count, viewer=viewer, scope=f'{count} {motif} traced through one net in the original crystal coordinates.')
 
 
 def adjacent_circuits(ring, cell, count=3):

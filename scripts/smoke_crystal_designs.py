@@ -8,6 +8,58 @@ from playwright.sync_api import expect, sync_playwright
 from rdkit import Chem
 
 
+def check_planar_viewer_extent(page, wait, screenshot):
+    """Grow the default hcb drawing in 3D, including overlapping layer requests."""
+    extent_2d = page.locator('#extent-options')
+    expect(extent_2d).to_have_value('1', timeout=90000)
+    page.locator('#open-science').click()
+    pores = page.locator('#viewer-pore-count')
+    layers = page.locator('#viewer-layer-count')
+    expect(pores).to_have_text('1', timeout=90000)
+    expect(layers).to_have_text('2')
+    wait('COFdrawScience.viewer.atoms.length && new Set(COFdrawScience.viewer.atoms.map(a=>a.layer)).size===2')
+    toolbar = page.locator('#viewer-extent').bounding_box()
+    canvas = page.locator('#structure-canvas')
+    assert toolbar['y'] + toolbar['height'] <= canvas.bounding_box()['y'] + 1
+
+    # Preserve a user-selected view rather than just checking the default camera.
+    canvas.dispatch_event('wheel', {'deltaY': -120})
+    camera_state = '[COFdrawScience.viewer.theta, COFdrawScience.viewer.phi, COFdrawScience.viewer.zoom]'
+    camera = page.evaluate(camera_state)
+    original_model = page.evaluate('COFdrawScience.viewer.atoms.map(a=>[a.element,a.x,a.y,a.z])')
+    expect(page.locator('#viewer-pore-less')).to_be_disabled()
+    page.locator('#viewer-pore-more').click()
+    wait(f'COFdrawScience.viewer.atoms.length > {len(original_model)}')
+    assert int(pores.inner_text()) > 1
+    double_layer_sites = page.evaluate('COFdrawScience.viewer.atoms.length')
+    page.locator('#viewer-layer-less').click()
+    expect(layers).to_have_text('1')
+    wait('new Set(COFdrawScience.viewer.atoms.map(a=>a.layer)).size===1')
+    expect(page.locator('#viewer-layer-less')).to_be_disabled()
+    single_layer_sites = page.evaluate('COFdrawScience.viewer.atoms.length')
+    assert single_layer_sites * 2 == double_layer_sites
+
+    page.locator('#viewer-layer-more').evaluate('button=>{button.click();button.click()}')
+    expect(layers).to_have_text('3',timeout=90000)
+    wait(f'COFdrawScience.viewer.atoms.length==={single_layer_sites * 3}')
+    assert page.evaluate('new Set(COFdrawScience.viewer.atoms.map(a=>a.layer)).size') == 3
+    screenshot('hcb-two-pores-three-layers.png')
+    plus = page.locator('#viewer-layer-more')
+    for _ in range(3):
+        plus.click()
+    expect(plus).to_be_disabled()
+    expect(layers).to_have_text('6')
+    wait(f'COFdrawScience.viewer.atoms.length==={single_layer_sites * 6}')
+    for _ in range(4):
+        page.locator('#viewer-layer-less').click()
+    page.locator('#viewer-pore-less').click()
+    wait(f'COFdrawScience.viewer.atoms.length==={len(original_model)}')
+    assert page.evaluate('COFdrawScience.viewer.atoms.map(a=>[a.element,a.x,a.y,a.z])') == original_model
+    assert page.evaluate(camera_state) == camera
+    page.locator('#close-science').click()
+    expect(extent_2d).to_have_value('1')
+
+
 def check_manual_dia_views(page, wait, screenshot):
     """Follow the drawing, exports and periodic-model actions from the actual monomer selectors."""
     page.locator('#preset-a').select_option('tfpm')
@@ -78,6 +130,18 @@ def check_manual_dia_views(page, wait, screenshot):
     expect(mode).to_have_value('spacefill')
     assert page.evaluate('COFdrawScience.viewer.atoms.length') == cage.GetNumAtoms()
     assert page.evaluate('[COFdrawScience.viewer.theta, COFdrawScience.viewer.phi, COFdrawScience.viewer.zoom]') == camera
+    pores = page.locator('#viewer-pore-count')
+    expect(pores).to_have_text('1')
+    expect(page.locator('#viewer-pore-less')).to_be_disabled()
+    expect(page.locator('#viewer-layer-control')).to_be_hidden()
+    page.locator('#viewer-pore-more').click()
+    wait(f'COFdrawScience.viewer.atoms.length > {cage.GetNumAtoms()}')
+    expect(pores).to_have_text('2')
+    screenshot('COF-303-two-cages.png')
+    expect(mode).to_have_value('spacefill')
+    assert page.evaluate('[COFdrawScience.viewer.theta, COFdrawScience.viewer.phi, COFdrawScience.viewer.zoom]') == camera
+    page.locator('#viewer-pore-less').click()
+    wait(f'COFdrawScience.viewer.atoms.length === {cage.GetNumAtoms()}')
     mode.select_option(original)
     expect(page.locator('#science-model #build-periodic-from-pair')).to_have_count(0)
     page.locator('#close-science').click()
@@ -130,6 +194,7 @@ def main():
                 args.screenshots.mkdir(parents=True, exist_ok=True)
                 page.screenshot(path=str(args.screenshots / name))
 
+        check_planar_viewer_extent(page, wait_for, screenshot)
         check_manual_dia_views(page, wait_for, screenshot)
 
         catalog=page.request.get(args.base_url.rstrip('/')+'/api/drawing/science/library').json()
@@ -191,12 +256,24 @@ def main():
             page.click('#open-science')
             assert page.evaluate("COFdrawScience.structure===COFdrawCrystalDesign.report.structure")
             assert page.evaluate("COFdrawScience.viewer.atoms.length>=COFdrawScience.structure.atoms.length")
+            if preset=='crystal:starter-cof-303':
+                scene = page.locator('#crystal-scene')
+                with page.expect_response(lambda r:r.url.endswith('/pore-view') and r.ok) as single:
+                    scene.select_option(label='Connected cages')
+                one = len(single.value.json()['viewer']['atoms'])
+                wait_for(f'COFdrawScience.viewer.atoms.length === {one}')
+                expect(page.locator('#viewer-layer-control')).to_be_hidden()
+                page.locator('#viewer-pore-more').click()
+                wait_for(f'COFdrawScience.viewer.atoms.length > {one}')
+                expect(page.locator('#viewer-pore-count')).to_have_text('2')
             if starter.get('kind')=='reference':
                 page.check('#crystal-topology')
                 assert page.evaluate("COFdrawScience.viewer.model.spatial_guides.length>0")
                 if preset=='crystal:curated-07013N3':screenshot('COF-108-periodic-topology.png')
                 page.uncheck('#crystal-topology')
             page.click('#close-science')
+            if preset=='crystal:starter-cof-303':
+                expect(page.locator('#extent-options')).to_have_value('junction')
             if starter.get('kind')!='reference':
                 assert not any(name=='model' for name,_ in calls[start:]),(preset,calls[start:])
         print(f'{generated} editable designs and {references} reported CIFs on the shared canvas.',flush=True)

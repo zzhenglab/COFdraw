@@ -306,6 +306,44 @@ def test_explicit_colored_bonds_are_kept_with_pastel_palette(library):
     assert result["style_options"]["palette"] == "pastel"
 
 
+def test_molecular_dia_view_grows_face_sharing_cages_without_replacing_the_first(library):
+    import numpy as np
+    from cof_vision.cofdraw_science import patch_3d
+
+    plan = describe_cof("Draw an imine COF", library, {"monomer_a_id": "tfpm", "monomer_b_id": "pa"})
+    recipe = dict(schema_version=VERSION, recipe_id="cof303", **prepare_template(**plan["prepare_request"]))
+    original = patch_3d(recipe)
+    assert original['view_extent'] == {'label': 'Cages', 'count': 1, 'counts': [1,2,3,4,5]}
+    assert patch_3d(recipe, framework_extent=1)['viewer'] == original['viewer']
+
+    def locations(result, symbol):
+        return {(o['instance'], o['fragment_atom_index']): [a[k] for k in 'xyz']
+                for a, o in zip(result['viewer']['atoms'], result['source_audit']['atom_origin'])
+                if a['element'] == symbol}
+
+    previous = original
+    for count in range(2, 6):
+        expanded = patch_3d(recipe, framework_extent=count)
+        atoms, bonds = expanded['viewer']['atoms'], expanded['viewer']['bonds']
+        interblock = [b for b in bonds if atoms[b['a']]['instance'] != atoms[b['b']]['instance']]
+        # The adjacent diamond cage shares six of its ten nodes and six of its
+        # twelve spacers; every extra spacer introduces two new interblock bonds.
+        assert len({a['instance'] for a in atoms}) == 22 + 10 * (count - 1)
+        assert len(interblock) == 24 + 12 * (count - 1)
+        assert len(atoms) == 402 + 168 * (count - 1)
+        assert all(b['order'] == 2 for b in interblock)
+        assert expanded['view_extent']['count'] == count
+        # Fixed benzene and hub coordinates stay put; previously free terminal
+        # carbon atoms acquire their final geometry when a new imine forms.
+        before, after = locations(previous, 'C'), locations(expanded, 'C')
+        assert before.keys() <= after.keys()
+        moved = sum(not np.allclose(point, after[k], atol=1e-5) for k, point in before.items())
+        assert moved <= 6
+        previous = expanded
+    with pytest.raises(ValueError, match='available'):
+        patch_3d(recipe, framework_extent=6)
+
+
 @pytest.mark.parametrize("pair", [("tapm", "ta"), ("ta", "tapm")])
 def test_diamond_pair_selects_spatial_cage_and_keeps_canvas_projection(library, pair):
     import numpy as np
@@ -359,6 +397,15 @@ def test_pts_from_selected_monomers(library, pair):
     assert len(degrees) == 22 and max(degrees.values()) == 4
     model = patch_3d(recipe)
     assert model["kind"] == "finite_pts_patch" and not model["periodic"]
+    assert model['view_extent'] == {'label': 'Coordination shells', 'count': 2, 'counts': [1,2,3,4]}
+    if pair == ('tapm','tfppy'):
+        assert patch_3d(recipe, framework_extent=2)['viewer'] == model['viewer']
+        counts = [len(patch_3d(recipe, framework_extent=n)['viewer']['atoms']) for n in (1,3)]
+        assert counts[0] < len(model['viewer']['atoms']) < counts[1]
+        smaller = patch_3d(recipe, topology_only=True, framework_extent=2)
+        larger = patch_3d(recipe, topology_only=True, framework_extent=4)
+        assert smaller['view_extent']['count'] == 2 and larger['view_extent']['count'] == 4
+        assert len(smaller['viewer']['atoms']) < len(larger['viewer']['atoms'])
     graph = patch_3d(recipe, topology_only=True)
     assert graph["kind"] == "spatial_building_block_net" and graph["net"] == "pts"
     assert graph["viewer"]["units"] == "graph units"

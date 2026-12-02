@@ -44,7 +44,7 @@
     $('current-drawing-label').textContent=valid?drawingName():'Create or apply a drawing to generate its model.';
     for(const id of ['build-current-cell','build-patch-3d','compare-stacks']) $(id).disabled=!valid;
   }
-  function invalidate(message,clearViewer=true){revision++;activeJob=null;scienceBusy=false;document.querySelector('.science-controls').classList.remove('science-busy');if(clearViewer){syncDisplayCells(null);currentStructure=null;origin=null;viewer.set({atoms:[],bonds:[]});$('structure-exports').replaceChildren();$('structure-warnings').replaceChildren();$('structure-scope').textContent=message||'';$('viewer-title').textContent='Ready for a new structure';$('viewer-provenance').textContent=message||'';}for(const id of ['porosity-results','monomer-results'])$(id).replaceChildren();window.dispatchEvent(new CustomEvent('cofdraw:structure',{detail:{invalidated:true}}));if(message)status(message);syncSource();}
+  function invalidate(message,clearViewer=true){revision++;activeJob=null;scienceBusy=false;document.querySelector('.science-controls').classList.remove('science-busy');if(clearViewer){showExtent();syncDisplayCells(null);currentStructure=null;origin=null;viewer.set({atoms:[],bonds:[]});$('structure-exports').replaceChildren();$('structure-warnings').replaceChildren();$('structure-scope').textContent=message||'';$('viewer-title').textContent='Ready for a new structure';$('viewer-provenance').textContent=message||'';}for(const id of ['porosity-results','monomer-results'])$(id).replaceChildren();window.dispatchEvent(new CustomEvent('cofdraw:structure',{detail:{invalidated:true}}));if(message)status(message);syncSource();}
   async function work(task){
     if(scienceBusy)return;const job={revision};activeJob=job;scienceBusy=true;document.querySelector('.science-controls').classList.add('science-busy');status('Calculating locally…');
     const check=()=>{if(activeJob!==job||revision!==job.revision){const e=new Error('An outdated result was discarded.');e.name='ObsoleteScienceResult';throw e;}};
@@ -75,7 +75,7 @@
       return;
     }
     const activeDrawing=drawingReady();
-    const otherModel=activeDrawing&&($('structure-source').value!=='drawing'||origin==='monomer'||(origin==='drawing'&&lastFramework?.extent!==window.COFdrawExtent?.value));
+    const otherModel=activeDrawing&&($('structure-source').value!=='drawing'||origin==='monomer'||(['drawing','current-periodic'].includes(origin)&&lastFramework?.extent!==window.COFdrawExtent?.value));
     if(otherModel||(!currentStructure&&!origin&&!scienceBusy)){
       tab('model');
       if(!activeDrawing){
@@ -98,23 +98,27 @@
   function details(container,data){const el=document.createElement('details'),summary=document.createElement('summary'),pre=document.createElement('pre');summary.textContent='Method, units, and diagnostics';pre.textContent=JSON.stringify(data,null,2);el.append(summary,pre);container.append(el);}
   function report(container,data,labels={}){container.replaceChildren();for(const [key,value] of Object.entries(data||{}))if(typeof value==='number'&&Number.isFinite(value))metric(container,labels[key]||key.replaceAll('_',' '),fmt(value,3));}
   function exportsFor(result){$('structure-exports').replaceChildren();for(const [ext,path] of Object.entries(result.downloads||{})){const b=document.createElement('button');b.className='button outline';b.textContent=ext.toUpperCase();b.addEventListener('click',()=>S.saveExport(path,ext));$('structure-exports').append(b);}if(result.viewer){const b=document.createElement('button');b.className='button outline';b.textContent='View PNG';b.addEventListener('click',async()=>{try{const data=$('structure-canvas').toDataURL('image/png');if(window.pywebview?.api?.save_image)await window.pywebview.api.save_image('COFdraw-3D-view.png',data);else{const a=document.createElement('a');a.href=data;a.download='COFdraw-3D-view.png';a.click();}}catch(e){status(e.message,true);}});$('structure-exports').append(b);}}
-  function display(result,title,kind='periodic',parentLayer=null){
+  function display(result,title,kind='periodic',parentLayer=null,keepZoom=false){
+    showExtent();
     if(kind!=='monomer')lastFramework={result,title,kind,parentLayer,key:signature(),extent:window.COFdrawExtent?.value};
     comparisonParent=parentLayer;
     syncDisplayCells(result);
-    currentStructure=result.structure||null;origin=kind;viewer.set(result.viewer||{atoms:[],bonds:[]});$('viewer-title').textContent=title;
+    currentStructure=result.structure||null;origin=kind;viewer.set(result.viewer||{atoms:[],bonds:[]},keepZoom);$('viewer-title').textContent=title;
     const provenance = currentStructure?.provenance;
     $('viewer-provenance').textContent=kind==='pts'?`${drawingName()} · one PtS net fragment`:kind==='dia'?`${drawingName()} · one diamond-net cage`:kind==='drawing'?`${drawingName()} · finite layers from the active recipe`:kind==='current-periodic'?`${drawingName()} · unrelaxed periodic cell`:kind==='monomer'?'Selected monomer · force-field conformer':kind==='networks'?'User-defined translated copies · interpenetration hypothesis':'Independent periodic model / imported CIF';
     $('structure-scope').textContent=result.scope||result.qualification||result.viewer?.scope||(kind==='drawing'?'Finite layers scaled from the 2D drawing; no periodic crystal or optimized stacking is inferred.':'Model coordinates in Å; inspect geometry and provenance before simulation.');
+    if(result.view_extent&&kind==='dia')$('viewer-provenance').textContent=drawingName()+' · '+result.view_extent.count+' diamond '+(result.view_extent.count===1?'cage':'cages');
+    if(result.view_extent&&kind==='pts')$('viewer-provenance').textContent=drawingName()+' · '+result.view_extent.count+' coordination shells';
     if(kind==='spatial-net')$('viewer-provenance').textContent=drawingName()+' · proposed '+result.net+' net';
     syncSource();
+    if(kind==='drawing'||result.view_extent)showDrawingExtent(result,title,kind);
     const warnings=$('structure-warnings'),routine=[];warnings.replaceChildren();for(const warning of result.warnings||[]){if(/^(Finite illustrative layers|No interlayer covalent|Do not use this preview|Translated copies are|The requested number|Inspect contacts and relaxation|Imported\/proposed coordinates|CIF\/extended XYZ retain|PDB is a coordinate)/.test(warning))routine.push(warning);else note(warnings,warning,true);}if(routine.length){const box=document.createElement('details'),summary=document.createElement('summary');box.className='model-notes';summary.textContent=`Model notes (${routine.length})`;box.append(summary);for(const warning of routine)note(box,warning);warnings.append(box);}
     if(Number.isFinite(result.minimum_intercopy_distance_angstrom))metric($('structure-warnings'),'Closest intercopy atoms / Å',fmt(result.minimum_intercopy_distance_angstrom,3));
     if(kind==='current-periodic'&&provenance?.spacing_angstrom) {
       note(warnings,`${provenance.stacking || 'AA'} layers · ${fmt(provenance.spacing_angstrom)} Å spacing`);
     }
     if(result.viewer?.periodic===true&&!(result.viewer.bonds?.length))note($('structure-warnings'),'Viewer sticks are inferred from distances; they do not assign bond orders or validate the periodic network.');
-    $('porosity-results').replaceChildren();exportsFor(result);window.dispatchEvent(new CustomEvent('cofdraw:structure',{detail:result}));
+    $('porosity-results').replaceChildren();exportsFor(result);window.dispatchEvent(new CustomEvent('cofdraw:structure',{detail:keepZoom?{...result,retain_appearance:true}:result}));
   }
   let displayedReport=null, displayedCounts=[1,1,1], repeatRevision=0;
   const savedCells=new WeakMap();
@@ -130,37 +134,122 @@
     $('display-cells').disabled=!displayedReport;
     $('cell-view-status').textContent=displayedReport?'Display only · calculations use the source cell.':'Available for periodic structures.';
   }
-  async function changeCells(){
-    const job=++repeatRevision, counts=cellSelects.map(select=>Number(select.value));
+  async function changeCells(values,valid=()=>true){
+    const job=++repeatRevision, counts=values||cellSelects.map(select=>Number(select.value));
     if(!displayedReport)return;
     $('cell-view-status').textContent='Updating displayed cells…';
     try{
       const result=await S.api('science/reports/'+displayedReport+'/view',{repeats:counts});
-      if(job!==repeatRevision)return;
-      displayedCounts=result.repeats;
+      if(job!==repeatRevision||!valid())return;
+      displayedCounts=result.repeats;showCounts();
       if(currentStructure&&origin==='catalog-design')savedCells.set(currentStructure,result);
       viewer.set(result.viewer,true);
       window.dispatchEvent(new Event('cofdraw:display-cells'));
       $('cell-view-status').textContent=counts.join(' × ')+' cells · '+viewer.atoms.length+' atoms displayed.';
     }catch(error){
-      if(job!==repeatRevision)return;
+      if(job!==repeatRevision||!valid())return;
       showCounts();$('cell-view-status').textContent=error.message;
+      if(values)throw error;
     }
   }
-  cellSelects.forEach(select=>select.addEventListener('change',changeCells));
+  cellSelects.forEach(select=>select.addEventListener('change',()=>changeCells()));
   function drawingRequest(){if(!S.state.recipe)throw new Error('Create or open a drawing first.');if(S.state.inputsDirty||S.state.jsonPending)throw new Error('Apply your input changes first.');return S.state.sourceId?{source_recipe_id:S.state.sourceId}:{recipe:copy(S.state.recipe)};}
   const repeats=()=>['a','b','c'].map(x=>Number($(`repeat-${x}`).value));
-  function finiteExtent(){
-    const extent=window.COFdrawExtent;
-    if(!extent?.expanded||spatialDesign())return null;
-    const option=S.state.result?.repeat_options?.extents.find(o=>String(o.value)===String(extent.value));
-    return option?{repeats:option.repeats||Number(option.value),extent_mode:option.extent_mode||'pores'}:null;
+  // Extent requests may finish out of order, especially when the user taps twice
+  // or switches structures. Commit only the latest requested view.
+  let extentRevision=0;
+  function extentRange(max){return Array.from({length:max},(_,i)=>i+1);}
+  function showExtent(first=null,second=null,change=null,fits=()=>true){
+    ++extentRevision;
+    const axes=[first,second],values=axes.map(a=>a?.value),confirmed=[...values];
+    $('viewer-extent').hidden=!first&&!second;
+    $('viewer-extent-status').textContent='';
+    function paint(){
+      for(const [i,key] of ['pore','layer'].entries()){
+        const axis=axes[i], prefix='viewer-'+key+'-';
+        $(prefix+'control').hidden=!axis;
+        if(!axis)continue;
+        $(prefix+'label').textContent=axis.label;
+        $(prefix+'count').value=axis.format?axis.format(values[i]):String(values[i]);
+        for(const [action,step] of [['less',-1],['more',1]]){
+          const button=$(prefix+action), at=axis.values.indexOf(values[i])+step;
+          const next=[...values];next[i]=axis.values[at];
+          button.disabled=next[i]===undefined||!fits(...next);
+          button.setAttribute('aria-label',(step<0?'Decrease ':'Increase ')+axis.label.toLowerCase());
+          button.onclick=async()=>{
+            values[i]=next[i];
+            const job=++extentRevision,valid=()=>job===extentRevision;
+            paint();
+            $('viewer-extent-status').textContent='Updating…';
+            try{
+              await change(...values,valid);
+              if(valid()){confirmed.splice(0,2,...values);$('viewer-extent-status').textContent='';}
+            }catch(error){
+              if(valid()){values.splice(0,2,...confirmed);paint();$('viewer-extent-status').textContent=error.message;}
+            }
+          };
+        }
+      }
+    }
+    paint();
   }
-  function patchRequest(stacking=$('patch-stacking').value){return {...drawingRequest(),...finiteExtent(),layers:Number($('patch-layers').value),layer_spacing:Number($('patch-spacing').value),stacking,slip:[Number($('patch-slip-x').value),Number($('patch-slip-y').value)],twist_degrees:Number($('patch-twist').value)};}
+  function showPackingExtent(showC=true){
+    if(!displayedReport||!currentStructure){showExtent();return;}
+    const [a,b,c]=displayedCounts, offsets=[];
+    for(let k=1-Math.min(a,b);k<=4-Math.max(a,b);k++)offsets.push(k);
+    const maxAtoms=12000,sites=currentStructure.atoms.length;
+    const first={label:'a × b repeats',values:offsets,value:0,format:k=>(a+k)+' × '+(b+k)};
+    const second=showC?{label:'c repeats',values:extentRange(4),value:c}:null;
+    showExtent(first,second,(k,n,valid)=>changeCells([a+k,b+k,n??c],valid),
+      (k,n)=>(a+k)*(b+k)*(n??c)*sites<=maxAtoms);
+  }
+  function drawingOptions(){return S.state.result?.repeat_options?.extents||[{value:1}];}
+  function canvasRow(){return drawingOptions().find(r=>String(r.value)===String(window.COFdrawExtent?.value))||drawingOptions()[0];}
+  function rowCount(row){
+    const recipe=S.state.recipe;
+    if(recipe?.layout_kind==='open_chain')return Number(row.value);
+    if(row.pores!=null)return row.pores;
+    // For a connected planar patch, E − V + 1 counts the enclosed faces of
+    // the building-block graph; rings inside each building block do not count.
+    if(row.value===1&&recipe?.connections?.length&&recipe.instances?.length){
+      return Math.max(0,recipe.connections.length-recipe.instances.length+1);
+    }
+    return 1;
+  }
+  function activeRow(){
+    if(lastFramework?.kind==='drawing'&&lastFramework.extent===window.COFdrawExtent?.value&&lastFramework.key===signature()){
+      return lastFramework.result.display_row||canvasRow();
+    }
+    return canvasRow();
+  }
+  function patchRequest(stacking=$('patch-stacking').value,row=activeRow()){
+    const extent=spatialDesign()?{}:{repeats:row.repeats||Number(row.value),extent_mode:row.extent_mode||'pores'};
+    return {...drawingRequest(),...extent,layers:Number($('patch-layers').value),layer_spacing:Number($('patch-spacing').value),stacking,slip:[Number($('patch-slip-x').value),Number($('patch-slip-y').value)],twist_degrees:Number($('patch-twist').value)};
+  }
+  function showDrawingExtent(result,title,kind){
+    const framework=result.view_extent, selected=result.display_row||canvasRow();
+    const chain=S.state.recipe?.layout_kind==='open_chain',layers=result.parameters?.layers;
+    const rows=drawingOptions(), count=framework?.count??rowCount(selected);
+    const options=framework?.counts||[...new Set(rows.map(rowCount))].filter(n=>n>0).sort((a,b)=>a-b);
+    const first=options.length>1?{label:framework?.label||(chain?'Segments':'Pores per layer'),values:options,value:count}:null;
+    const second=kind==='drawing'&&!chain&&layers?{label:'Layers',values:extentRange(6),value:layers}:null;
+    const rowFor=n=>n==null||n===count?selected:rows.find(r=>rowCount(r)===n);
+    showExtent(first,second,async(n,l,valid)=>{
+      const row=rowFor(n), request=patchRequest($('patch-stacking').value,framework?selected:row);
+      if(framework){request.framework_extent=n;request.topology_only=kind==='spatial-net';}
+      if(l)request.layers=l;
+      const next=await S.api('science/patch',request);
+      if(!valid())return;
+      next.display_row=row||selected;
+      if(l)$('patch-layers').value=String(l);
+      clearComparison();display(next,title,kind,null,true);
+    },(n,l)=>framework||((rowFor(n)?.atoms||S.state.result?.audit?.atom_origin?.length||result.viewer.atoms.length/(layers||1))*(l||1)<=12000));
+  }
   async function showFinite(api,topologyOnly=false){
-    const request=patchRequest();
+    const row=activeRow(),request=patchRequest($('patch-stacking').value,row);
     if(topologyOnly)request.topology_only=true;
     const result=await api('science/patch',request);
+    result.display_row=row;
     if(result.kind === 'finite_dia_cage' || result.kind === 'finite_pts_patch'){
       const net = result.kind === 'finite_dia_cage' ? 'dia' : 'pts';
       $('viewer-mode').value=chosenRepresentation||'wireframe';
@@ -248,7 +337,7 @@
     clearComparison();
   });
   function thumbnail(canvas,model){const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height,atoms=model.atoms||[],pts=atoms.map(a=>[a.x+.45*a.z,a.y+.65*a.z]);c.fillStyle='#f3f7f8';c.fillRect(0,0,w,h);if(!pts.length)return;const lo=[0,1].map(k=>Math.min(...pts.map(p=>p[k]))),hi=[0,1].map(k=>Math.max(...pts.map(p=>p[k]))),scale=Math.min((w-18)/(hi[0]-lo[0]+1),(h-18)/(hi[1]-lo[1]+1)),point=i=>[w/2+(pts[i][0]-(lo[0]+hi[0])/2)*scale,h/2-(pts[i][1]-(lo[1]+hi[1])/2)*scale],colors=['#2e8a91','#de995e','#8279b0','#72a881'];c.lineWidth=.8;for(const bond of model.bonds||[]){const a=bond.a??bond[0],b=bond.b??bond[1],p=point(a),q=point(b);c.strokeStyle=colors[(atoms[a].layer||0)%colors.length];c.beginPath();c.moveTo(...p);c.lineTo(...q);c.stroke();}}
-  $('compare-stacks').addEventListener('click',()=>work(async(api,check)=>{const requested=patchRequest(),rows=[];for(const mode of Object.keys(stackLabels))rows.push({mode,result:await api('science/patch',{...requested,stacking:mode})});check();$('stack-comparison').replaceChildren();for(const {mode,result} of rows){const button=document.createElement('button'),canvas=document.createElement('canvas'),label=document.createElement('span');button.className='stack-option';button.dataset.stacking=mode;canvas.width=180;canvas.height=120;label.textContent=stackLabels[mode];button.append(canvas,label);thumbnail(canvas,result.viewer);button.addEventListener('click',()=>{$('patch-stacking').value=mode;display(result,`Current drawing · ${stackLabels[mode]}`,'drawing');for(const b of $('stack-comparison').children)b.setAttribute('aria-pressed',String(b===button));status(`${stackLabels[mode]} comparison selected. All five models use the same drawing and layer parameters.`);});$('stack-comparison').append(button);}$('stack-comparison').firstElementChild.click();}));
+  $('compare-stacks').addEventListener('click',()=>work(async(api,check)=>{const row=activeRow(),requested=patchRequest($('patch-stacking').value,row),rows=[];for(const mode of Object.keys(stackLabels))rows.push({mode,result:await api('science/patch',{...requested,stacking:mode})});check();$('stack-comparison').replaceChildren();for(const {mode,result} of rows){result.display_row=row;const button=document.createElement('button'),canvas=document.createElement('canvas'),label=document.createElement('span');button.className='stack-option';button.dataset.stacking=mode;canvas.width=180;canvas.height=120;label.textContent=stackLabels[mode];button.append(canvas,label);thumbnail(canvas,result.viewer);button.addEventListener('click',()=>{$('patch-stacking').value=mode;display(result,`Current drawing · ${stackLabels[mode]}`,'drawing');for(const b of $('stack-comparison').children)b.setAttribute('aria-pressed',String(b===button));status(`${stackLabels[mode]} comparison selected. All five models use the same drawing and layer parameters.`);});$('stack-comparison').append(button);}$('stack-comparison').firstElementChild.click();}));
   let crystalTemplates=[];
   function templateNote(){const item=crystalTemplates.find(t=>t.id===$('crystal-template').value);$('crystal-template-note').textContent=item?.description||'';}
   $('crystal-template').addEventListener('change',()=>{templateNote();invalidate('Periodic template changed. Generate it to replace the displayed model.');basePeriodic=null;hypothesis=null;$('network-comparison').hidden=true;});
@@ -666,7 +755,7 @@
     $(id).addEventListener('change',clearPreset);
   for(const id of ['camera-fade','camera-perspective'])$(id).addEventListener('input',clearPreset);
   $('viewer-reset').addEventListener('click',clearPreset);
-  window.addEventListener('cofdraw:structure',clearPreset);
+  window.addEventListener('cofdraw:structure',event=>{if(!event.detail?.retain_appearance)clearPreset();});
   let rotation=null;
   const canvas=$('structure-canvas');
   function clearDistance(){
@@ -789,6 +878,6 @@
   window.addEventListener('cofdraw:state',drawingChanged);
   window.addEventListener('cofdraw:layoutchanged',drawingChanged);
   drawingKey=signature();syncSource();
-  window.COFdrawScience={setAppearanceInk(ink){importedInk=ink;},get appearanceInk(){return importedInk;},groupPalette:id=>groupPalettes[id]||groupPalette,get structure(){return currentStructure;},get finiteModel(){return !currentStructure&&origin&&origin!=='spatial-net'&&viewer.model?.periodic===false?viewer.model:null;},get revision(){return revision;},get origin(){return origin;},get stackingLayer(){return comparisonParent||(origin==='current-periodic'?currentLayer||currentStructure:currentStructure);},patchRequest,drawingRequest,drawingReady,openCurrentCell,showCatalogDesign,invalidateCrystalDesign,viewer,work,status,metric,note,details,display,tab,invalidate};
+  window.COFdrawScience={setAppearanceInk(ink){importedInk=ink;},showExtent,showPackingExtent,canvasPores:()=>rowCount(canvasRow()),get appearanceInk(){return importedInk;},groupPalette:id=>groupPalettes[id]||groupPalette,get structure(){return currentStructure;},get finiteModel(){return !currentStructure&&origin&&origin!=='spatial-net'&&viewer.model?.periodic===false?viewer.model:null;},get revision(){return revision;},get origin(){return origin;},get stackingLayer(){return comparisonParent||(origin==='current-periodic'?currentLayer||currentStructure:currentStructure);},patchRequest,drawingRequest,drawingReady,openCurrentCell,showCatalogDesign,invalidateCrystalDesign,viewer,work,status,metric,note,details,display,tab,invalidate};
   if(S.state.library)loadScience();
 })();

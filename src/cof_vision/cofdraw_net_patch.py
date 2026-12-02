@@ -33,6 +33,31 @@ def _skeleton(diamond):
     return np.array(centers), edges
 
 
+def _diamond_cages(count):
+    """Grow one cage across up to four hexagonal faces of the same diamond net."""
+    base, base_edges = _skeleton(True)
+    lattice = np.rint(base * np.sqrt(3)).astype(int)
+    # Each neighboring cage is inverted about the center of a six-junction face.
+    # Index by lattice position so the shared nodes and linkers appear only once.
+    sites, edges, seen_edges, first_degrees = {}, [], set(), []
+    offsets = [np.zeros(3, dtype=int), *(-lattice[:count - 1])]
+    for cage, offset in enumerate(offsets):
+        indexes = []
+        for i, point in enumerate(lattice if cage == 0 else -lattice):
+            site = tuple(point + offset)
+            if site not in sites:
+                sites[site] = len(sites)
+                first_degrees.append(3 if i < 4 else 2)
+            indexes.append(sites[site])
+        for a, b in base_edges:
+            edge = (indexes[a], indexes[b])
+            key = tuple(sorted(edge))
+            if key not in seen_edges:
+                seen_edges.add(key)
+                edges.append(edge)
+    return np.array(list(sites)) / np.sqrt(3), edges, first_degrees
+
+
 def _coordinates(component, spatial):
     mol = Chem.MolFromSmiles(component["fragment_smiles"])
     ports = _ports(mol)
@@ -184,9 +209,13 @@ def _complete_kagome_arms(component, kind, items, atoms, connections, linker_por
                 break
 
 
-def net_patch(components, node, diamond, bond_order):
+def net_patch(components, node, diamond, bond_order, *, cages=1):
     linker = "B" if node == "A" else "A"
-    centers, edges = _skeleton(diamond)
+    first_degrees = None
+    if diamond and cages > 1:
+        centers, edges, first_degrees = _diamond_cages(cages)
+    else:
+        centers, edges = _skeleton(diamond)
     node_xyz, node_ports = _coordinates(components[node], diamond)
     link_xyz, link_ports = _coordinates(components[linker], False)
     p, q = sorted(link_ports)
@@ -213,7 +242,16 @@ def net_patch(components, node, diamond, bond_order):
     for i, center in enumerate(centers):
         neighbors = [b if a == i else a for a, b in edges if i in (a, b)]
         directions = _unit(centers[neighbors] - center)
-        keys, oriented = _orient_node(node_xyz, node_ports, directions)
+        # Keep the pose and port assignments established when this node first
+        # appeared. Only free arms can make bonds to the new neighboring cage.
+        seed = first_degrees[i] if first_degrees is not None else len(directions)
+        keys, oriented = _orient_node(node_xyz, node_ports, directions[:seed])
+        if seed < len(directions):
+            free = [key for key in node_ports if key not in keys]
+            def arm_error(assignment):
+                arms = _unit(oriented[[node_ports[k][1] for k in assignment]])
+                return np.linalg.norm(arms - directions[seed:])
+            keys += min(permutations(free, len(directions) - seed), key=arm_error)
         coords = oriented + center
         name = _add_block(items, atoms, view, diamond, node, i, coords, node_ports)
         for j, key in zip(neighbors, keys):
@@ -255,11 +293,11 @@ def _pts_neighbors(site):
     return neighbors
 
 
-def pts_patch(components, tetra, bond_order):
-    """Two shells about one Pt–S edge, with exposed arms kept as continuation sites."""
+def pts_patch(components, tetra, bond_order, *, shells=2):
+    """Complete coordination shells about one Pt–S edge, with open boundary arms."""
     planar = "A" if tetra == "B" else "B"
     sites = {(0, 1, 0), (0, 0, 1)}
-    for _ in range(2):
+    for _ in range(shells):
         sites |= {n for site in sites for n in _pts_neighbors(site)}
     sites = sorted(sites)
     index = {site: i for i, site in enumerate(sites)}

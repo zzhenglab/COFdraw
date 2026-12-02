@@ -94,6 +94,15 @@ def main():
         assert len(result["viewer"]["atoms"]) == sites * result["parameters"]["layers"]
         expect(page.locator("#science-status")).to_contain_text("Finite layers ready")
         check_view("finite-tfb-tapb")
+        # The finite 3D preview starts from the three pores already visible in 2D.
+        expect(page.locator("#viewer-pore-count")).to_have_text("3")
+        expect(page.locator("#viewer-layer-count")).to_have_text("2")
+        page.locator("#viewer-pore-less").click()
+        page.wait_for_function("n => COFdrawScience.viewer.atoms.length < n", arg=sites * 2)
+        expect(page.locator("#viewer-pore-count")).to_have_text("1")
+        expect(page.locator("#extent-options")).to_have_value("three-pores")
+        page.locator("#viewer-pore-more").click()
+        page.wait_for_function("n => COFdrawScience.viewer.atoms.length === n", arg=sites * 2)
         compare_styles("finite")
         compare_finishes()
         print("Finite three-pore drawing:", len(result["viewer"]["atoms"]), "layer sites", flush=True)

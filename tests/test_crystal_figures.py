@@ -38,6 +38,32 @@ def test_coordinate_illustrations(filename,has_circuit):
             assert len(vertices) == 10 and len(cage['links']) == 12
             assert Counter(degrees.values()) == {2: 6, 3: 4}
             assert np.dot(cage['direction'], cage['horizontal']) == pytest.approx(0, abs=1e-8)
+            from cof_vision.cofdraw_crystal_figures import crystal_cage_view
+            groups = [cage['site_images'], *cage['face_extensions']]
+            assert len(groups) == 5
+            report = {'structure': structure, 'crystal_details': {'cage_site_groups': groups},
+                      'display_edges': inspect_periodic_network(structure)['edges']}
+            previous = set()
+            for count in range(1, 6):
+                viewer = crystal_cage_view(report, count)['viewer']
+                display = viewer['atoms']
+                ordered = [(a['source_site'], *a['image']) for a in display]
+                assert len(set(ordered)) == len(ordered) and previous < set(ordered)
+                xyz = ([structure['atoms'][i]['fractional'] for i, *image in ordered]
+                       + np.array([image for i, *image in ordered])) @ structure['cell']
+                assert np.allclose([[a[k] for k in 'xyz'] for a in display], xyz)
+                # Every image shown is joined into the same molecular fragment.
+                graph = [set() for _ in display]
+                for a, b in viewer['bonds']:
+                    graph[a].add(b)
+                    graph[b].add(a)
+                seen, todo = {0}, [0]
+                while todo:
+                    new = graph[todo.pop()] - seen
+                    seen.update(new)
+                    todo.extend(new)
+                assert len(seen) == len(display)
+                previous = set(ordered)
         xyz=np.array([[a[k] for k in ("x","y","z")] for a in ring["atoms"]])
         for a,b in ring["bonds"]:
             assert 1 < np.linalg.norm(xyz[a]-xyz[b]) < 1.9
