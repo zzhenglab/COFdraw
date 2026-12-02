@@ -640,7 +640,6 @@
     $('camera-perspective').value=45;$('camera-fade').value=38;
     updateCamera();return true;
   }
-  $('spacefill-plot').addEventListener('click',spaceFillingPlot);
   $('draw-spacefill').addEventListener('click',async()=>{
     workspace(true);tab('model');
     if(window.COFdrawCrystalDesign?.active){

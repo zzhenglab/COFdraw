@@ -77,7 +77,7 @@ The table counts structural motifs in distinct monomers. Classes overlap. The **
 
 ![DMTP and TAPB shown as a finite 2D pore drawing beside its generated periodic AA-stacked CIF](docs/assets/feature-sheet-to-cif.png)
 
-**Space-filling figures.** On the drawing canvas, open **Rendering** and select **3D space-filling plot** to stack the displayed pore patch. In the crystal viewer, **Space-filling plot** uses the current atomic model, including imported CIFs. Rotate to face the channel, adjust **Perspective** and **Depth fading**, then use **View PNG** to export the figure. For periodic structures, **Displayed unit cells** controls the number of repeats along each axis.
+**Space-filling figures.** On the drawing canvas, open **Rendering** and select **3D space-filling plot** to stack the displayed pore patch. In the crystal viewer, choose **Space filling** in the **Rendering** side panel to show the current atomic model, including imported CIFs. Rotate to face the channel, adjust **Perspective** and **Depth fading**, then use **View PNG** to export the figure. For periodic structures, **Displayed unit cells** controls the number of repeats along each axis.
 
 [![Space-filling views of a finite three-pore drawing, a periodic stack of imine COF sheets and interpenetrated COF-300](docs/assets/cofdraw-space-filling-views.png)](docs/assets/cofdraw-space-filling-views.png)
 
