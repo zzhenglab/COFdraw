@@ -96,6 +96,14 @@
       <div class="section-heading"><div><h1 id="building-title">Building blocks</h1><p>Paste, choose, or draw your monomers.</p></div></div>
       <div class="combination-field"><label for="combination-search">Starting combination</label><div class="suggest-field"><input id="combination-search" type="search" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="combination-suggestions" aria-label="Search starting combinations" placeholder="COF, monomer or linkage" autocomplete="off"><div id="combination-suggestions" role="listbox" aria-label="Suggested starting combinations" hidden></div></div><select aria-label="Browse starting combinations" id="cof-preset" aria-describedby="combination-count"><option value="imine">Imine · TFB + TAPB</option><option value="keto">Ketoenamine · Tp + Pa</option><option value="custom">Custom monomers</option></select><small id="combination-count" role="status"></small></div>
       <label class="field"><span>Assembly</span><select id="assembly-count"><option value="2">Two monomers</option><option value="1">One monomer · self-condensation</option><option value="3">Three monomers · mixed-linker pore</option></select></label>
+      <details id="published-precursor-matches" hidden>
+        <summary></summary>
+        <ul></ul>
+        <div id="precursor-periodic-option" hidden>
+          <button type="button" id="build-periodic-from-pair" class="text-button" hidden>Build editable periodic model</button>
+          <p class="small-note" id="precursor-periodic-note">Choose a topology and network count in the periodic editor, then export a CIF.</p>
+        </div>
+      </details>
       <section id="assembly-fields" hidden>
         <label class="field"><span>Starting example</span><select id="assembly-example"></select></label>
         <label class="field"><span id="assembly-a-label">Node A</span><select id="assembly-a"></select></label>
@@ -112,7 +120,6 @@
         <button id="assembly-build" class="button primary full">Create drawing</button>
       </section>
       <div id="binary-fields">
-      <button type="button" id="build-periodic-from-pair" class="button outline full" hidden>Draw this pair as a 3D framework</button>
       <div class="library-actions"><button id="open-monomer-library" class="button outline">Monomer library</button><button id="new-monomer" class="text-button">New monomer</button></div><label class="auto-chemistry" id="chemistry-mode-field"><input type="checkbox" id="auto-chemistry" checked> Match linkage and connectivity automatically</label><label class="field linkage-first"><span id="linkage-mode-label">Linkage &middot; Auto</span><input id="linkage-search" type="search" placeholder="Search bonds or functional groups" autocomplete="off" aria-label="Search linkage chemistry"><select id="linkage" aria-label="Linkage chemistry"><option value="imine">Imine</option><option value="beta_ketoenamine">Beta-ketoenamine</option></select></label><p id="linkage-roles" class="role-pair"></p><p id="chemistry-match" class="small-note">Linkages and connectivity update as you choose building blocks.</p>
       <article class="monomer-card" id="card-a"><div class="card-heading"><span class="block-badge a">A</span><input id="label-a" aria-label="Building block A label" value="TFB" maxlength="100"><button class="text-button library-open" data-block="a">Library</button><button class="text-button sketch-open" data-block="a">Draw / edit</button></div><button class="monomer-preview sketch-open" data-block="a" aria-label="Open building block A in chemical editor"><img id="preview-a" alt="Building block A structure" hidden><span id="preview-label-a">Monomer preview</span></button><label class="field compact"><span>Choose a monomer</span><select id="preset-a"><option value="">Custom / pasted structure</option></select></label><label class="field compact"><span>SMILES</span><textarea id="smiles-a" rows="2" spellcheck="false" maxlength="4000">O=Cc1cc(C=O)cc(C=O)c1</textarea></label><div class="reactivity-inspector" id="inspector-a" aria-live="polite"><span class="role-caption" id="role-a"></span><div class="group-chips" id="groups-a"></div><p id="compatibility-a">Update the preview to inspect reactive groups.</p></div><div class="monomer-meta"><span id="formula-a">Aryl aldehyde</span><button class="text-button validate-monomer" data-block="a">Update preview</button></div></article>
       <div class="combination-mark" aria-hidden="true">+</div>
@@ -137,7 +144,7 @@
 
       <div class="workspace-tools">
         <button type="button" id="figure-name" class="button outline" aria-haspopup="dialog" disabled>Add COF name</button><div class="scheme-tools"><button type="button" class="button outline scheme-toggle" aria-pressed="false" disabled>Add monomers + arrow</button><select class="scheme-direction" aria-label="Reaction scheme direction" hidden><option value="horizontal">Left to right →</option><option value="vertical">Top to bottom ↓</option></select></div>
-        <label class="extent-bar" id="extent-bar" hidden><span>Drawing extent</span><select id="extent-options" aria-label="Drawing extent" aria-describedby="extent-feedback"></select></label>
+        <label class="extent-bar" id="extent-bar" hidden><span id="extent-label">Drawing extent</span><select id="extent-options" aria-describedby="extent-feedback"></select></label>
         <button id="measure-pore" class="button outline">Measure pore</button>
         <button id="random-style" class="button outline" disabled>Randomize style</button>
         <button id="open-science" class="button science-launch">3D &amp; properties <span aria-hidden="true">&#8599;</span></button>

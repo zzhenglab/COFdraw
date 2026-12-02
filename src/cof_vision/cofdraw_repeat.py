@@ -421,6 +421,14 @@ def repeat_options(recipe, source_rule=None, source_sha256=None):
             noun='pore' if template in PLANAR or template in LOCAL_FACES else 'circuit'
             full_patch = recipe.get('layout_kind') == 'net_patch'
             options['extents'][0]['label'] = ('Molecular cage' if template == 'dia_4_2' else 'Molecular patch') if full_patch else 'One '+noun
+            if template in SPATIAL or template == 'branched_4_3':
+                options['spatial'] = True
+                from .cofdraw_net_patch import junction_center
+                if full_patch:
+                    options['extents'][0]['label'] = 'Framework projection'
+                if junction_center(model):
+                    options['extents'].append(dict(value='junction', repeats=1, extent_mode='junction',
+                                                   label='Tetrahedral junction', pores=0))
             for n in ((1,2,3) if full_patch else (2,3)):
                 atoms,_=_estimate(model,template,n)
                 if atoms<=MAX_ATOMS:
@@ -480,7 +488,7 @@ def repeat_options(recipe, source_rule=None, source_sha256=None):
 
 
 def repeat_patch(recipe,repeats,*,source_rule=None,source_sha256=None,extent_mode='pores'):
-    sizes={'pores':(2,3,4),'cells':(2,3,4),'triad':(3,),'star':(2,),'triangle':(1,),'hexagon':(1,),'circuit':(1,)}
+    sizes={'pores':(2,3,4),'cells':(2,3,4),'triad':(3,),'star':(2,),'triangle':(1,),'hexagon':(1,),'circuit':(1,),'junction':(1,)}
     if repeats not in sizes.get(extent_mode,(1,) if extent_mode in MTF_VIEWS else ()):
         raise ValueError('Choose an extent available for this drawing.')
     template = _classification(recipe,source_rule,source_sha256)
@@ -488,6 +496,8 @@ def repeat_patch(recipe,repeats,*,source_rule=None,source_sha256=None,extent_mod
         raise ValueError('Choose an mtf sheet for this aperture view.')
     if ((extent_mode=='star' and template!='self_kagome') or (extent_mode in ('triangle','hexagon') and template!='kgm_4_2')):
         raise ValueError('Choose a Kagome design for this pore arrangement.')
+    if extent_mode == 'junction' and template not in SPATIAL and template != 'branched_4_3':
+        raise ValueError('Choose a spatial framework with a tetrahedral junction.')
     if extent_mode == 'circuit' and template not in SPATIAL:
         raise ValueError('Choose a spatial design for this circuit.')
     assembly = recipe.get('assembly') or {}
@@ -505,6 +515,10 @@ def repeat_patch(recipe,repeats,*,source_rule=None,source_sha256=None,extent_mod
         if _estimate(recipe,template,repeats)[0] > MAX_ATOMS:
             raise ValueError('This chain exceeds the 2,400-atom drawing limit.')
         mol,details = _chain(recipe,repeats)
+    elif extent_mode == 'junction':
+        from .cofdraw_net_patch import molecular_junction
+        mol, origins = molecular_junction(design)
+        details = {'atom_origin': origins, 'pore_count': 0}
     elif template in BRANCHED:
         from .cofdraw_branched import branch_patch
         if extent_mode in MTF_VIEWS:
@@ -568,6 +582,10 @@ def repeat_patch(recipe,repeats,*,source_rule=None,source_sha256=None,extent_mod
             raise ValueError('Every aminoaldehyde junction must join an aldehyde carbon to an amine nitrogen.')
     extent = (f'{repeats} chain segments' if template in ('self_chain','chain_2_2') else
               f'{repeats} × {repeats} cells' if extent_mode=='cells' else 'One '+extent_mode if extent_mode in ('triangle','hexagon','circuit') else f'{nfaces} connected pores')
+    if extent_mode == 'junction':
+        extent = 'Tetrahedral junction · four connected arms'
+    elif template in SPATIAL or template == 'branched_4_3':
+        extent = 'One circuit' if nfaces == 1 else f'{nfaces} connected circuits'
     if extent_mode in MTF_VIEWS:
         extent = MTF_VIEWS[extent_mode][2]
     basis = design.get('source_drawing_basis')

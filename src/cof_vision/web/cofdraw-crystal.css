@@ -57,3 +57,12 @@ main:not(.crystal-design-active) #crystal-projection,#crystal-projection[hidden]
 #crystal-view-field[hidden],#crystal-net-field[hidden] {display:none}
 .crystal-design-active .drawing-render-body .advanced {display:none}
 .crystal-design-active .canvas-panel .representation-note {font-size:.8rem}
+
+#published-precursor-matches {margin:0 0 16px; font-size:12px; line-height:1.5; color:#355c51}
+#published-precursor-matches[hidden], #precursor-periodic-option[hidden], #published-precursor-matches ul:empty {display:none}
+#published-precursor-matches summary {cursor:pointer; overflow-wrap:anywhere}
+#published-precursor-matches ul {max-height:12rem; overflow:auto; margin:.4rem 0; padding-left:1.3rem}
+#published-precursor-matches li {margin:.35rem 0; overflow-wrap:anywhere}
+#published-precursor-matches a {color:#256e60}
+#precursor-periodic-option {margin-top:.4rem}
+#precursor-periodic-option .small-note {margin:.2rem 0 0}

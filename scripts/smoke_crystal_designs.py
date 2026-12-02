@@ -1,9 +1,87 @@
 """Exercise the 2D → periodic 3D → linker change path in a running desktop app."""
 import argparse
+import json
 import time
 from pathlib import Path
 from xml.etree import ElementTree
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
+from rdkit import Chem
+
+
+def check_manual_dia_views(page, wait, screenshot):
+    """Follow the drawing, exports and periodic-model actions from the actual monomer selectors."""
+    page.locator('#preset-a').select_option('tfpm')
+    page.locator('#preset-b').select_option('pa')
+    wait("COFdrawExtent.visible && COFdrawStudio.state.recipe?.selected_template?.id==='dia_4_2' "
+         "&& !COFdrawStudio.state.inputsDirty && !COFdrawStudio.state.busy")
+    published = page.locator('#published-precursor-matches')
+    expect(published).to_contain_text('COF-303')
+    expect(published).to_be_visible()
+    summary = published.locator('summary')
+    expect(summary).to_contain_text('COF-303 + 1 more')
+    builder = published.get_by_role('button', name='Build editable periodic model')
+    expect(builder).to_be_hidden()
+    summary.click()
+    expect(builder).to_be_visible()
+    disclosure_box = published.bounding_box()
+    library_box = page.locator('#open-monomer-library').bounding_box()
+    assert disclosure_box['y'] + disclosure_box['height'] <= library_box['y'] + 1
+    expect(published.locator('a[href="https://doi.org/10.1126/science.aat7679"]')).to_be_visible()
+    expect(published).to_contain_text('3D-IL-COF-1')
+    summary.click()
+    extent = page.locator('#extent-options')
+    options = extent.locator('option').evaluate_all("rows=>rows.map(r=>[r.value,r.textContent])")
+    assert options[:2] == [['1', 'Framework projection'], ['junction', 'Tetrahedral junction']], options
+    assert all('circuit' in label.lower() for _, label in options[2:]), options
+    assert extent.input_value() == '1'
+    assert not page.evaluate('COFdrawCrystalDesign.active')
+    def show_drawing(name):
+        extent.evaluate("""async element => {
+            element.blur();
+            for(let parent=element;parent;parent=parent.parentElement) parent.scrollTop=0;
+            window.scrollTo(0,0);
+            await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        }""")
+        box=extent.bounding_box()
+        assert box and 0 < box['y'] < page.viewport_size['height']/2
+        screenshot(name)
+    def molecule():
+        with page.expect_download() as out:
+            page.locator('#exports').get_by_role('button',name='MOL',exact=True).click()
+        return Chem.MolFromMolFile(str(out.value.path()),sanitize=False,removeHs=False)
+    cage = molecule()
+    show_drawing('COF-303-framework-projection.png')
+    with page.expect_response(lambda r: r.url.endswith('/repeat') and
+                              r.request.post_data_json.get('extent_mode')=='junction') as selected:
+        extent.select_option('junction')
+    assert selected.value.ok, selected.value.text()
+    wait("COFdrawExtent.value==='junction' && !!COFdrawExtent.visible")
+    junction = molecule()
+    assert cage.GetNumAtoms() == 402 and junction.GetNumAtoms() == 65
+    assert sum(atom.GetAtomicNum() == 0 for atom in junction.GetAtoms()) == 4
+    assert len(Chem.GetMolFrags(junction)) == 1
+    assert not page.evaluate('COFdrawCrystalDesign.active')
+    expect(page.locator('#measure-pore')).to_be_disabled()
+    expect(published).to_contain_text('COF-303')
+    show_drawing('COF-303-tetrahedral-junction.png')
+    page.locator('#open-science').click()
+    wait("COFdrawScience.origin==='dia' && !document.querySelector('.science-busy')")
+    assert page.evaluate('COFdrawScience.viewer.atoms.length') == cage.GetNumAtoms()
+    expect(page.locator('#structure-source')).to_have_value('drawing')
+    expect(page.locator('#spacefill-plot')).to_be_visible()
+    expect(page.locator('#render-toggle')).to_be_visible()
+    expect(page.locator('#science-model #build-periodic-from-pair')).to_have_count(0)
+    page.locator('#close-science').click()
+    expect(extent).to_have_value('junction')
+    assert molecule().GetNumAtoms() == junction.GetNumAtoms()
+    extent.select_option('circuit')
+    wait("COFdrawExtent.value==='circuit' && !!COFdrawExtent.visible")
+    assert molecule().GetNumAtoms() > junction.GetNumAtoms()
+    extent.select_option('1')
+    wait("COFdrawExtent.value===1 && !!COFdrawExtent.visible")
+    assert molecule().GetNumAtoms() == cage.GetNumAtoms()
+    print(f'Manual TFPM + Pa, COF-303 literature matches, selected exports and original 3D cage verified '
+          f'({cage.GetNumAtoms()} cage sites, {junction.GetNumAtoms()} junction sites).', flush=True)
 
 
 def main():
@@ -13,6 +91,8 @@ def main():
     args = parser.parse_args()
     with sync_playwright() as p:
         chrome = Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe")
+        if not chrome.is_file():
+            chrome = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
         browser = p.chromium.launch(executable_path=str(chrome) if chrome.is_file() else None)
         page = browser.new_page(viewport={"width": 1440, "height": 930})
         errors = []
@@ -40,6 +120,8 @@ def main():
             if args.screenshots:
                 args.screenshots.mkdir(parents=True, exist_ok=True)
                 page.screenshot(path=str(args.screenshots / name))
+
+        check_manual_dia_views(page, wait_for, screenshot)
 
         catalog=page.request.get(args.base_url.rstrip('/')+'/api/drawing/science/library').json()
         entries={row['id']:row for group in ['templates','linker_models','curated_models','reported_models','starter_designs'] for row in catalog.get(group,[])}
@@ -72,6 +154,29 @@ def main():
                 assert [builds[0]['monomer_'+b] for b in ('a','b')]==[page.locator('#smiles-'+b).input_value() for b in ('a','b')]
                 assert page.evaluate("COFdrawCrystalDesign.report.structure.provenance.kind==='monomer_dia_design'")
                 assert page.locator('#crystal-drawing-view option',has_text='Chemical drawing + periodic network').count()==1
+                if preset=='crystal:starter-cof-303':
+                    picker=page.locator('#extent-options')
+                    views=picker.locator('option').evaluate_all("rows=>rows.map(r=>r.value)")
+                    assert views[:3]==['projection','junction','1'],views
+                    assert picker.input_value()=='projection'
+                    assert page.evaluate("COFdrawCrystalDesign.visible.extent==='projection' && !!COFdrawCrystalDesign.report.chemical_cage_svg")
+                    report_id=page.evaluate('COFdrawCrystalDesign.report.report_id')
+                    for selection,kind in [('junction','junction'),('1','circuit'),('projection','projection')]:
+                        picker.select_option(selection)
+                        wait_for(f"COFdrawCrystalDesign.visible?.extent==='{kind}'")
+                        assert page.evaluate('COFdrawCrystalDesign.report.report_id')==report_id
+                    picker.select_option('junction')
+                    wait_for("COFdrawCrystalDesign.visible?.extent==='junction'")
+                    with page.expect_download() as saved:
+                        page.click('#save-project')
+                    project_file = saved.value.path()
+                    document = json.loads(project_file.read_text())
+                    assert document['framework_extent'] == 'junction'
+                    picker.select_option('projection')
+                    wait_for("COFdrawCrystalDesign.visible?.extent==='projection'")
+                    page.set_input_files('#project-file',{'name':'cof-303.json','mimeType':'application/json','buffer':project_file.read_bytes()})
+                    wait_for("COFdrawCrystalDesign.visible?.extent==='junction'")
+                    assert picker.input_value() == 'junction'
                 generated+=1
             print(preset, 'ready',flush=True)
             page.click('#open-science')
@@ -97,6 +202,8 @@ def main():
         assert page.locator('#science-dialog').is_hidden()
         wait_for("COFdrawCrystalDesign.visible?.text.includes('Periodic cavity (LCD)')")
         page.click('#measure-pore')
+        page.select_option('#extent-options','junction')
+        wait_for("COFdrawCrystalDesign.visible?.extent==='junction'")
         page.locator('#appearance-options summary').first.click()
         page.click('#style-list [data-style="reticular_blocks"]')
         wait_for("COFdrawCrystalDesign.visible?.text.includes('data-drawing-style=\\\"reticular_blocks\\\"')")

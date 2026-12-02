@@ -350,7 +350,7 @@ def chemical_drawing(structure, edges, *, circuit=None, scheme=False, arm_spread
         # Preserve the source circuit geometry. A generic 2D macrocycle layout
         # can fold the pore shut and enumerate an enormous set of ring layouts.
         normal=np.asarray(circuit.get("direction",[0.,0.,1.]))
-        horizontal=np.cross(np.eye(3)[np.argmin(np.abs(normal))],normal)
+        horizontal=np.asarray(circuit["horizontal"]) if "horizontal" in circuit else np.cross(np.eye(3)[np.argmin(np.abs(normal))],normal)
         horizontal/=np.linalg.norm(horizontal)
         vertical=np.cross(normal,horizontal)
         coords=np.array([(np.array(atoms[i]["fractional"])+image)@structure["cell"] for i,image in positions])
@@ -407,6 +407,59 @@ def readable_direction(model, face=None):
         perpendicular = (local*local).sum(axis=1)[:,None]-(local @ directions.T)**2
         scores -= 12*(perpendicular < .7**2).mean(axis=0)
     model["direction"] = directions[np.argmax(scores)].tolist()
+
+
+def diamond_cage(ring, cell):
+    """Find the ten-junction, twelve-link diamond cage in the lifted bond graph."""
+    from itertools import combinations, product
+    arms = ring.get('junction_arms')
+    if not arms:
+        return None
+
+    def lift(site, base):
+        return (site[0], *(v + t for v, t in zip(site[1:], base[1:])))
+
+    @lru_cache(None)
+    def neighbors(site):
+        return {lift(end, site): path for end, path in arms[str(site[0])]}
+
+    vertex = tuple(ring['backbone'][0])
+    for middle in combinations(sorted(neighbors(vertex)), 3):
+        for corners in product(*(sorted(set(neighbors(v)) - {vertex}) for v in middle)):
+            if len(set(corners)) != 3:
+                continue
+            joins = [(vertex, v) for v in middle] + list(zip(middle, corners))
+            used = {vertex, *middle, *corners}
+            for a, b in combinations(corners, 2):
+                shared = (neighbors(a).keys() & neighbors(b).keys()) - used
+                if len(shared) != 1:
+                    break
+                via = shared.pop()
+                joins.extend(((a, via), (via, b)))
+                used.add(via)
+            else:
+                if len(used) != 10 or sum(len(neighbors(v).keys() & used) for v in used) != 24:
+                    continue
+                sites = set(used)
+                for a, b in joins:
+                    sites.update(lift(v, a) for v in neighbors(a)[b])
+                for node in used:
+                    sites.update(lift(v, node) for v in ring['junction_caps'].get(str(node[0]), []))
+                # Match the oblique perspective of the drawn diamond cage using
+                # the four branch vertices in this model's own Cartesian frame.
+                ideal = np.array([[1,1,1],[1,-1,-1],[-1,1,-1],[-1,-1,1]])
+                xyz = np.array([(np.asarray(ring['junction_fractional'][str(i)]) + shift) @ cell
+                                for i, *shift in (vertex, *corners)])
+                left, _, right = np.linalg.svd(ideal.T @ (xyz - xyz.mean(0)))
+                rotation = left @ right
+                direction = np.array([-.4312, .8936, -.1249])
+                direction /= np.linalg.norm(direction)
+                horizontal = np.cross(ideal[0], direction)
+                horizontal /= np.linalg.norm(horizontal)
+                return {'site_images': [[i, list(image)] for i, *image in sorted(sites)],
+                        'direction': (direction @ rotation).tolist(), 'horizontal': (horizontal @ rotation).tolist(),
+                        'junctions': [list(v) for v in sorted(used)], 'links': [list(pair) for pair in joins]}
+    return None
 
 
 def adjacent_circuits(ring, cell, count=3):

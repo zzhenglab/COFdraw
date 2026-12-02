@@ -208,6 +208,23 @@ def _native_styled_svg(mol, audit, recipe, style_id, options, rules, size, model
         draw_mol = editable.GetMol()
         draw_mol.UpdatePropertyCache(strict=False)
     Chem.WedgeMolBonds(draw_mol, draw_mol.GetConformer())
+    # These two wedges depict the junction's perspective. Apply them only to
+    # the drawing copy so they do not assign a chemical stereocenter on export.
+    wedges = [bond for bond in mol.GetBonds() if bond.HasProp('junctionDepth')]
+    if wedges:
+        drawn = Chem.RWMol(draw_mol)
+        for bond in wedges:
+            center = bond.GetIntProp('junctionCenter')
+            other = bond.GetOtherAtomIdx(center)
+            if center not in old_to_new or other not in old_to_new:
+                continue
+            a, b = old_to_new[center], old_to_new[other]
+            drawn.RemoveBond(a, b)
+            drawn.AddBond(a, b, Chem.BondType.SINGLE)
+            direction = Chem.BondDir.BEGINWEDGE if bond.GetProp('junctionDepth') == 'front' else Chem.BondDir.BEGINDASH
+            drawn.GetBondBetweenAtoms(a, b).SetBondDir(direction)
+        draw_mol = drawn.GetMol()
+        draw_mol.UpdatePropertyCache(strict=False)
     symmetric_depiction_rings(draw_mol)
     drawer = rdMolDraw2D.MolDraw2DSVG(size, size)
     opt = drawer.drawOptions()

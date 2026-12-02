@@ -309,3 +309,56 @@ def pts_patch(components, tetra, bond_order):
     if imine:
         _cn_junctions(components, items, connections, atoms, view, True)
     return items, connections, list(atoms.values())
+
+
+def junction_center(recipe):
+    """Locate a tetraaryl hub whose four arms lead separately to four reactive ports."""
+    from .cofdraw_spatial import SPATIAL
+    template = (recipe.get('selected_template') or {}).get('id')
+    if template != 'branched_4_3' and 'tetrahedral' not in SPATIAL.get(template, {}).get('shapes', ()):
+        return None
+    for kind, component in recipe['components'].items():
+        if component['connectivity'] != 4:
+            continue
+        mol = Chem.MolFromSmiles(component['fragment_smiles'])
+        for center in mol.GetAtoms():
+            if center.GetSymbol() not in ('C', 'Si') or center.GetDegree() != 4:
+                continue
+            arms = center.GetNeighbors()
+            if not all(atom.GetIsAromatic() and atom.GetAtomicNum() == 6 for atom in arms):
+                continue
+            cut = Chem.RWMol(mol)
+            for atom in arms:
+                cut.RemoveBond(center.GetIdx(), atom.GetIdx())
+            fragments = Chem.GetMolFrags(cut)
+            ports = {i for i, _ in _ports(mol).values()}
+            if len(fragments) == 5 and all(len(ports.intersection(f)) == 1 for f in fragments if center.GetIdx() not in f):
+                return kind, center.GetIdx()
+    return None
+
+
+def molecular_junction(recipe):
+    """Depict a reacted tetrahedral hub with one complete partner on each arm."""
+    from .cofdraw_mixed import join_fragments
+    from .cofdraw_reticular_scheme import junction_layout
+
+    identified = junction_center(recipe)
+    if identified is None:
+        raise ValueError('No tetrahedral junction with four independently connected arms is available.')
+    hub, center = identified
+    partner = 'B' if hub == 'A' else 'A'
+    kinds = [hub] + [partner] * 4
+    joins = [(0, n) for n in range(1, 5)]
+    ports = [(n, 0) for n in range(4)]
+    # Use every hub port once. junction_layout places the four bonded arms
+    # in perspective after the reacted graph is assembled.
+    centers = np.array([[0., 0.], [1., 0.], [0., 1.], [-1., 0.], [0., -1.]])
+    order = recipe['connections'][0]['bond_order']
+    mol, origins = join_fragments(recipe['components'], kinds, centers, joins, ports, order,
+                                  placement=(centers, np.zeros(5), ports))
+    root = next(i for i, atom in enumerate(origins)
+                if atom['component'] == hub and atom['fragment_atom_index'] == center)
+    xy, _ = junction_layout(mol, root)
+    for i, point in xy.items():
+        mol.GetConformer().SetAtomPosition(i, (float(point[0]), float(point[1]), 0.))
+    return mol, origins
