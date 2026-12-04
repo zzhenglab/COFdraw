@@ -94,6 +94,9 @@ def main():
 
             search=page.locator("#combination-search")
             starts=page.locator("#cof-preset")
+            # The canvas is usable while the pairing worker fills the menu.
+            starts.locator('option[value^="pair:"]').first.wait_for(state="attached")
+            starts.locator('optgroup[label^="3D · lon"]').first.wait_for(state="attached")
             families=starts.locator('optgroup').evaluate_all("groups=>groups.map(g=>[g.label,g.childElementCount])")
             assert starts.locator('optgroup[label="Common COFs"] option[value="named:COF-616"]').count()==1
             assert any(name.startswith("1D") for name,_ in families)
