@@ -303,7 +303,13 @@ def draw_scheme(mol, backbone, segments, depths=None, blocks=None, rings=None, p
 
 def junction_scheme(mol, center, blocks, spread=0):
     """Draw complete arms at the same bond scale with a front/back convention."""
-    mol=Chem.Mol(mol)
+    mol = Chem.Mol(mol)
+    positions, depths = junction_layout(mol, center, spread)
+    return vector_art(mol, positions, depths, blocks)
+
+
+def junction_layout(mol, center, spread=0):
+    """Place the four disconnected arms around their common tetrahedral atom."""
     arms=sorted(a.GetIdx() for a in mol.GetAtomWithIdx(center).GetNeighbors())
     positions={center:np.zeros(2)}
     depths=np.full(mol.GetNumAtoms(),.7)
@@ -330,7 +336,7 @@ def junction_scheme(mol, center, blocks, spread=0):
             bond=mol.GetBondBetweenAtoms(center,first)
             bond.SetProp("junctionDepth","front" if k==2 else "rear")
             bond.SetIntProp("junctionCenter",center)
-    return vector_art(mol,positions,depths,blocks)
+    return positions, depths
 
 
 def reference_scheme(mol, xyz, blocks, rings, tilt_degrees=0):

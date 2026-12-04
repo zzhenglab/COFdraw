@@ -17,11 +17,11 @@ def test_substituted_circuits(aldehyde):
     r['design_template_signature']=design_signature(r)
     assert r['design_topology'] is None
     choices=repeat_options(r)['extents']
-    assert [c['value'] for c in choices]==[1,2,3]
+    assert [c['value'] for c in choices]==[1,'junction',2,3]
     for count in (2,3):
         mol,_,boundaries,s,_=repeat_patch(r,count)
         assert len(Chem.GetMolFrags(mol))==1
-        assert s['atoms']==choices[count-1]['atoms']
+        assert s['atoms']==next(c['atoms'] for c in choices if c['value']==count)
         assert [len(face) for face in s['pore_faces']]==[6,8,6][:count]
         assert s['interblock_bonds']-s['blocks']+1==count
         assert len(boundaries)==sum(s['component_counts'][k]*r['components'][k]['connectivity']
@@ -29,6 +29,38 @@ def test_substituted_circuits(aldehyde):
         xyz=mol.GetConformer().GetPositions()
         lengths=[np.linalg.norm(xyz[b.GetBeginAtomIdx()]-xyz[b.GetEndAtomIdx()]) for b in mol.GetBonds()]
         assert min(lengths)>1.42 and max(lengths)<1.58
+
+
+def test_cof303_junction_extent_and_chemical_exports(tmp_path):
+    from cof_vision.cofdraw_repeat import write_repeat
+    from cof_vision.drawing_api import RepeatDrawing
+
+    tfpm = 'O=Cc1ccc(C(c2ccc(C=O)cc2)(c2ccc(C=O)cc2)c2ccc(C=O)cc2)cc1'
+    recipe = prepare_template(tfpm, 'Nc1ccc(N)cc1', 'imine', 'TFPM', 'Pa', 22, 'dia_4_2')
+    recipe['design_template_signature'] = design_signature(recipe)
+    choices = repeat_options(recipe)['extents']
+    assert [c['label'] for c in choices[:2]] == ['Framework projection', 'Tetrahedral junction']
+    assert [c['value'] for c in choices[2:]] == ['circuit', 2, 3]
+
+    mol, origins, ports, summary, _ = repeat_patch(recipe, 1, extent_mode='junction')
+    assert summary['component_counts'] == {'A': 1, 'B': 4}
+    assert mol.GetNumAtoms() == 65 and len(ports) == 4 and summary['pore_count'] == 0
+    assert len(Chem.GetMolFrags(mol)) == 1
+    joins = [b for b in mol.GetBonds() if origins[b.GetBeginAtomIdx()]['instance']
+             != origins[b.GetEndAtomIdx()]['instance']]
+    assert len(joins) == 4
+    assert all({b.GetBeginAtom().GetSymbol(), b.GetEndAtom().GetSymbol()} == {'C', 'N'}
+               and b.GetBondTypeAsDouble() == 2 for b in joins)
+    assert sorted(b.GetProp('junctionDepth') for b in mol.GetBonds() if b.HasProp('junctionDepth')) == ['front', 'rear']
+
+    request = RepeatDrawing(recipe=recipe, repeats=1, extent_mode='junction', size=700)
+    rendered = write_repeat(recipe, tmp_path, 'cof303-junction', request)
+    assert {'svg', 'mol', 'sdf'} <= rendered['downloads'].keys()
+    for suffix in ('mol', 'sdf'):
+        saved = Chem.MolFromMolFile(str(tmp_path / f'cof303-junction.{suffix}'))
+        assert Chem.MolToSmiles(saved) == Chem.MolToSmiles(mol)
+        assert np.allclose(saved.GetConformer().GetPositions(), mol.GetConformer().GetPositions(), atol=.0001)
+    assert '<svg' in (tmp_path / 'cof303-junction.svg').read_text()
 
 
 def test_gallery_draws_lifted_edges_and_junctions():

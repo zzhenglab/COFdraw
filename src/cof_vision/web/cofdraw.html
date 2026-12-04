@@ -96,6 +96,14 @@
       <div class="section-heading"><div><h1 id="building-title">Building blocks</h1><p>Paste, choose, or draw your monomers.</p></div></div>
       <div class="combination-field"><label for="combination-search">Starting combination</label><div class="suggest-field"><input id="combination-search" type="search" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="combination-suggestions" aria-label="Search starting combinations" placeholder="COF, monomer or linkage" autocomplete="off"><div id="combination-suggestions" role="listbox" aria-label="Suggested starting combinations" hidden></div></div><select aria-label="Browse starting combinations" id="cof-preset" aria-describedby="combination-count"><option value="imine">Imine · TFB + TAPB</option><option value="keto">Ketoenamine · Tp + Pa</option><option value="custom">Custom monomers</option></select><small id="combination-count" role="status"></small></div>
       <label class="field"><span>Assembly</span><select id="assembly-count"><option value="2">Two monomers</option><option value="1">One monomer · self-condensation</option><option value="3">Three monomers · mixed-linker pore</option></select></label>
+      <details id="published-precursor-matches" hidden>
+        <summary></summary>
+        <ul></ul>
+        <div id="precursor-periodic-option" hidden>
+          <button type="button" id="build-periodic-from-pair" class="text-button" hidden>Build editable periodic model</button>
+          <p class="small-note" id="precursor-periodic-note">Choose a topology and network count in the periodic editor, then export a CIF.</p>
+        </div>
+      </details>
       <section id="assembly-fields" hidden>
         <label class="field"><span>Starting example</span><select id="assembly-example"></select></label>
         <label class="field"><span id="assembly-a-label">Node A</span><select id="assembly-a"></select></label>
@@ -112,7 +120,6 @@
         <button id="assembly-build" class="button primary full">Create drawing</button>
       </section>
       <div id="binary-fields">
-      <button type="button" id="build-periodic-from-pair" class="button outline full" hidden>Draw this pair as a 3D framework</button>
       <div class="library-actions"><button id="open-monomer-library" class="button outline">Monomer library</button><button id="new-monomer" class="text-button">New monomer</button></div><label class="auto-chemistry" id="chemistry-mode-field"><input type="checkbox" id="auto-chemistry" checked> Match linkage and connectivity automatically</label><label class="field linkage-first"><span id="linkage-mode-label">Linkage &middot; Auto</span><input id="linkage-search" type="search" placeholder="Search bonds or functional groups" autocomplete="off" aria-label="Search linkage chemistry"><select id="linkage" aria-label="Linkage chemistry"><option value="imine">Imine</option><option value="beta_ketoenamine">Beta-ketoenamine</option></select></label><p id="linkage-roles" class="role-pair"></p><p id="chemistry-match" class="small-note">Linkages and connectivity update as you choose building blocks.</p>
       <article class="monomer-card" id="card-a"><div class="card-heading"><span class="block-badge a">A</span><input id="label-a" aria-label="Building block A label" value="TFB" maxlength="100"><button class="text-button library-open" data-block="a">Library</button><button class="text-button sketch-open" data-block="a">Draw / edit</button></div><button class="monomer-preview sketch-open" data-block="a" aria-label="Open building block A in chemical editor"><img id="preview-a" alt="Building block A structure" hidden><span id="preview-label-a">Monomer preview</span></button><label class="field compact"><span>Choose a monomer</span><select id="preset-a"><option value="">Custom / pasted structure</option></select></label><label class="field compact"><span>SMILES</span><textarea id="smiles-a" rows="2" spellcheck="false" maxlength="4000">O=Cc1cc(C=O)cc(C=O)c1</textarea></label><div class="reactivity-inspector" id="inspector-a" aria-live="polite"><span class="role-caption" id="role-a"></span><div class="group-chips" id="groups-a"></div><p id="compatibility-a">Update the preview to inspect reactive groups.</p></div><div class="monomer-meta"><span id="formula-a">Aryl aldehyde</span><button class="text-button validate-monomer" data-block="a">Update preview</button></div></article>
       <div class="combination-mark" aria-hidden="true">+</div>
@@ -137,7 +144,7 @@
 
       <div class="workspace-tools">
         <button type="button" id="figure-name" class="button outline" aria-haspopup="dialog" disabled>Add COF name</button><div class="scheme-tools"><button type="button" class="button outline scheme-toggle" aria-pressed="false" disabled>Add monomers + arrow</button><select class="scheme-direction" aria-label="Reaction scheme direction" hidden><option value="horizontal">Left to right →</option><option value="vertical">Top to bottom ↓</option></select></div>
-        <label class="extent-bar" id="extent-bar" hidden><span>Drawing extent</span><select id="extent-options" aria-label="Drawing extent" aria-describedby="extent-feedback"></select></label>
+        <label class="extent-bar" id="extent-bar" hidden><span id="extent-label">Drawing extent</span><select id="extent-options" aria-describedby="extent-feedback"></select></label>
         <button id="measure-pore" class="button outline">Measure pore</button>
         <button id="random-style" class="button outline" disabled>Randomize style</button>
         <button id="open-science" class="button science-launch">3D &amp; properties <span aria-hidden="true">&#8599;</span></button>
@@ -340,7 +347,7 @@
     <header class="dialog-header"><div><div class="eyebrow">STRUCTURE LAB</div><h2>3D models &amp; molecular properties</h2></div><button id="close-science" class="button outline">Back to drawing</button></header>
     <div class="science-tabs" role="tablist"><button data-science-tab="monomer" role="tab" aria-selected="false">Monomer properties</button><button data-science-tab="model" role="tab" aria-selected="true">COF structure</button><button data-science-tab="pxrd" role="tab" aria-selected="false">PXRD</button><button data-science-tab="porosity" role="tab" aria-selected="false">Pore geometry</button><button data-science-tab="adsorption" role="tab" aria-selected="false">Gas adsorption</button><button data-science-tab="bet" role="tab" aria-selected="false">BET from isotherm</button></div>
     <div class="science-workspace"><section id="model-view" class="science-view"><button type="button" id="return-to-pattern" class="button outline" hidden>View calculated pattern</button>
-      <div class="viewer-toolbar"><span id="viewer-title">Choose or import a structure</span><button type="button" id="spacefill-plot" class="button outline">Space-filling plot</button><button id="render-toggle" class="button outline" aria-controls="render-panel" aria-expanded="true">Rendering</button></div>
+      <div class="viewer-toolbar"><span id="viewer-title">Choose or import a structure</span></div>
       <p id="viewer-provenance" class="viewer-provenance" role="status">Generate the current drawing as finite layers, or choose a separate periodic model.</p><div id="crystal-figure-tools" hidden>
         <label>Crystal view <select id="crystal-scene"></select></label>
         <label id="crystal-topology-field" hidden><input type="checkbox" id="crystal-topology"> Overlay topology</label>
@@ -350,7 +357,22 @@
         <button type="button" id="crystal-figure-toggle" class="button outline" aria-pressed="false">2D figure</button>
         <button type="button" id="crystal-figure-save" class="text-button" hidden>Save figure SVG</button>
         <button type="button" id="crystal-annotation" class="text-button" hidden>Draw these precursors</button>
-      </div><p id="crystal-scene-note" class="small-note" hidden></p><div id="crystal-sheet" hidden></div><div id="viewer-legend" class="viewer-legend"></div><canvas id="structure-canvas" aria-label="Interactive 3D molecular viewer. Drag to rotate, scroll to zoom."></canvas>
+      </div><p id="crystal-scene-note" class="small-note" hidden></p><div id="crystal-sheet" hidden></div><div id="viewer-legend" class="viewer-legend"></div><div id="viewer-extent" role="group" aria-label="Displayed structure size" hidden>
+        <div id="viewer-pore-control" class="viewer-stepper" role="group" aria-labelledby="viewer-pore-label">
+          <span id="viewer-pore-label">Pores</span>
+          <button type="button" id="viewer-pore-less" aria-label="Decrease pore count">−</button>
+          <output id="viewer-pore-count" aria-labelledby="viewer-pore-label">1</output>
+          <button type="button" id="viewer-pore-more" aria-label="Increase pore count">+</button>
+        </div>
+        <div id="viewer-layer-control" class="viewer-stepper" role="group" aria-labelledby="viewer-layer-label">
+          <span id="viewer-layer-label">Layers</span>
+          <button type="button" id="viewer-layer-less" aria-label="Decrease layer count">−</button>
+          <output id="viewer-layer-count" aria-labelledby="viewer-layer-label">2</output>
+          <button type="button" id="viewer-layer-more" aria-label="Increase layer count">+</button>
+        </div>
+        <span id="viewer-extent-status" role="status"></span>
+      </div>
+      <canvas id="structure-canvas" aria-label="Interactive 3D molecular viewer. Drag to rotate, scroll to zoom."></canvas>
       <div id="atom-table-panel" hidden></div><div class="viewer-bottom"><span>Drag to rotate · scroll to zoom</span><label><input id="viewer-measure" type="checkbox"> Measure two atoms</label></div><div id="viewer-distance" class="small-note"></div><div id="structure-exports" class="export-buttons"></div><div id="structure-warnings"></div><p id="structure-scope" class="small-note">Coordinates and cell assumptions are saved with every model.</p>
     </section><section id="pattern-view" class="science-view" hidden aria-labelledby="pattern-title">
       <div class="viewer-toolbar"><h3 id="pattern-title">Powder diffraction</h3><button id="return-to-model" class="button outline">View structure</button><button id="save-pattern-svg" class="button outline">Save plot SVG</button></div>
@@ -394,7 +416,7 @@
           <button id="build-current-cell" class="button primary full">Build periodic CIF</button>
           <p id="current-cell-result" class="small-note" hidden></p>
           <details class="science-section" id="finite-view-options"><summary>Finite layer preview</summary>
-          <div class="input-row"><label class="field"><span>Layers</span><input id="patch-layers" type="number" value="3" min="1" max="6"></label><label class="field"><span>Spacing / Å</span><input id="patch-spacing" type="number" value="3.4" min="2.5" max="12" step="0.1"></label></div>
+          <div class="input-row"><label class="field"><span>Layers</span><input id="patch-layers" type="number" value="2" min="1" max="6"></label><label class="field"><span>Spacing / Å</span><input id="patch-spacing" type="number" value="3.4" min="2.5" max="12" step="0.1"></label></div>
           <label class="field"><span>Stacking illustration</span><select id="patch-stacking"><option value="AA">AA · aligned</option><option value="AB">AB · alternating slip</option><option value="ABC">ABC · three-step slip</option><option value="slipped">Slipped · progressive</option><option value="twisted">Twisted · progressive rotation</option></select></label>
           <div class="input-row"><label class="field"><span>Slip x / Å</span><input id="patch-slip-x" type="number" value="1.5" min="-20" max="20" step="0.1"></label><label class="field"><span>Slip y / Å</span><input id="patch-slip-y" type="number" value="0" min="-20" max="20" step="0.1"></label><label class="field"><span>Twist / degrees</span><input id="patch-twist" type="number" value="15" min="-180" max="180" step="1"></label></div>
           <p class="small-note">AB repeats every two layers; ABC every three. Slipped adds the offset each layer. Twisted adds the chosen rotation. No interlayer bonds are inferred.</p>

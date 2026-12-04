@@ -168,9 +168,6 @@
   document.querySelector('[data-science-tab="porosity"]').addEventListener('click',()=>{
     if(C.structure?.periodic&&!$('porosity-results').childElementCount)$('calculate-pores').click();
   });
-  $('render-toggle').onclick=()=>{
-    const panel=$('render-panel');panel.hidden=!panel.hidden;$('render-toggle').setAttribute('aria-expanded',String(!panel.hidden));
-  };
   $('builder-cif').onclick=()=>[...$('structure-exports').querySelectorAll('button')].find(b=>b.textContent==='CIF')?.click();
   $('mof-notebook').onclick=async()=>{
     try{

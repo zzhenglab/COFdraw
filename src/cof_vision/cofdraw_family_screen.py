@@ -3,6 +3,7 @@ import csv
 import io
 import json
 import zipfile
+from collections import defaultdict
 from functools import lru_cache
 from pathlib import Path
 
@@ -19,6 +20,22 @@ PENDING = ['band_gap_eV','co2_uptake_mmol_g_298K_1bar','ch4_uptake_mmol_g_298K_1
 @lru_cache(maxsize=1)
 def screen():
     return json.loads((WEB/'chemical-screen.json').read_text('utf8'))
+
+
+@lru_cache(maxsize=1)
+def indexed_precursor_reports():
+    """Index reported compositions by their complete, order-independent molecular graphs."""
+    from .framework_drawing import canonical
+    atlas = json.loads((WEB/'chemical-space.json').read_text('utf8'))
+    smiles = {i: canonical(row[0]) for i, row in screen()['blocks'].items()}
+    matches = defaultdict(list)
+    for point in atlas['points']:
+        key = tuple(sorted(smiles[str(i)] for i in point['ids']))
+        family = atlas['families'][point['f']]['name']
+        for name, doi in point['refs']:
+            if name and name != 'Unnamed COF':
+                matches[key].append(dict(name=name, doi=doi, linkage=family, reviewed=False))
+    return matches
 
 
 @lru_cache(maxsize=256)

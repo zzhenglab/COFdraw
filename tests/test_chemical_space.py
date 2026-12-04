@@ -41,3 +41,29 @@ def test_honeycomb_repeat_joins_image_edges_and_keeps_only_external_ports():
         assert summary['blocks'] == 5*n*n
         # Three inter-sublattice edges per cell, two cross lattice boundaries.
         assert summary['continuation_sites'] == 6*n-2
+
+
+def test_publication_lookup_uses_the_exact_precursor_set_and_keeps_distinct_reports(tmp_path):
+    from fastapi.testclient import TestClient
+    from rdkit import Chem
+    from cof_vision.cofdraw_desktop import create_desktop_app
+
+    data = Path(__file__).resolve().parents[1]/'data'
+    a = 'O=Cc1ccc(C(c2ccc(C=O)cc2)(c2ccc(C=O)cc2)c2ccc(C=O)cc2)cc1'
+    b = 'Nc1ccc(N)cc1'
+    with TestClient(create_desktop_app(data, output_root=tmp_path)) as client:
+        def match(*smiles):
+            response = client.post('/api/drawing/published-precursors', json={'smiles': smiles})
+            assert response.status_code == 200
+            return response.json()['matches']
+
+        rows = match(a, b)
+        assert rows[0]['name'] == 'COF-303' and rows[0]['reviewed']
+        assert rows[0]['doi'] == '10.1126/science.aat7679' and rows[0]['net'] == 'dia'
+        assert match(b, Chem.MolToSmiles(Chem.MolFromSmiles(a), rootedAtAtom=3)) == rows
+        assert len({(r['name'].casefold(), r['doi'].lower()) for r in rows}) == len(rows)
+        assert match(a, b, 'C') == []
+        assert match(a, 'Nc1c(N)cccc1') != rows
+        multiple = match('O=Cc1cc(C=O)cc(C=O)c1', b)
+        assert any(r['name']=='COF-LZU1' and r['reviewed'] for r in multiple)
+        assert len({r['name'] for r in multiple if not r['reviewed']}) > 1

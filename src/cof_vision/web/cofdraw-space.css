@@ -1,5 +1,7 @@
 .extent-bar{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#38564f;max-width:100%}
 .extent-bar[hidden]{display:none}
+#extent-label{flex:none}
+#extent-bar[data-spatial-view] #extent-options{max-width:min(28ch,100%);min-width:0}
 #extent-options{width:auto;max-width:18ch;min-height:32px;border:1px solid #c4d5cf;border-radius:6px;padding:3px 4px;background:white;color:#30554a;font:inherit;cursor:pointer}
 .extent-details{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:#38564f}
 .extent-details:has(#pore-color-control[hidden]):has(#pore-type-legend:empty):has(#extent-feedback:empty){display:none}

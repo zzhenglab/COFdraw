@@ -14,6 +14,8 @@
   }
   const labels={ring:'Molecular circuit',junction:'Tetrahedral junction',net:'Junction net',overlay:'Structure + net',single:'One network',cell:'Crystal packing'};
   labels.spotlight='Highlight a network';
+  labels['pore-patch']='Connected pores';
+  labels['cage-patch']='Connected cages';
   Object.assign(labels,{blockA:'Building block A',blockB:'Building block B',cage_overlay:'Circuit + topology',layer:'Single layer',stack:'Layer stack',pores:'Pore surface'});
   labels.blocknet='Building-block net';labels.block_overlay='Building blocks + net';
   const descriptions={ring:'Closed circuit traced through a single covalent network. All heavy atoms along its linkers are shown.',
@@ -31,7 +33,8 @@
   descriptions.blocknet='Centers of reacted building blocks, joined through the actual interblock bonds.';
   descriptions.block_overlay='Two coordination shells of the framework with its building-block graph overlaid.';
   let source=null,full=null,isFigure=false;
-  const sceneChoices=new WeakMap();
+  const sceneChoices=new WeakMap(),patchChoices=new WeakMap();
+  let patchRevision=0;
   const topology=$('crystal-topology'), interpenetration=$('crystal-interpenetration'), buildNets=$('crystal-build-nets');
   const packingScenes=['cell','single','spotlight','stack','pores'];
   let repeats=[1,1,1], networkIds=[], preferredOverlay=false, preferSpotlight=false;
@@ -92,8 +95,49 @@
     for(const [a,b] of model.bonds)if(ids.has(a)&&ids.has(b))bonds.push([ids.get(a),ids.get(b)]);
     return {atoms,bonds};
   }
+  function showPatch(count,layers,load){
+    const report=source,cages=scene.value==='cage-patch',layered=!cages&&Boolean(report.layer_pore_extents?.length);
+    const counts=cages?report.cage_extents:layered?report.layer_pore_extents:report.circuit_extents;
+    const first={label:cages?'Cages':layered?'Pores per layer':'Circuits',values:counts,value:count};
+    const second=layered?{label:'Layers',values:[1,2,3,4,5,6],value:layers}:null;
+    async function request(n,l,valid){
+      const job=++patchRevision;
+      const view=await window.COFdrawStudio.api('science/reports/'+report.report_id+'/pore-view',
+        cages?{count:n,motif:'cage'}:layered?{count:n,layers:l}:{count:n});
+      if(job!==patchRevision||source!==report||!valid())return;
+      if(scene.value==='ring'){
+        scene.value='pore-patch';sceneChoices.set(report.structure,{key:scene.value});
+      }
+      const choices=patchChoices.get(report.structure)||{};
+      choices[scene.value]={count:n,layers:l};patchChoices.set(report.structure,choices);
+      viewer.set({...view.viewer,illustration:true},true);
+      note.textContent=view.scope||'';
+      window.dispatchEvent(new Event('cofdraw:crystal-scene'));
+      paint();
+    }
+    lab.showExtent(first,second,request);
+    if(load){
+      const job=patchRevision+1;
+      request(count,layers,()=>scene.value===(cages?'cage-patch':'pore-patch')).catch(error=>{
+        if(source!==report||job!==patchRevision)return;
+        scene.value='cell';choose(true);lab.status(error.message,true);
+      });
+    }
+  }
   function choose(keepAppearance=false){
+    ++patchRevision;
     const key=scene.value;
+    if(key==='cage-patch'||key==='pore-patch'){
+      const layered=key==='pore-patch'&&Boolean(source.layer_pore_extents?.length);
+      const counts=key==='cage-patch'?source.cage_extents:layered?source.layer_pore_extents:source.circuit_extents;
+      const saved=patchChoices.get(source.structure)?.[key],preferred=saved?.count??(layered&&lab.origin==='current-periodic'?lab.canvasPores():1);
+      $('crystal-net-field').hidden=true;syncPackingControls(key);toggle.disabled=false;
+      showPatch(counts.includes(preferred)?preferred:counts[0],saved?.layers||2,true);
+      return;
+    }
+    if(key==='ring'&&source.circuit_extents?.length)showPatch(1,null,false);
+    else if(packingScenes.includes(key)||key==='layer')lab.showPackingExtent(key!=='layer');
+    else lab.showExtent();
     let model=full;
     const selected=Number($('crystal-net-index').value);
     $('crystal-net-field').hidden=!['single','spotlight'].includes(key);
@@ -315,10 +359,10 @@
     const ids=networks();
     toggle.disabled=false;
     const layers=new Set(full.atoms.map(a=>a.layer).filter(x=>x!==undefined));
-    for(const key of ['cell','layer','stack','blockA','blockB','blocknet','block_overlay','ring','junction','net','overlay','cage_overlay','single','spotlight','pores']){
-      const supported=key==='cell'||(key==='single'&&ids.length)||(key==='spotlight'&&ids.length>1)||
+    for(const key of ['cell','cage-patch','pore-patch','layer','stack','blockA','blockB','blocknet','block_overlay','ring','junction','net','overlay','cage_overlay','single','spotlight','pores']){
+      const supported=key==='cell'||(key==='cage-patch'&&r.cage_extents?.length)||(key==='pore-patch'&&(r.layer_pore_extents?.length||r.circuit_extents?.length))||(key==='single'&&ids.length)||(key==='spotlight'&&ids.length>1)||
         (key==='layer'&&layers.size)||(key==='stack'&&layers.size>1)||(key==='pores'&&r.structure.periodic)||r.crystal_details?.[key];
-      if(supported)scene.add(new Option(key==='cell'&&!r.structure.periodic?'Full structure':labels[key],key));
+      if(supported)scene.add(new Option(key==='pore-patch'&&!r.layer_pore_extents?.length?'Connected circuits':key==='cell'&&!r.structure.periodic?'Full structure':labels[key],key));
     }
     tools.hidden=false;note.hidden=false;
     $('crystal-annotation').hidden=r.structure.provenance?.template!=='cof-300-c5';
@@ -332,15 +376,24 @@
         if([...$('crystal-net-index').options].some(o=>o.value===previous.network))$('crystal-net-index').value=previous.network;
       }else if(preferSpotlight&&ids.length>1)scene.value='spotlight';
     }
-    if(scene.value!=='cell'||preferredOverlay)choose();
+    if(lab.origin==='current-periodic'&&r.layer_pore_extents?.length)scene.value='pore-patch';
+    if(scene.value!=='cell'||preferredOverlay)choose();else lab.showPackingExtent();
   });
   window.addEventListener('cofdraw:display-cells',()=>{
     if(!source)return;
     const key=scene.value, previous=$('crystal-net-index').value;
     repeats=['a','b','c'].map(axis=>Number($('display-'+axis).value));
     full=viewer.model;networks();
+    if(key==='pore-patch'||key==='cage-patch')scene.value='cell';
     if([...$('crystal-net-index').options].some(o=>o.value===previous))$('crystal-net-index').value=previous;
     choose(true);
   });
+  // The computed surface belongs to the parent cell. Show it on crystal packing.
+  function showSurfacePacking(){
+    if(source&&['pore-patch','cage-patch'].includes(scene.value)){scene.value='cell';choose(true);}
+  }
+  $('map-pores').addEventListener('click',showSurfacePacking);
+  $('calculate-pores').addEventListener('click',showSurfacePacking);
+  $('pore-visible').addEventListener('change',()=>{if($('pore-visible').checked)showSurfacePacking();});
   for(const id of ['viewer-axis','viewer-reset','viewer-preset','viewer-color','viewer-palette','viewer-carbon','viewer-hide-h'])$(id).addEventListener(id==='viewer-reset'?'click':'change',()=>requestAnimationFrame(paint));
 })();

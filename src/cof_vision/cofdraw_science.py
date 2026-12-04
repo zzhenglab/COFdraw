@@ -739,7 +739,36 @@ def fit_bet(relative_pressures, uptake_mmol_g, *, fit_min=.05, fit_max=.30, cros
                          "Cross-section 0.162 nm² is a conventional nitrogen value; match adsorptive, temperature, and analysis assumptions."]}
 
 
-def _spatial_net_view(recipe, mol, audit, net):
+def _molecular_net_extent(recipe, net, requested):
+    """Enlarge a generated molecular fragment while keeping the original drawing intact."""
+    from .cofdraw_chemistry import design_signature, inspect_monomer
+    from .cofdraw_net_patch import net_patch, pts_patch
+
+    if recipe.get('explicit_graph') or recipe.get('design_template_signature') != design_signature(recipe):
+        if requested is not None:
+            raise ValueError('The displayed drawing has custom connectivity. Restore its generated design to grow the net.')
+        return recipe, None
+    default, maximum, label = (1, 5, 'Cages') if net == 'dia' else (2, 4, 'Coordination shells')
+    count = default if requested is None else requested
+    if type(count) is not int or not 1 <= count <= maximum:
+        raise ValueError(f'Choose an available {net} framework extent from 1 to {maximum}.')
+    extent = dict(label=label, count=count, counts=list(range(1, maximum + 1)))
+    if count == default:
+        return recipe, extent
+    components = recipe['components']
+    order = recipe['connections'][0]['bond_order']
+    if net == 'dia':
+        hub = 'A' if components['A']['connectivity'] == 4 else 'B'
+        items, links, coordinates = net_patch(components, hub, True, order, cages=count)
+    else:
+        a = components['A']
+        geometry = inspect_monomer(a['monomer_smiles'])['attachment_directions']
+        hub = 'A' if geometry.get(a['role']) == 'tetrahedral' else 'B'
+        items, links, coordinates = pts_patch(components, hub, order, shells=count)
+    return dict(recipe, instances=items, connections=links, atom_coordinates=coordinates), extent
+
+
+def _spatial_net_view(recipe, mol, audit, net, extent):
     """Join saved 3D positions to the rendered graph by stable fragment atom keys."""
     rows = {(r['instance'], r['fragment_atom_index']): r.get('xyz') for r in recipe.get('atom_coordinates', [])}
     atoms, positions, xyz_lines = [], [], []
@@ -756,23 +785,27 @@ def _spatial_net_view(recipe, mol, audit, net):
         xyz_lines.append(f"{'X' if element == '*' else element} {x:.8f} {y:.8f} {z:.8f} {isotope}")
     bonds = [dict(a=b.GetBeginAtomIdx(), b=b.GetEndAtomIdx(), order=b.GetBondTypeAsDouble()) for b in mol.GetBonds()]
     scope = f'One idealized {net} net fragment from the active drawing. Open sites mark framework continuation.'
+    if extent:
+        unit = ('cage' if net == 'dia' else 'coordination shell') + ('s' if extent['count'] > 1 else '')
+        scope = f"{extent['count']} {unit} of one idealized {net} net. Open sites mark framework continuation."
     xyz = [str(len(atoms)), 'Properties=species:S:1:pos:R:3:isotope:I:1 pbc="F F F" ' + scope, *xyz_lines]
-    return dict(kind='finite_dia_cage' if net == 'dia' else 'finite_pts_patch', periodic=False, scope=scope, source_audit=audit, warnings=[],
+    return dict(kind='finite_dia_cage' if net == 'dia' else 'finite_pts_patch', periodic=False, scope=scope, view_extent=extent, source_audit=audit, warnings=[],
                 viewer=dict(atoms=atoms, bonds=bonds, periodic=False, bounds=_bounds(positions), units='angstrom'),
                 exports={'xyz': '\n'.join(xyz) + '\n'})
 
 
-def patch_3d(recipe, *, layer_spacing=3.4, layers=3, stacking="AA", slip=None, bond_length=1.4, twist_degrees=15., topology_only=False, patch=None):
+def patch_3d(recipe, *, layer_spacing=3.4, layers=3, stacking="AA", slip=None, bond_length=1.4, twist_degrees=15., topology_only=False, patch=None, framework_extent=None):
     """Chemically scaled finite drawing layers; explicitly not a periodic crystal."""
     from .cofdraw_spatial import net_preview
     from .framework_drawing import build_patch
     spatial_net = {'dia_4_2': 'dia', 'pts_4_4': 'pts'}.get((recipe.get('selected_template') or {}).get('id'))
     if spatial_net and recipe.get("layout_kind") == "net_patch" and not topology_only:
-        return _spatial_net_view(recipe, *build_patch(recipe), spatial_net)
-    spatial=net_preview(recipe)
+        drawing, extent = _molecular_net_extent(recipe, spatial_net, framework_extent)
+        return _spatial_net_view(drawing, *build_patch(drawing), spatial_net, extent)
+    spatial=net_preview(recipe, shells=framework_extent)
     if spatial is not None:
         return spatial
-    if topology_only:
+    if topology_only or framework_extent is not None:
         raise ValueError("Choose a drawing with a supported spatial topology.")
     layer_count = _integer(layers, "layers", 1, 6)
     spacing = _finite(layer_spacing, "layer_spacing", 1, 20)

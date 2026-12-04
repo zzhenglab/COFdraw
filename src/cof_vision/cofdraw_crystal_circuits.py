@@ -43,7 +43,7 @@ def bridge_overlap_cost(points,links,cameras):
     return costs
 
 
-def reference_framework(structure, edges, limit=4):
+def reference_framework(structure, edges, limit=4, *, periodic_rank=3):
     """Contract local molecular rings, then follow bonds between branching residues.
 
     Every vertex includes its lattice image. An edge touching the opposite face
@@ -147,7 +147,7 @@ def reference_framework(structure, edges, limit=4):
     from .cofdraw_network import _components
     contracted=[dict(a=a,b=b,translation=t) for a,b,*t in spans]
     components,_=_components(len(ordered),contracted,cell)
-    if any(group['periodic_rank']!=3 for group in components):
+    if any(group['periodic_rank']!=periodic_rank for group in components):
         return {}, None
     topology=dict(kind='Molecular junctions from distance-inferred CIF bonds',
                   points=[np.maximum(0.,centers[g]-images[g]).tolist() for g in ordered],

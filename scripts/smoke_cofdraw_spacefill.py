@@ -16,7 +16,9 @@ def main():
     args.output_dir.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as playwright:
         edge = Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
-        browser = playwright.chromium.launch(**({"executable_path": str(edge)} if edge.exists() else {}))
+        chrome = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+        installed = next((path for path in (edge, chrome) if path.is_file()), None)
+        browser = playwright.chromium.launch(executable_path=str(installed) if installed else None)
         page = browser.new_page(viewport={"width": 1500, "height": 980})
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
@@ -44,7 +46,7 @@ def main():
             assert target.read_bytes() == base64.b64decode(image().split(",", 1)[1])
 
         def compare_finishes():
-            page.locator("#spacefill-plot").click()
+            page.locator("#viewer-mode").select_option("spacefill")
             page.locator("#viewer-color").select_option("element")
             original = image()
             page.locator("#viewer-carbon").select_option("silver")
@@ -92,6 +94,15 @@ def main():
         assert len(result["viewer"]["atoms"]) == sites * result["parameters"]["layers"]
         expect(page.locator("#science-status")).to_contain_text("Finite layers ready")
         check_view("finite-tfb-tapb")
+        # The finite 3D preview starts from the three pores already visible in 2D.
+        expect(page.locator("#viewer-pore-count")).to_have_text("3")
+        expect(page.locator("#viewer-layer-count")).to_have_text("2")
+        page.locator("#viewer-pore-less").click()
+        page.wait_for_function("n => COFdrawScience.viewer.atoms.length < n", arg=sites * 2)
+        expect(page.locator("#viewer-pore-count")).to_have_text("1")
+        expect(page.locator("#extent-options")).to_have_value("three-pores")
+        page.locator("#viewer-pore-more").click()
+        page.wait_for_function("n => COFdrawScience.viewer.atoms.length === n", arg=sites * 2)
         compare_styles("finite")
         compare_finishes()
         print("Finite three-pore drawing:", len(result["viewer"]["atoms"]), "layer sites", flush=True)
@@ -149,7 +160,7 @@ def main():
                 page.locator("#viewer-axis").select_option("c")
             before = page.evaluate("JSON.stringify(COFdrawScience.structure)")
             assert page.evaluate("COFdrawScience.structure.periodic")
-            page.locator("#spacefill-plot").click()
+            page.locator("#viewer-preset").select_option("channel-depth")
             check_view(stem)
             compare_styles(stem)
             assert before == page.evaluate("JSON.stringify(COFdrawScience.structure)")
@@ -161,12 +172,12 @@ def main():
         expect(page.locator("#science-status")).to_contain_text("CIF imported", timeout=90000)
         page.locator("#viewer-mode").select_option("ballstick")
         sticks = image()
-        page.locator("#spacefill-plot").click()
+        page.locator("#viewer-preset").select_option("channel-depth")
         assert image() != sticks
         check_view("imported-cif")
         compare_styles("imported")
         # Transfer a look from an imported CIF to a new fluorinated precursor pair.
-        page.locator("#spacefill-plot").click()
+        page.locator("#viewer-mode").select_option("spacefill")
         page.locator("#viewer-color").select_option("element")
         page.locator("#viewer-palette").select_option("mulberry_sage")
         page.locator("#viewer-carbon").select_option("silver")

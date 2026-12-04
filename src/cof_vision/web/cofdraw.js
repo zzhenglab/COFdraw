@@ -29,6 +29,56 @@ function matchedCrystalStarter(a,b){
   }
   return null;
 }
+let publicationSelection, publicationSummary='';
+function publicationFeeds(){
+  if(!multi())return ['a','b'].map(block=>checkedMonomer(block)?.smiles);
+  const slots=assemblyMode()==='1'?['a']:['a','b','c'];
+  return slots.map(slot=>{
+    const id=$('assembly-'+slot).value;
+    const row=customAssemblyRows.get(id)||state.library?.monomer_presets.find(m=>m.id===id);
+    return row?.canonical_smiles||row?.smiles;
+  });
+}
+function syncPublicationSummary(){
+  const box=$('published-precursor-matches'), periodic=$('build-periodic-from-pair');
+  box.hidden=!publicationSummary&&periodic.hidden;
+  box.querySelector('summary').textContent=publicationSummary||(periodic.dataset.reference?'Reference crystal':'Periodic model options');
+}
+async function updatePublishedPrecursors(){
+  const box=$('published-precursor-matches'), feeds=publicationFeeds();
+  const key=feeds.every(Boolean)?JSON.stringify([...feeds].sort()):null;
+  if(key===publicationSelection){syncPublicationSummary();return;}
+  publicationSelection=key;publicationSummary='';
+  box.open=false;box.querySelector('ul').replaceChildren();syncPublicationSummary();
+  if(!key)return;
+  try{
+    const result=await api('published-precursors',{smiles:feeds});
+    if(publicationSelection!==key||!result.matches.length)return;
+    const byName=new Map();
+    for(const row of result.matches){
+      const nameKey=row.name.toLowerCase();
+      if(!byName.has(nameKey))byName.set(nameKey,[]);
+      byName.get(nameKey).push(row);
+    }
+    const extra=byName.size-1;
+    publicationSummary='Reported with these precursors · '+result.matches[0].name+(extra?' + '+extra+' more':'');
+    const list=box.querySelector('ul');
+    for(const papers of byName.values()){
+      const li=document.createElement('li'), name=document.createElement('strong');
+      name.textContent=papers[0].name;li.append(name);
+      for(const row of papers){
+        const line=document.createElement('div'),link=document.createElement('a');
+        link.href='https://doi.org/'+row.doi;link.target='_blank';link.rel='noopener noreferrer';link.textContent=row.doi;
+        const details=[row.linkage?.replaceAll('_',' '),row.net,row.reviewed?'reviewed match':'literature index'].filter(Boolean);
+        line.append(details.join(' · ')+' · ',link);li.append(line);
+      }
+      list.append(li);
+    }
+    syncPublicationSummary();
+  }catch{
+    if(publicationSelection===key)publicationSelection=undefined;
+  }
+}
 function engineOrder(){const pair=checkedMonomers(),match=sourceMode()?null:L.compatibleLinkages(state.library||{},pair.a,pair.b).find(row=>row.id===$("linkage").value);return match?.swapped?['b','a']:['a','b'];}
 function templateCheck(template=selectedTemplate()){if(!template)return {compatible:true};const order=engineOrder(),check=L.templateCompatibility(template,$("linkage").value,{a:checkedMonomer(order[0]),b:checkedMonomer(order[1])},state.library||{});if(order[0]==='b'&&check.reason)check.reason=check.reason.replace(/Block ([AB])/g,(_,block)=>`Block ${block==='A'?'B':'A'}`);return check;}
 function option(value,label){const item=document.createElement("option");item.value=value;item.textContent=label;return item;}
@@ -374,8 +424,10 @@ function sync() {
   periodic.hidden=!eligible&&!ref;periodic.disabled=blocked;periodic.dataset.linkage=eligible||'';
   periodic.dataset.reference=ref?matched.id:'';
   periodic.dataset.net=matched?.starter?.kind==='generated'?matched.starter.net:'dia';
-  periodic.textContent=ref?'View '+matched.starter.net+' reference · '+matched.starter.common_name:
-    matched?.starter?.kind==='generated'?'Build '+matched.starter.net+' design · '+matched.starter.common_name+' precursors':'Build a 3D framework from this pair';
+  periodic.textContent=ref?'Open reference crystal · '+matched.starter.common_name:'Build editable periodic model';
+  $('precursor-periodic-option').hidden=periodic.hidden;
+  $('precursor-periodic-note').hidden=Boolean(ref);
+  updatePublishedPrecursors();
   if((eligible||ref)&&(!state.recipe||state.inputsDirty&&state.autoChemistry))$('build').disabled=blocked;
   if(crystal?.active){
     $('build').disabled=blocked||!$('smiles-a').value.trim()||!$('smiles-b').value.trim();

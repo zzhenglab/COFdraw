@@ -18,6 +18,7 @@ def main():
     browsers = [
         Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
         Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"),
+        Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
     ]
     installed = next((path for path in browsers if path.is_file()), None)
     with sync_playwright() as playwright:
@@ -80,9 +81,7 @@ def main():
         panel = page.locator("#render-panel")
         bounds = canvas.bounding_box()
         assert panel.bounding_box()["x"] >= bounds["x"] + bounds["width"]
-        page.locator("#render-toggle").click()
-        assert not panel.is_visible()
-        page.locator("#render-toggle").click()
+        expect(panel.get_by_role("combobox", name="3D representation")).to_be_visible()
         expect(page.locator("#pore-visible")).not_to_be_checked()
         page.click("#map-pores")
         expect(page.locator("#pore-visible")).to_be_checked(timeout=120000)
@@ -189,7 +188,7 @@ def main():
         if not result.get("available"):
             # A new connectivity for the same pair can differ from the reported phase.
             expect(page.locator("#science-status")).to_contain_text("Showing finite layers", timeout=90000)
-            page.locator("#spacefill-plot").click()
+            page.locator("#viewer-mode").select_option("spacefill")
             expect(page.locator("#viewer-mode")).to_have_value("spacefill")
             assert page.evaluate("COFdrawScience.finiteModel.atoms.length > 0")
             page.locator("#structure-source").select_option("periodic")

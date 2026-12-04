@@ -9,7 +9,7 @@
   };
   const custom='custom-dia';
   let id=null, edit=null, revision=0, referenceRevision=0, report=null, visible=null, timer, failure='';
-  let preparedCells=null, preferredView='Framework drawing',count=1,job=0,patchStyle=null,scope='';
+  let preparedCells=null, preferredView='Framework drawing',frameworkExtent='projection',count=1,job=0,patchStyle=null,scope='';
   const cache=new Map();
   let poreText='', poreRequest=0;
   const sharedStyles=new Set(['molecular_spheres','standard','mono_dashed','mono_wave','serif','red_blue','hetero_colors',
@@ -113,7 +113,7 @@
     const opt={...(spec.defaults?.[style]||{}),...styleOptions};
     const colors=opt.custom_palette||spec.palette_colors?.[opt.palette||'classic']||['#d82c2c','#264bd1'];
     const depthFade=style.startsWith('reticular_')||style==='depth_ink', wash=depthFade||style==='ring_fill';
-    const junction=$('crystal-drawing-view').value==='Framework drawing'&&count===1&&Boolean(report?.chemical_junction_svg);
+    const junction=usesJunction();
     const blockInk=['reticular_blocks','red_blue','bold_color'].includes(style);
     const scheme=opt.element_scheme&&opt.element_scheme!=='style_default'?opt.element_scheme:
       style==='element_compact'?'jewel':style==='hetero_colors'?'conventional':'';
@@ -306,22 +306,35 @@
     for(const p of points){const [cx,cy]=pos(p);add('circle',{cx,cy,r:3.5,fill:'#295861'});}
   }
   let armSpread=0,tilt=0;
-  function usesJunction(){return count===1&&$('crystal-drawing-view').value==='Framework drawing'&&Boolean(report?.chemical_junction_svg);}
+  function usesJunction(){return frameworkExtent==='junction'&&$('crystal-drawing-view').value==='Framework drawing'&&Boolean(report?.chemical_junction_svg);}
   $('crystal-angle').oninput=e=>{$('crystal-angle-value').textContent=e.target.value+'°';};
   $('crystal-angle').onchange=e=>{if(usesJunction())armSpread=Number(e.target.value);else tilt=Number(e.target.value);drawView();};
   $('crystal-angle-reset').onclick=()=>{if(usesJunction())armSpread=0;else tilt=0;drawView();};
   function circuitOptions(){
     const type=$('crystal-drawing-view').value;
-    const traced=['Framework drawing','Projected circuit'].includes(type),counts=traced?(report.circuit_extents||[1]):[1];
-    window.COFdrawExtent?.setCrystalOptions(counts.map(n=>({value:String(n),label:n===1&&type==='Framework drawing'&&report.chemical_junction_svg?'Tetrahedral junction':traced?n+(n===1?' circuit':' connected circuits'):type==='Linker detail'?'One fragment':'Displayed cells'})),String(count),n=>drawView(Number(n)));
+    const circuits=(report.circuit_extents||[]).map(n=>({value:String(n),label:n===1?'One circuit':n+' connected circuits'}));
+    if(type==='Framework drawing'){
+      const rows=[{value:'projection',label:'Framework projection'}];
+      if(report.chemical_junction_svg)rows.push({value:'junction',label:'Tetrahedral junction'});
+      rows.push(...circuits);
+      window.COFdrawExtent?.setCrystalOptions(rows,frameworkExtent==='circuit'?String(count):frameworkExtent,value=>{
+        frameworkExtent=['projection','junction'].includes(value)?value:'circuit';
+        drawView(frameworkExtent==='circuit'?Number(value):1);
+      });
+    }else if(type==='Projected circuit'){
+      window.COFdrawExtent?.setCrystalOptions(circuits,String(count),value=>drawView(Number(value)));
+    }else{
+      window.COFdrawExtent?.setCrystalOptions([{value:'1',label:type==='Linker detail'?'One fragment':'Displayed cells'}],'1',null);
+    }
   }
   async function drawView(n=count){
     if(!report)return;
     const token=++job, model=report, type=$('crystal-drawing-view').value;
-    count=['Framework drawing','Projected circuit'].includes(type)&&model.circuit_extents?.includes(n)?n:1;
+    const projection=type==='Framework drawing'&&frameworkExtent==='projection';
+    count=!projection&&!usesJunction()&&['Framework drawing','Projected circuit'].includes(type)&&model.circuit_extents?.includes(n)?n:1;
     clearImage();$('canvas-empty').classList.add('hidden');circuitOptions();
     const key=[count,usesJunction()?armSpread:0,usesJunction()?0:tilt].join('/');
-    let source=cache.get(key),text='',caption='';
+    let source=(type==='Projected circuit'||(type==='Framework drawing'&&!projection))?cache.get(key):{},text='',caption='';
     try{
       if(!source&&!model.circuit_extents?.length&&!model.chemical_junction_svg)source={};
       if(!source){
@@ -334,8 +347,14 @@
       if(token!==job||model!==report)return;
       drawGeometry(source);
       if(type==='Framework drawing'){
-        text=source.junction_svg||source.scheme_svg||source.projection_svg;
-        caption=source.junction_svg?'Tetrahedral junction · four connected arms':source.scheme_svg?'Bond-line geometry · crystal depth':'Cartesian projection';
+        if(projection){
+          text=model.chemical_cage_svg||window.COFdrawChemicalNetworkFigure(model,preparedCells,true);
+          caption=model.chemical_cage_svg?'Diamond cage · ten junctions linked by twelve paths in this model':'Framework projection · periodic packing';
+        }else if(usesJunction()){
+          text=source.junction_svg;caption='Tetrahedral junction · four connected arms';
+        }else{
+          text=source.scheme_svg||source.projection_svg;caption=count+(count===1?' circuit':' connected circuits')+' · closed paths through bonded framework nodes';
+        }
       }else if(type==='Projected circuit'){text=source.projection_svg;caption='Cartesian projection · actual atomic coordinates';}
       else if(type==='Chemical drawing + periodic network'){text=window.COFdrawChemicalNetworkFigure(model,preparedCells);caption='Bond-line drawing and the corresponding repeated crystal';}
       else if(type==='Periodic packing'){text=window.COFdrawChemicalNetworkFigure(model,preparedCells,true);caption='Periodic bonds in the selected crystal';}
@@ -343,7 +362,7 @@
       if(!text)throw Error('No chemical drawing is available for this view.');
       text=styleSVG(text);
       const url=URL.createObjectURL(new Blob([text],{type:'image/svg+xml'}));
-      visible={text,url,label:type,caption,count};picture.src=url;picture.hidden=false;
+      visible={text,url,label:type,caption,count,extent:type==='Framework drawing'?frameworkExtent:null};picture.src=url;picture.hidden=false;
       if(Boolean(document.getElementById('style-edge_style'))!==text.includes('data-cut='))studio.drawStyleControls();
       if(['red_blue','reticular_blocks','bold_color','ring_fill','reticular_depth','node_highlight','pastel_blocks','glow_outline'].includes(studio.state.style)){
         const assigned=['A','B'].filter(block=>text.includes('data-block="'+block+'"'));
@@ -455,9 +474,9 @@
     studio.sync();
   }
   async function select(key,modification=null,restoreReference=false,keepView=false){
+    if(!keepView){count=1;armSpread=0;tilt=0;preferredView='Framework drawing';frameworkExtent='projection';}
     if(key===custom){id=custom;enterDrawing();startCustom();studio.setCrystalMonomers();await build();return;}
     const row=entries.get(key);if(!row)return;
-    if(!keepView){count=1;armSpread=0;tilt=0;preferredView='Framework drawing';}
     const preset=row.starter;
     restoreReference=restoreReference||preset?.kind==='reference';
     clearTimeout(timer);const token=++revision;
@@ -499,7 +518,8 @@
         }
         if(token!==revision)return;
       }
-      if(result.chemical_junction_svg||result.chemical_circuit_svg)choices.push('Framework drawing');
+      if(result.chemical_cage_svg||cells?.viewer?.bonds?.length)choices.push('Framework drawing');
+      if(frameworkExtent==='junction'&&!result.chemical_junction_svg||frameworkExtent==='circuit'&&!result.circuit_extents?.includes(count))frameworkExtent='projection';
       if(result.chemical_circuit_svg)choices.push('Projected circuit');
       if(cells&&result.chemical_framework_svg)choices.push('Chemical drawing + periodic network');
       if(cells?.viewer?.bonds?.length)choices.push('Periodic packing');
@@ -573,12 +593,16 @@
       const view=legacy[project.view]||project.view==='Three connected circuits'?'Framework drawing':project.view;
       const selector=$('crystal-drawing-view');
       if([...selector.options].some(o=>o.value===view))selector.value=preferredView=view;
-      studio.refreshStyles();await drawView(project.circuits||(project.view==='Three connected circuits'?3:1));
+      const restoredCount=project.circuits||(project.view==='Three connected circuits'?3:1);
+      const oldExtent=restoredCount===1&&report.chemical_junction_svg?'junction':'circuit';
+      const requested=project.framework_extent||oldExtent;
+      frameworkExtent=requested==='junction'&&report.chemical_junction_svg?'junction':requested==='circuit'&&report.circuit_extents?.includes(restoredCount)?'circuit':'projection';
+      studio.refreshStyles();await drawView(restoredCount);
     }
   }
   function save(){
     if(report)studio.saveText('COFdraw-crystal-project.json',JSON.stringify({format:'cofdraw-crystal-project',arm_spread:armSpread,tilt,reaction_scheme:window.COFdrawScheme?.snapshot(),
-      version:2,circuits:count,style:studio.state.style,style_options:studio.state.styleOptions,template_id:id,linker_edit:edit,reference_only:restoredReference,...(id===custom?{monomers:['a','b'].map(precursor),linkage:$('dia-linkage').value,network_count:+$('dia-net-count').value,topology:$('reticular-net').value}:{}),view:$('crystal-drawing-view').value},null,2)).catch(e=>studio.notice(e.message,true));
+      version:2,framework_extent:frameworkExtent,circuits:count,style:studio.state.style,style_options:studio.state.styleOptions,template_id:id,linker_edit:edit,reference_only:restoredReference,...(id===custom?{monomers:['a','b'].map(precursor),linkage:$('dia-linkage').value,network_count:+$('dia-net-count').value,topology:$('reticular-net').value}:{}),view:$('crystal-drawing-view').value},null,2)).catch(e=>studio.notice(e.message,true));
   }
   async function selectInViewer(key,modification=null){
     if(!entries.has(key))return;

@@ -141,7 +141,7 @@ def matches(template, shapes):
 def _edge(a,b):return tuple(sorted((a,b)))
 
 
-def net_preview(recipe):
+def net_preview(recipe, *, shells=None):
     """Build a finite 3D neighborhood of the chosen parent net in graph units."""
     from .cofdraw_chemistry import design_signature
     key=(recipe.get('selected_template') or {}).get('id')
@@ -174,7 +174,10 @@ def net_preview(recipe):
         start_color=int(np.linalg.matrix_rank(vectors,tol=1e-6)==2)
     colors={root:start_color}
     frontier=[root]
-    for _ in range(3):
+    shells = 3 if shells is None else shells
+    if type(shells) is not int or not 1 <= shells <= 5:
+        raise ValueError('Choose one to five coordination shells.')
+    for _ in range(shells):
         upcoming=[]
         for v in frontier:
             for w in neighbors(adj,v):
@@ -206,7 +209,8 @@ def net_preview(recipe):
     points*=4/np.median(np.linalg.norm(points[ij[:,0]]-points[ij[:,1]],axis=1))
     labels={k:c.get('label') or k for k,c in components.items()}
     nodes=[dict(component=g,label=labels[g],x=float(p[0]),y=float(p[1]),z=float(p[2])) for g,p in zip(groups,points)]
-    return dict(kind='spatial_building_block_net',net=code,periodic=False,monomers={k:dict(label=labels[k],smiles=c['monomer_smiles']) for k,c in components.items()},
+    return dict(kind='spatial_building_block_net',net=code,periodic=False,
+                view_extent=dict(label='Coordination shells', count=shells, counts=list(range(1,6))),monomers={k:dict(label=labels[k],smiles=c['monomer_smiles']) for k,c in components.items()},
                 viewer=dict(representation='building_block_net',units='graph units',atoms=nodes,bonds=edges,periodic=False),
                 scope=f'Proposed {code} topology. Each vertex represents one building block. Edges show connectivity. Atom positions and a physical unit cell are undetermined.')
 

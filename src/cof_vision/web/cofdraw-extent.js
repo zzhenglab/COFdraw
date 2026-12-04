@@ -3,11 +3,14 @@ document.addEventListener('DOMContentLoaded',()=>{
   const studio=window.COFdrawStudio, state=studio.state, $=id=>document.getElementById(id);
   const bar=$('extent-bar'), choices=$('extent-options'), feedback=$('extent-feedback');
   let count=1, revision=0, base=null, visible=null, busy=false, summary='', singleExportNote='', cache=new Map();
-  let crystalPick=null;
+  let crystalPick=null, spatialIdentity=null, restoring=false;
   const inCrystal=()=>Boolean(window.COFdrawCrystalDesign?.active);
   function clean(){return !inCrystal()&&state.recipe&&state.result===base&&!state.inputsDirty&&!state.dirty&&!state.jsonPending;}
   function options(){return base?.repeat_options?.extents||[{value:1,label:'Original drawing'}];}
   function populate(rows,selected){
+    const spatial=inCrystal()||state.recipe?.selected_template?.dimension===3||Boolean(state.recipe?.spatial_net||base?.repeat_options?.spatial);
+    bar.toggleAttribute('data-spatial-view',Boolean(spatial));
+    $('extent-label').textContent=spatial?'Framework view':'Drawing extent';
     choices.replaceChildren(...rows.map(row=>new Option(row.label,String(row.value))));
     choices.value=String(selected);
     bar.hidden=!rows.length;
@@ -23,7 +26,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(inCrystal())return;
     if(crystalPick){crystalPick=null;populate(base?options():[],count);}
     const ready=clean();
-    $('pore-color-control').hidden=!ready||count===1||state.recipe?.layout_kind==='open_chain';
+    $('pore-color-control').hidden=!ready||count===1||base?.repeat_options?.spatial||state.recipe?.layout_kind==='open_chain';
     $('color-pore-types').disabled=!ready||state.busy;
     choices.value=String(count);choices.disabled=!ready||state.busy||choices.options.length<2;
     if(busy||!ready)for(const button of $('exports').children)button.disabled=true;
@@ -63,7 +66,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       }
       chip.append(name+' × '+n);legend.append(chip);
     }
-    feedback.textContent=s.source_drawing_basis?'Neighboring pores use the precursor-derived layout.':'';
+    feedback.textContent=base?.repeat_options?.spatial&&s.pore_count>0?'A circuit is a closed path through bonded building blocks in the proposed framework. Connected circuits share edges.':s.source_drawing_basis?'Neighboring pores use the precursor-derived layout.':'';
     visible=result;window.dispatchEvent(new CustomEvent('cofdraw:viewready',{detail:visible}));
   }
   async function select(value){
@@ -77,7 +80,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     if($('edit-geometry').getAttribute('aria-pressed')==='true')$('edit-geometry').click();
     const colored=$('color-pore-types').checked&&state.recipe?.layout_kind!=='open_chain',key=count+':'+colored;
     if(cache.has(key)){showRepeat(cache.get(key));sync();return;}
-    busy=true;bar.setAttribute('aria-busy','true');feedback.textContent='Drawing neighboring pores…';sync();
+    busy=true;bar.setAttribute('aria-busy','true');feedback.textContent=base?.repeat_options?.spatial?'Preparing the framework view…':'Drawing neighboring pores…';sync();
     try{
       const payload=state.sourceId?{source_recipe_id:state.sourceId}:{recipe:state.recipe};
       Object.assign(payload,{repeats:chosen.repeats||count,extent_mode:chosen.extent_mode||'pores',color_pores:colored,size:Number($('image-size').value),style_id:state.style,style_options:state.styleOptions});
@@ -102,6 +105,9 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(inCrystal())return;
     crystalPick=null;
     revision++;busy=false;bar.removeAttribute('aria-busy');cache=new Map();base=event.detail;
+    const nextIdentity=base.repeat_options?.spatial?JSON.stringify([state.recipe?.selected_template?.id,state.recipe?.linkage,...Object.values(state.recipe?.components||{}).map(c=>c.monomer_smiles)]):null;
+    if(nextIdentity&&nextIdentity!==spatialIdentity&&!restoring)count=1;
+    spatialIdentity=nextIdentity;restoring=false;
     summary=$('drawing-summary').textContent;singleExportNote=$('export-note').hidden?'':$('export-note').textContent;
     populate(options(),count);
     select(count);
@@ -122,5 +128,5 @@ document.addEventListener('DOMContentLoaded',()=>{
   window.addEventListener('cofdraw:crystalviewclear',()=>{if(inCrystal())setCrystalOptions([],null,null);});
   window.addEventListener('cofdraw:state',sync);
   window.COFdrawExtent={get value(){return count;},get expanded(){return !inCrystal()&&count!==1;},get visible(){return clean()?visible:null;},
-    select,setCrystalOptions,restore(value,color=true){count=value??1;$('color-pore-types').checked=color!==false;}};
+    select,setCrystalOptions,restore(value,color=true){restoring=true;count=value??1;$('color-pore-types').checked=color!==false;}};
 });

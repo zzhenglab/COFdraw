@@ -8,6 +8,7 @@ import re
 import threading
 import uuid
 from datetime import datetime, timezone
+from functools import lru_cache
 from copy import deepcopy
 from pathlib import Path
 from typing import Annotated, Literal
@@ -26,6 +27,11 @@ class PrepareDrawing(BaseModel):
     label_b: str = Field(default="B", max_length=100)
     instances: Literal[4, 6, 8, 12, 21, 22, 30, 32] = 6
     template_id: str | None = Field(default=None, max_length=80)
+
+
+class PrecursorSelection(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    smiles: list[Annotated[str, Field(min_length=1, max_length=4000)]] = Field(min_length=1, max_length=3)
 
 
 class CofexInput(BaseModel):
@@ -67,7 +73,7 @@ class RenderDrawing(BaseModel):
 
 class RepeatDrawing(RenderDrawing):
     repeats: int = Field(ge=1, le=4)
-    extent_mode: Literal['pores', 'cells', 'triad', 'star', 'triangle', 'hexagon', 'circuit',
+    extent_mode: Literal['pores', 'cells', 'triad', 'star', 'triangle', 'hexagon', 'circuit', 'junction',
                          'small_pore', 'large_pore', 'mtf_patch'] = 'pores'
     color_pores: bool = False
 
@@ -112,7 +118,15 @@ class DisplayCells(BaseModel):
     repeats: list[Annotated[int, Field(ge=1, le=4, strict=True)]] = Field(min_length=3, max_length=3)
 
 
+class DisplayPores(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    motif: Literal['cage'] | None = None
+    count: int = Field(ge=1, le=100, strict=True)
+    layers: int | None = Field(default=None, ge=1, le=6, strict=True)
+
+
 class Patch3D(RenderDrawing):
+    framework_extent: int | None = Field(default=None, ge=1, le=5, strict=True)
     topology_only: bool = False
     repeats: int = Field(default=1, ge=1, le=4)
     extent_mode: Literal['pores','cells','triad','star','triangle','hexagon','small_pore','large_pore','mtf_patch'] = 'pores'
@@ -921,6 +935,13 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
     def scientific_result(result, operation='calculation', inputs=None):
         from . import __version__
         result=deepcopy(result)
+        if 'structure' in result and 'viewer' in result:
+            from .cofdraw_layer_pores import add_layer_pore_options
+            try:
+                add_layer_pore_options(result)
+            except (ValueError, ArithmeticError):
+                # A model can still be viewed when face tracing exceeds its search budget.
+                pass
         contents=result.pop('exports',{})
         identifier=uuid.uuid4().hex
         directory=outputs/identifier;directory.mkdir(parents=True)
@@ -986,6 +1007,9 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
         structure = import_cif(path.read_text(encoding='utf-8'))
         structure['provenance'].update(template=item['id'], generator=manifest['generator'],
             model_name=item['model_name'], doi=manifest['citation_doi'], qualification=item['description'])
+        template_net = item.get('precursor_match', {}).get('generated_topology')
+        if template_net:
+            structure['provenance']['template_net'] = template_net
         if 'citation_doi' in item:
             structure['provenance'].update(kind='curated_crystal' if 'dataset_id' in item else 'reported_crystal',generator=item['generator'],
                 doi=item['citation_doi'],network_dimension=item['network_dimension'])
@@ -1034,6 +1058,13 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
                         result.setdefault('warnings',[]).append(str(exc))
                 circuit = result['crystal_details'].get('ring')
                 if circuit:
+                    from .cofdraw_crystal_figures import diamond_cage
+                    cage = diamond_cage(circuit, structure['cell'])
+                    if cage:
+                        result['chemical_cage_svg'] = chemical_drawing(structure, network['edges'], circuit=cage)
+                        groups = [cage['site_images'], *cage['face_extensions']]
+                        result['crystal_details']['cage_site_groups'] = groups
+                        result['cage_extents'] = list(range(1, len(groups) + 1))
                     result['chemical_circuit_svg'] = chemical_drawing(structure, network['edges'], circuit=circuit)
                     joined=adjacent_circuits(circuit,structure['cell'])
                     if joined:
@@ -1064,6 +1095,58 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
         result=crystal_exports(item,load_crystal_template(item,manifest),request.repeats)
         result.update(available=True,cell_validation={'reported_model':item['id'],'source_sha256':item['sha256']})
         return scientific_result(result,'build-periodic',request.model_dump())
+
+    @lru_cache(maxsize=1)
+    def reviewed_precursor_reports():
+        from collections import defaultdict
+        from .cofdraw_describe import NAMED_DESIGNS, NAMED_PAIRS
+        from .framework_drawing import canonical
+
+        catalog = read_catalog(root)
+        blocks = {m['id']: m['smiles'] for m in catalog_monomers(catalog)}
+        matches = defaultdict(list)
+
+        def add(smiles, name, doi, linkage=None, net=None):
+            if smiles and all(smiles) and name and doi:
+                key = tuple(sorted(canonical(s) for s in smiles))
+                matches[key].append(dict(name=name, doi=doi, linkage=linkage, net=net, reviewed=True))
+
+        for name, (a, b, linkage, _) in NAMED_PAIRS.items():
+            add([blocks.get(a), blocks.get(b)], name, NAMED_DESIGNS[name][1], linkage)
+        manifest = crystal_manifest()
+        for group in ('reported_models', 'curated_models', 'starter_designs'):
+            for row in manifest.get(group, []):
+                ref = row.get('starter', {})
+                add([blocks.get(i) for i in ref.get('monomer_ids', [])], ref.get('common_name'),
+                    ref.get('doi'), ref.get('linkage'), ref.get('net'))
+        for row in source_records():
+            try:
+                recipe, digest = source_recipe(row['recipe_id'])
+                ref = source_metadata(recipe, digest)
+            except (KeyError, OSError, ValueError):
+                continue
+            if ref.get('reference_match') != 'same_doi_and_literature_name_and_exact_canonical_precursor_set':
+                continue
+            for doi in ref.get('source_dois', []):
+                add([m.get('smiles') for m in ref.get('monomers', [])],
+                    ref.get('literature_name'), doi, recipe.get('linkage'))
+        return matches
+
+    @router.post('/published-precursors')
+    def published_precursors(request: PrecursorSelection):
+        from .cofdraw_family_screen import indexed_precursor_reports
+        from .framework_drawing import canonical
+        try:
+            key = tuple(sorted(canonical(s) for s in request.smiles))
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        rows = [*reviewed_precursor_reports().get(key, ()), *indexed_precursor_reports().get(key, ())]
+        # Preserve independently reported names/phases for the same set of feeds.
+        # Reviewed assignments take precedence over the same indexed citation.
+        unique = {}
+        for row in rows:
+            unique.setdefault((row['name'].casefold(), row['doi'].lower()), row)
+        return {'matches': sorted(unique.values(), key=lambda r: (not r['reviewed'], r['name'].casefold(), r['doi']))}
 
     @router.get('/science/library')
     def scientific_library():
@@ -1227,7 +1310,7 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
                     mol, origins, _, summary, _ = repeat_patch(recipe, request.repeats, extent_mode=request.extent_mode,
                                                               source_rule=rule, source_sha256=digest)
                     patch = mol, {'atom_origin': origins, 'extent': summary['extent'], 'pore_count': summary['pore_count']}
-                result=patch_3d(recipe,layer_spacing=request.layer_spacing,layers=request.layers,stacking=request.stacking,slip=request.slip,twist_degrees=request.twist_degrees,topology_only=request.topology_only,patch=patch)
+                result=patch_3d(recipe,layer_spacing=request.layer_spacing,layers=request.layers,stacking=request.stacking,slip=request.slip,twist_degrees=request.twist_degrees,topology_only=request.topology_only,patch=patch,framework_extent=request.framework_extent)
             result.setdefault('scope','Finite illustrative layers from scaled drawing coordinates; not a relaxed periodic crystal. X sites mark continuation boundaries.')
             return scientific_result(result, 'patch', request.model_dump())
         except (ValueError,KeyError,TypeError,RuntimeError) as exc:raise HTTPException(422,str(exc)) from exc
@@ -1439,6 +1522,37 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
             return {'count':count,'sites':len(template['site_images']),'scheme_svg':scheme,'projection_svg':projected,
                     'junction_svg':junction,'junction_loops':loops,'direction':template['direction']}
         except (ValueError, KeyError, TypeError, RuntimeError) as exc:raise HTTPException(422,str(exc)) from exc
+
+    @router.post('/science/reports/{report_id}/pore-view')
+    def crystal_pore_view(report_id: str, request: DisplayPores):
+        from .cofdraw_crystal_figures import adjacent_circuits, circuit_viewer
+        report = stored_report(report_id)
+        if report is None:
+            raise HTTPException(404, 'Structure report was not found')
+        try:
+            if request.motif == 'cage':
+                if request.layers is not None or request.count not in report.get('cage_extents', []):
+                    raise ValueError('Choose an available cage count from this three-dimensional framework.')
+                from .cofdraw_crystal_figures import crystal_cage_view
+                return crystal_cage_view(report, request.count)
+            if report.get('layer_pore_extents'):
+                from .cofdraw_layer_pores import layer_pore_view
+                return layer_pore_view(report, request.count, request.layers or 1)
+            if request.layers is not None:
+                raise ValueError('A three-dimensional network has connected circuits and no stacked sheets.')
+            if request.count not in report.get('circuit_extents', []):
+                raise ValueError('This crystal has no traced circuit at the selected extent.')
+            structure = report['structure']
+            patch = report.get('reference_circuit_patches', {}).get(str(request.count))
+            if not patch:
+                ring = report.get('crystal_details', {}).get('ring')
+                patch = adjacent_circuits(ring, structure['cell'], request.count) if ring else None
+            if not patch:
+                raise ValueError('These circuits do not share an assigned periodic edge.')
+            return dict(count=request.count, viewer=circuit_viewer(structure, report['display_edges'], patch['site_images']),
+                        scope='Connected circuits traced through one framework in its original crystal coordinates.')
+        except (ValueError, KeyError, TypeError, RuntimeError) as exc:
+            raise HTTPException(422, str(exc)) from exc
 
     @router.post('/science/reports/{report_id}/view')
     def repeat_view(report_id: str, request: DisplayCells):
