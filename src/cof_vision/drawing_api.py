@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
 
@@ -65,6 +65,7 @@ class RenderDrawing(BaseModel):
     recent_styles: list[str] = Field(default_factory=list, max_length=4)
     style_options: dict = Field(default_factory=dict)
     color_pores: bool = False
+    defer_png: bool = False
 
     @model_validator(mode="after")
     def exclusive_source(self):
@@ -425,6 +426,7 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
     registry = root / "framework-drawing" / "registry.json"
     outputs = (output_root or root) / "framework-drawing" / "exports"
     lock = threading.Lock()
+    png_lock = threading.Lock()
     from .cofdraw_adsorption import create_adsorption_router
     router.include_router(create_adsorption_router(outputs))
 
@@ -855,7 +857,8 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
             with lock:
                 prepared_patch = build_patch(recipe)
                 audit = render_styled(recipe, directory, request.size, request.style_id, request.style_seed, request.style_options,
-                                      prepared_patch=prepared_patch, recent_styles=request.recent_styles, face_colors=face_colors)
+                                      prepared_patch=prepared_patch, recent_styles=request.recent_styles, face_colors=face_colors,
+                                      defer_png=request.defer_png)
                 # Export support is explicit; the underlying MOL remains available.
                 extra_formats = export_chemical_formats(directory, drawing_id, source_mol=prepared_patch[0])
             export_report = directory / f"{drawing_id}.chemical-export.json"
@@ -877,8 +880,10 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
             urls = {ext: f"/api/drawing/exports/{drawing_id}/{ext}" for ext in ("svg", "png", "mol", "json", *extra_formats)}
             bundle = {"recipe": recipe, "audit": audit, "downloads": urls}
             (directory / f"{drawing_id}.json").write_text(json.dumps(bundle, indent=2) + "\n", encoding="utf-8")
-            return {"drawing_id": drawing_id, "status": status, "audit": audit, "downloads": urls,
-                    "repeat_options": extent_options}
+            # The audit is already plain JSON in the saved bundle. Avoid a
+            # second recursive conversion of every atom before painting it.
+            return JSONResponse({"drawing_id": drawing_id, "status": status, "audit": audit, "downloads": urls,
+                                 "repeat_options": extent_options})
         except (ValueError, KeyError, TypeError, RuntimeError, OSError) as exc:
             raise HTTPException(422, str(exc)) from exc
 
@@ -887,7 +892,30 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
         if not re.fullmatch(r"[0-9a-f]{32}", drawing_id):
             raise HTTPException(404, "Drawing not found")
         path = (outputs / drawing_id / f"{drawing_id}.{extension}").resolve()
-        if not path.is_relative_to(outputs.resolve()) or not path.is_file():
+        if not path.is_relative_to(outputs.resolve()):
+            raise HTTPException(404, "Drawing not found")
+        if extension == 'png' and not path.is_file():
+            # A desktop preview already has its final SVG. Materialize the PNG
+            # from that exact artifact, including transparency, on first save.
+            with png_lock:
+                if not path.is_file():
+                    bundle_path = path.with_suffix('.json')
+                    svg_path = path.with_suffix('.svg')
+                    if not bundle_path.is_file() or not svg_path.is_file():
+                        raise HTTPException(404, "Drawing not found")
+                    bundle = json.loads(bundle_path.read_text(encoding="utf8"))
+                    if bundle.get('downloads', {}).get('png') != f'/api/drawing/exports/{drawing_id}/png':
+                        raise HTTPException(404, "Drawing not found")
+                    from .cofdraw_core import rasterize_drawing
+                    transparent = bundle['audit']['drawing_style']['options']['transparent_background']
+                    image = rasterize_drawing(svg_path.read_text(encoding='utf8'), background=None if transparent else 'white')
+                    staging = path.with_name(f'.{uuid.uuid4().hex}.tmp')
+                    try:
+                        staging.write_bytes(image)
+                        staging.replace(path)
+                    finally:
+                        staging.unlink(missing_ok=True)
+        if not path.is_file():
             raise HTTPException(404, "Drawing not found")
         types = {"svg": "image/svg+xml", "png": "image/png", "mol": "chemical/x-mdl-molfile", "json": "application/json", "sdf": "chemical/x-mdl-sdfile", "cdxml": "chemical/x-cdxml", "cif":"chemical/x-cif", "xyz":"chemical/x-xyz", "pdb":"chemical/x-pdb"}
         types['csv'] = 'text/csv; charset=utf-8'
@@ -959,7 +987,9 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
 
     def scientific_result(result, operation='calculation', inputs=None):
         from . import __version__
-        result=deepcopy(result)
+        # Report metadata and pore options are added at the top level. The
+        # atom, bond and viewer arrays are read-only throughout serialization.
+        result=dict(result)
         if 'structure' in result and 'viewer' in result:
             if result['structure'].get('cell') and result['structure'].get('atoms'):
                 from .cofdraw_characterization import default_powder_max
@@ -985,14 +1015,16 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
                       report_schema_version='cofdraw-science-1',
                       created_at_utc=datetime.now(timezone.utc).isoformat())
         if inputs is not None:
-            result['inputs']=deepcopy(inputs)
+            result['inputs']=inputs
             result['input_sha256']=hashlib.sha256(json.dumps(inputs,sort_keys=True,allow_nan=False).encode()).hexdigest()
         report_text=json.dumps(result,indent=2,allow_nan=False)
         if len(report_text.encode('utf-8'))>40_000_000:raise ValueError('Scientific report exceeds the 40 MB limit')
         temporary=directory/f'{identifier}.json.tmp'
         temporary.write_text(report_text,encoding='utf-8')
         temporary.replace(directory/f'{identifier}.json')
-        return result
+        # Scientific reports are already JSON-validated above. Send the
+        # compact representation directly, including large coordinate arrays.
+        return JSONResponse(result)
 
     @router.post('/layout')
     def layout(request: LayoutDrawing):
@@ -1054,10 +1086,12 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
                 structure['provenance']['drawing_cofex'] = record
         return structure
 
-    def crystal_exports(item,structure,repeats):
+    def crystal_exports(item,structure,repeats, *, validated_network=None):
         from .cofdraw_science import structure_exports
         from .cofdraw_network import inspect_periodic_network, label_periodic_networks
-        if item is None:
+        if validated_network is not None:
+            network=validated_network
+        elif item is None:
             # Imported CIFs can exceed the contact-search budget while remaining
             # usable coordinates. Preserve ordinary import in that case.
             try:
@@ -1272,10 +1306,10 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
                         from .cofdraw_tbo import build_tbo
                         if request.layer_spacing is not None:
                             raise ValueError('The tbo net is bonded in three dimensions. Layer spacing applies to sheets.')
-                        structure, validation = build_tbo(design[0])
+                        structure, validation, network = build_tbo(design[0], include_network=True)
                         provenance = structure['provenance']
                         provenance['drawing_cofex'] = recipe_record(recipe)
-                        result = crystal_exports(None, structure, request.repeats)
+                        result = crystal_exports(None, structure, request.repeats, validated_network=network)
                         result['crystal_details'].update(precursor_scenes(structure, validation['periodic_bonds']))
                         result.update(available=True, cell_validation=validation, scope=provenance['qualification'])
                         result['exports']['cif'] = result['exports']['cif'].replace('data_COFdraw\n',
@@ -1629,7 +1663,7 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
         try:
             viewer = periodic_view(report['structure'], request.repeats, periodic_bonds=edges,
                                    color_networks=bool(report.get('color_periodic_networks')))
-            return {'viewer': viewer, 'repeats': request.repeats}
+            return JSONResponse({'viewer': viewer, 'repeats': request.repeats})
         except (ValueError, KeyError, TypeError, RuntimeError) as exc:
             raise HTTPException(422, str(exc)) from exc
 

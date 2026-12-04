@@ -425,14 +425,43 @@
         Promise.resolve().then(()=>load(job.key)).then(job.resolve,error=>{entries.delete(job.key);job.reject(error);}).finally(()=>{active--;pump();});
       }
     }
-    function request(key){
-      if(entries.has(key))return entries.get(key);
-      const promise=new Promise((resolve,reject)=>queue.push({key,resolve,reject}));
+    function request(key,priority=false){
+      if(entries.has(key)){
+        if(priority){
+          const index=queue.findIndex(job=>job.key===key);
+          if(index>0)queue.unshift(queue.splice(index,1)[0]);
+        }
+        return entries.get(key);
+      }
+      const promise=new Promise((resolve,reject)=>{
+        const job={key,resolve,reject};
+        if(priority)queue.unshift(job);else queue.push(job);
+      });
       entries.set(key,promise);pump();return promise;
     }
     return {request};
   }
-  const api = {displayName, rankPartners, roleFor, roleEvidence, compatiblePresets, groupRows, reactiveCount, templateCompatibility, stylesInCategory,connectionCount,linkageGroupOptions,partnerLinkageGroups,periodicLinkageMatches,searchMonomers,monomerChoice,compatibleLinkages,automaticChoice,automaticPlan,startingCombinations,starterSections,createPreviewCache};
+  function createDrawingCache(load, available, limit=6) {
+    const entries=new Map();
+    async function request(path,payload) {
+      if(payload.source_recipe_id || payload.style_id==='random')return load(path,payload);
+      const key=JSON.stringify([path,payload]);
+      const entry=entries.get(key)||{result:null,pending:null};
+      entries.delete(key);entries.set(key,entry);
+      if(entries.size>limit)entries.delete(entries.keys().next().value);
+      if(entry.pending)return entry.pending;
+      entry.pending=(async()=>{
+        if(!entry.result||!await available(entry.result))entry.result=await load(path,payload);
+        return entry.result;
+      })().catch(error=>{
+        if(entries.get(key)===entry)entries.delete(key);
+        throw error;
+      }).finally(()=>{entry.pending=null;});
+      return entry.pending;
+    }
+    return {request,clear:()=>entries.clear()};
+  }
+  const api = {displayName, rankPartners, roleFor, roleEvidence, compatiblePresets, groupRows, reactiveCount, templateCompatibility, stylesInCategory,connectionCount,linkageGroupOptions,partnerLinkageGroups,periodicLinkageMatches,searchMonomers,monomerChoice,compatibleLinkages,automaticChoice,automaticPlan,startingCombinations,starterSections,createPreviewCache,createDrawingCache};
   scope.COFdrawLibrary = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window === "undefined" ? globalThis : window);

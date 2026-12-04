@@ -232,16 +232,20 @@ def test_verified_source_mol_fast_path_matches_parser_and_unknown_stereo(tmp_pat
                for b in ET.fromstring(slow_xml).iter("b"))
 
 
-@pytest.mark.parametrize("smiles", ["F/C=C/Cl", r"F/C=C\Cl"])
-def test_source_mol_defined_stereo_uses_validated_parser_fallback(tmp_path, smiles):
+@pytest.mark.parametrize("smiles", ["F/C=C/Cl", r"F/C=C\Cl", "Nc1ccc(/N=N/c2ccc(N)cc2)cc1"])
+def test_source_mol_defined_double_stereo_survives_fast_export(tmp_path, monkeypatch, smiles):
     if not Chem.HasChemDrawCDXSupport():
         pytest.skip("Native writer unavailable")
     mol = Chem.MolFromSmiles(smiles); rdDepictor.Compute2DCoords(mol)
     Chem.MolToMolFile(mol, str(tmp_path / "fixture.mol"))
+    def no_parse(*args, **kwargs):
+        raise AssertionError("The verified source molecule supplies the stereo selectors")
+    monkeypatch.setattr(Chem, "MolFromMolBlock", no_parse)
     assert export_chemical_formats(tmp_path, "fixture", source_mol=mol) == ["sdf", "cdxml"]
     report = json.loads((tmp_path / "fixture.chemical-export.json").read_text())
-    assert report["molecule_input"] == "scoped_MOL_parser"
-    assert "stereo" in report["source_mol_fallback_reason"]
+    assert report["molecule_input"] == "verified_source_mol_fast_path"
+    restored = Chem.MolsFromCDXML((tmp_path / "fixture.cdxml").read_text())[0]
+    assert Chem.MolToSmiles(restored) == Chem.MolToSmiles(mol)
 
 
 @pytest.mark.parametrize("smiles", ["F[C@H](Cl)Br", "F[C@@H](Cl)Br", "C[C@H]1CC[C@@H](F)CC1"])

@@ -354,7 +354,14 @@ def _native_styled_svg(mol, audit, recipe, style_id, options, rules, size, model
     return ET.tostring(root, encoding='unicode'), xy, xy if model_coordinates is None else project(model_coordinates)
 
 
-def render_styled(recipe, directory, size, style_id, seed=None, style_options=None, *, prepared_patch=None, recent_styles=(), face_colors=None):
+def rasterize_drawing(svg, *, background):
+    """Render the generated SVG. Path-only chemistry drawings contain their own glyphs."""
+    import resvg_py
+    needs_fonts = any(token in svg for token in ('<text', ':text', '<image', ':image', '<foreignObject'))
+    return resvg_py.svg_to_bytes(svg_string=svg, background=background, skip_system_fonts=not needs_fonts)
+
+
+def render_styled(recipe, directory, size, style_id, seed=None, style_options=None, *, prepared_patch=None, recent_styles=(), face_colors=None, defer_png=False):
     from .framework_drawing import build_patch, render_recipe
     from .cofdraw_boundary import aryl_cut_sites, aryl_figure
     if style_id == 'source':
@@ -450,8 +457,8 @@ def render_styled(recipe, directory, size, style_id, seed=None, style_options=No
     # connected model. Project those atoms with the same drawer used for the figure.
     mol, audit, xy = model_mol, model_audit, model_pixels
     stem.with_suffix(".svg").write_text(svg,encoding="utf-8")
-    import resvg_py
-    stem.with_suffix(".png").write_bytes(resvg_py.svg_to_bytes(svg_string=svg, background=None if options["transparent_background"] else "white"))
+    if not defer_png:
+        stem.with_suffix(".png").write_bytes(rasterize_drawing(svg, background=None if options["transparent_background"] else "white"))
     descriptor=next(s for s in STYLES if s["id"]==style_id)
     audit["drawing_style"] = {"id": style_id, "seed": seed, "rules": style, "options":options,
                               "category":descriptor["category"],"representation_scope":descriptor["representation_scope"],
@@ -512,8 +519,8 @@ def export_chemical_formats(directory, stem, *, source_mol=None, repeated_patch=
     def supplied_molecule_or_parse():
         # The renderer can pass the exact graph it just serialized. Bind that
         # private copy to the stored MOL before avoiding the costly parser.
-        # Check local tetrahedral wedges against the verified source graph.
-        # Other defined stereochemistry retains the established parser path.
+        # Check tetrahedral wedges or defined alkene/azo geometry against the
+        # file. Mixed stereo representations retain the established reader.
         if source_mol is not None:
             try:
                 candidate = Chem.Mol(source_mol)
@@ -529,15 +536,26 @@ def export_chemical_formats(directory, stem, *, source_mol=None, repeated_patch=
                     raise ValueError("aromatic N-H graphs retain the scoped MOL parser")
                 tetra_tags = (Chem.ChiralType.CHI_TETRAHEDRAL_CW, Chem.ChiralType.CHI_TETRAHEDRAL_CCW)
                 tetrahedral = any(a.GetChiralTag() in tetra_tags for a in candidate.GetAtoms())
-                if (candidate.GetStereoGroups()
+                double_tags = (Chem.BondStereo.STEREOE, Chem.BondStereo.STEREOZ,
+                               Chem.BondStereo.STEREOCIS, Chem.BondStereo.STEREOTRANS)
+                defined_doubles = {b.GetIdx() for b in candidate.GetBonds() if b.GetStereo() in double_tags}
+                directions = {Chem.BondDir.NONE, Chem.BondDir.EITHERDOUBLE, Chem.BondDir.BEGINWEDGE, Chem.BondDir.BEGINDASH}
+                if defined_doubles:
+                    directions.update((Chem.BondDir.ENDUPRIGHT, Chem.BondDir.ENDDOWNRIGHT))
+                if (candidate.GetStereoGroups() or (tetrahedral and defined_doubles)
                         or any(a.GetChiralTag() not in (*tetra_tags, Chem.ChiralType.CHI_UNSPECIFIED) for a in candidate.GetAtoms())
-                        or any(b.GetStereo() not in (Chem.BondStereo.STEREONONE, Chem.BondStereo.STEREOANY)
-                               or b.GetBondDir() not in (Chem.BondDir.NONE, Chem.BondDir.EITHERDOUBLE,
-                                                         Chem.BondDir.BEGINWEDGE, Chem.BondDir.BEGINDASH)
+                        or any(b.GetStereo() not in (*double_tags, Chem.BondStereo.STEREONONE, Chem.BondStereo.STEREOANY)
+                               or b.GetBondDir() not in directions
                                for b in candidate.GetBonds())):
                     raise ValueError("defined atom/bond stereo retains the scoped MOL parser")
+                def verify_double_geometry():
+                    if defined_doubles:
+                        from .framework_drawing import _double_bond_geometry_audit
+                        geometry = _double_bond_geometry_audit(candidate)
+                        if geometry['checked'] != len(defined_doubles) or not geometry['valid']:
+                            raise ValueError("stored MOL coordinates disagree with source double-bond stereo")
                 lines = molblock.splitlines()
-                if len(lines)>3 and "V3000" in lines[3] and repeated_patch and not tetrahedral:
+                if len(lines)>3 and "V3000" in lines[3] and not tetrahedral:
                     # Large MOL files switch to V3000. Re-perceiving every
                     # macrocycle in a multi-pore graph can take minutes even
                     # in the unsanitized native reader. Use the already bound
@@ -558,11 +576,14 @@ def export_chemical_formats(directory, stem, *, source_mol=None, repeated_patch=
                                                               bond.GetBeginAtomIdx()+1,bond.GetEndAtomIdx()+1):
                             raise ValueError('V3000 bond identity differs')
                         if flags==['CFG=2'] and order=='2':
+                            if bond.GetIdx() in defined_doubles:
+                                raise ValueError("stored MOL marks a defined double bond as unknown")
                             bond.SetStereo(Chem.BondStereo.STEREOANY)
                             bond.SetBondDir(Chem.BondDir.EITHERDOUBLE)
                         elif flags:
                             raise ValueError('V3000 bond annotation requires independent verification')
                     candidate.UpdatePropertyCache(strict=True)
+                    verify_double_geometry()
                     report.update(molecule_input='verified_source_mol_v3000',source_mol_serialization_matches_stored_MOL=True)
                     return candidate
                 if len(lines) < 4 or "V2000" not in lines[3]:
@@ -592,6 +613,8 @@ def export_chemical_formats(directory, stem, *, source_mol=None, repeated_patch=
                         wedge_graph.AddBond(a-1, b-1, bond.GetBondType())
                         bond = wedge_graph.GetBondWithIdx(i)
                     if stereo == 3 and order == 2:
+                        if i in defined_doubles:
+                            raise ValueError("stored MOL marks a defined double bond as unknown")
                         bond.SetStereo(Chem.BondStereo.STEREOANY)
                         bond.SetBondDir(Chem.BondDir.EITHERDOUBLE)
                     elif tetrahedral and stereo in (1, 6) and order == 1:
@@ -603,6 +626,7 @@ def export_chemical_formats(directory, stem, *, source_mol=None, repeated_patch=
                 conf = candidate.GetConformer()
                 for i, line in enumerate(lines[4:4+atom_count]):
                     conf.SetAtomPosition(i, tuple(float(line[j:j+10]) for j in (0, 10, 20)))
+                verify_double_geometry()
                 if tetrahedral:
                     wedge_graph.AddConformer(Chem.Conformer(conf))
                     checked = wedge_graph.GetMol()

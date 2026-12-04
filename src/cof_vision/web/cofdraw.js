@@ -13,9 +13,7 @@ function templates(){const value=state.library?.templates;return Array.isArray(v
 function selectedTemplate(){return templates().find(t=>t.id===$("template").value);}
 function checkedMonomer(block){
   const value=state.monomers[block];
-  if(!value||value.input!==$('smiles-'+block).value.trim())return null;
-  const named=state.library?.monomer_presets?.find(row=>row.canonical_smiles===value.smiles);
-  return named?{...named,...value,geometry_hint:named.geometry_hint||value.geometry_hint,binary_roles:named.binary_roles,binary_eligible:named.binary_eligible,canonical_smiles:value.smiles}:value;
+  return value?.input===$('smiles-'+block).value.trim()?value:null;
 }
 function checkedMonomers(){return {a:checkedMonomer("a"),b:checkedMonomer("b")};}
 function matchedCrystalStarter(a,b){
@@ -79,8 +77,8 @@ async function updatePublishedPrecursors(){
     if(publicationSelection===key)publicationSelection=undefined;
   }
 }
-function engineOrder(){const pair=checkedMonomers(),match=sourceMode()?null:L.compatibleLinkages(state.library||{},pair.a,pair.b).find(row=>row.id===$("linkage").value);return match?.swapped?['b','a']:['a','b'];}
-function templateCheck(template=selectedTemplate()){if(!template)return {compatible:true};const order=engineOrder(),check=L.templateCompatibility(template,$("linkage").value,{a:checkedMonomer(order[0]),b:checkedMonomer(order[1])},state.library||{});if(order[0]==='b'&&check.reason)check.reason=check.reason.replace(/Block ([AB])/g,(_,block)=>`Block ${block==='A'?'B':'A'}`);return check;}
+function engineOrder(pair=checkedMonomers()){const match=sourceMode()?null:L.compatibleLinkages(state.library||{},pair.a,pair.b).find(row=>row.id===$("linkage").value);return match?.swapped?['b','a']:['a','b'];}
+function templateCheck(template=selectedTemplate(),order=engineOrder()){if(!template)return {compatible:true};const check=L.templateCompatibility(template,$("linkage").value,{a:checkedMonomer(order[0]),b:checkedMonomer(order[1])},state.library||{});if(order[0]==='b'&&check.reason)check.reason=check.reason.replace(/Block ([AB])/g,(_,block)=>`Block ${block==='A'?'B':'A'}`);return check;}
 function option(value,label){const item=document.createElement("option");item.value=value;item.textContent=label;return item;}
 function roleLabel(role,index){const info=linkageInfo();return info.role_labels?.[index]||role?.replaceAll("_"," ")||"Reactive building block";}
 function periodicLinkage(a,b){
@@ -231,12 +229,12 @@ function queueDrawing(){
     if(window.COFdrawCrystalDesign.active==='custom-dia')window.COFdrawCrystalDesign.inputsChanged();
     return;
   }
-  const pair=JSON.stringify([$("smiles-a").value,$("smiles-b").value]);
+  const revision=selectionRevision;
   liveDrawingTimer=setTimeout(()=>{
-    if(pair!==JSON.stringify([$("smiles-a").value,$("smiles-b").value])||state.jsonPending||sourceMode())return;
+    if(revision!==selectionRevision||state.jsonPending||sourceMode())return;
     if(state.busy){queueDrawing();return;}
     if((state.inputsDirty||!state.recipe)&&!$("build").disabled)$("build").click();
-  },250);
+  },state.busy?100:0);
 }
 let topologyOverride=null;
 function pendingPairMessage(){
@@ -385,8 +383,8 @@ function refreshTemplates(desired=null){
   const rows=templates(),available=rows.filter(t=>!t.linkages||t.linkages.includes($("linkage").value));
   $("template-field").hidden=!rows.length;$("pore-field").hidden=Boolean(rows.length);
   if(!rows.length){$("template-description").textContent="Alternating monomers with unconnected outward continuation ports.";return;}
-  const select=$("template"),current=desired||select.value;select.replaceChildren();
-  for(const t of available){const check=templateCheck(t),o=option(t.id,t.label||t.id);o.disabled=!check.compatible;o.hidden=state.autoChemistry&&(!check.compatible||!t.allow_pairs?.length);o.dataset.spatial=String(t.dimension===3);
+  const select=$("template"),current=desired||select.value,order=engineOrder();select.replaceChildren();
+  for(const t of available){const check=templateCheck(t,order),o=option(t.id,t.label||t.id);o.disabled=!check.compatible;o.hidden=state.autoChemistry&&(!check.compatible||!t.allow_pairs?.length);o.dataset.spatial=String(t.dimension===3);
     if(t.topology_label&&t.dimension!==3)o.textContent='2D '+(t.label||t.id);
     o.title=check.reason||t.description||"";select.append(o);}
   const validCurrent=Array.from(select.options).find(o=>o.value===current&&!o.disabled);const first=Array.from(select.options).find(o=>!o.disabled);
@@ -428,6 +426,21 @@ async function api(path, payload) {
   if(!response.ok) throw new Error(typeof value.detail==="string"?value.detail:Array.isArray(value.detail)?value.detail.map(d=>d.msg).join("; "):"The drawing could not be processed.");
   return value;
 }
+const drawingCache=L.createDrawingCache(api,async result=>{
+  // Each report is a local file bundle. Verify that its exports still exist
+  // before reusing the audit. PNG is generated from the SVG on first save.
+  const files=Object.entries(result.downloads||{}).filter(([format])=>format!=='png');
+  if(!files.length)return false;
+  try{
+    const checks=await Promise.all(files.map(async ([,url])=>{
+      const response=await fetch('.'+url,{cache:'no-store',headers:{Range:'bytes=0-0'}});
+      await response.body?.cancel();
+      return response.ok;
+    }));
+    return checks.every(Boolean);
+  }catch{return false;}
+});
+window.addEventListener('cofdraw:layoutchanged',drawingCache.clear);
 function sync() {
   const source=sourceMode(),linkage=linkageInfo();
   $("chemistry-note").textContent=source?`${state.sourceId?'Source':'Recorded'} graph loaded. Change presentation or edit the recorded layout; change a precursor to start a new construction.`:linkage.limits||"The pore sequence is an explicit design choice. It does not assign a periodic topology.";
@@ -534,7 +547,7 @@ function removeIdentity(keepFittedFace=false) {
   Object.assign(state.recipe,{designed_variant:true,ground_truth:false,review_status:"user_design"});state.sourceId=null;state.sourceMetadata=null;
   updateIdentity();if(wasSource)refreshInspectors();
 }
-function markInputsChanged() { selectionRevision++;const wasSource=sourceMode();if(state.recipe){removeIdentity();state.dirty=true;}state.inputsDirty=true;$("cof-preset").value="custom";window.COFdrawCrystalDesign?.inputsChanged();if(wasSource)refreshChemistry();else{refreshInspectors();sync();} }
+function markInputsChanged() { selectionRevision++;drawingCache.clear();const wasSource=sourceMode();if(state.recipe){removeIdentity();state.dirty=true;}state.inputsDirty=true;$("cof-preset").value="custom";window.COFdrawCrystalDesign?.inputsChanged();if(wasSource)refreshChemistry();else{refreshInspectors();sync();} }
 function syncJSON(){ $("recipe-json").value=state.recipe?JSON.stringify(state.recipe,null,2):"";state.jsonPending=false; }
 function validateRecipeShape(recipe) {
   if(recipe?.explicit_graph){if(!Array.isArray(recipe.explicit_graph.atoms)||!Array.isArray(recipe.explicit_graph.bonds))throw new Error("This source drawing needs explicit atoms and bonds.");return;}
@@ -577,12 +590,21 @@ async function saveExport(path,ext){
 }
 function setPreview(block,result){
   if(previewURLs[block])URL.revokeObjectURL(previewURLs[block]);previewURLs[block]=URL.createObjectURL(new Blob([result.svg],{type:"image/svg+xml"}));
-  $(`preview-${block}`).src=previewURLs[block];$(`preview-${block}`).hidden=false;$(`preview-label-${block}`).hidden=true;$(`formula-${block}`).textContent=result.formula||"Structure checked";state.monomers[block]={...result,input:$(`smiles-${block}`).value.trim()};
+  $(`preview-${block}`).src=previewURLs[block];$(`preview-${block}`).hidden=false;$(`preview-label-${block}`).hidden=true;$(`formula-${block}`).textContent=result.formula||"Structure checked";
+  const named=state.library?.monomer_presets?.find(row=>row.canonical_smiles===result.smiles);
+  const info=named?{...named,...result,geometry_hint:named.geometry_hint||result.geometry_hint,binary_roles:named.binary_roles,binary_eligible:named.binary_eligible,canonical_smiles:result.smiles}:result;
+  state.monomers[block]={...info,input:$(`smiles-${block}`).value.trim()};
   refreshChemistry();
 }
 async function validateMonomer(block,quiet=false){
   const input=$(`smiles-${block}`).value.trim();if(!input)throw new Error(`Enter a SMILES for building block ${block.toUpperCase()}.`);
-  const result=await api("monomer",{smiles:input});
+  const selected=checkedMonomer(block);
+  if(selected){
+    if(!quiet)notice(`Building block ${block.toUpperCase()} checked · ${selected.formula}.`);
+    return selected;
+  }
+  const listed=state.library?.monomer_presets.find(item=>item.smiles===input);
+  const result=listed?(await libraryPreviews.request(input,true)).result:await api("monomer",{smiles:input});
   if($('smiles-'+block).value.trim()===input){setPreview(block,result);if(!quiet)notice(`Building block ${block.toUpperCase()} checked · ${result.formula}.`);}
   return result;
 }
@@ -628,17 +650,22 @@ function showSourceMonomers(recipe,metadata){
   const link=layer?.linkage||recipe.linkage||a?.[1]?.linkage;if(link&&state.library?.linkages?.[link]){$("linkage-search").value="";populateLinkages(link);}if([6,12].includes(recipe.instances?.length))$("pore").value=recipe.instances.length;refreshChemistry(layer?.template||recipe.template_id);if(state.sourceId)refreshCombinations(true);else $("cof-preset").value="custom";
   for(const block of ['a','b'])if($(`smiles-${block}`).value.trim())validateMonomer(block,true).catch(e=>notice(e.message,true));
 }
-async function render(){
+async function render(previewExtent=false){
   if(!state.recipe||state.busy||state.inputsDirty||state.jsonPending)return;
+  let undoPreview;
   state.busy=true;sync();
   try{
     const revision=selectionRevision,recipe=state.recipe;
     const wasRandom=state.style==="random",payload=state.sourceId?{source_recipe_id:state.sourceId}:{recipe:state.recipe};Object.assign(payload,{size:Number($("image-size").value),style_id:state.style});if(state.library?.style_controls)payload.style_options=state.styleOptions;if(state.seed!==null)payload.style_seed=state.seed;
     payload.color_pores=$('color-pore-types').checked;
+    payload.defer_png=true;
     if(wasRandom)payload.recent_styles=[...recentTreatments];
-    const result=await api("render",payload);if(revision!==selectionRevision||recipe!==state.recipe)return;state.result=result;state.dirty=false;
+    if(previewExtent===true)undoPreview=await window.COFdrawExtent?.previewStyle();
+    if(revision!==selectionRevision||recipe!==state.recipe)return;
+    const result=await drawingCache.request("render",payload);if(revision!==selectionRevision||recipe!==state.recipe)return;state.result=result;state.dirty=false;
     if(!state.sourceId){for(const key of["design_cofex_notation","design_topology","selected_template"])state.recipe[key]=clone(result.audit[key]??null);syncJSON();}
-    $("framework-image").src=`.${result.downloads.svg}`;$("framework-image").hidden=false;$("canvas-empty").classList.add("hidden");
+    if(!undoPreview)$("framework-image").src=`.${result.downloads.svg}`;
+    undoPreview=null;$("framework-image").hidden=false;$("canvas-empty").classList.add("hidden");
     const audit=result.audit;$("drawing-summary").textContent=`${audit.building_block_instances} blocks · ${audit.atoms} atoms · ${audit.continuation_ports.length} outward ports · ${state.sourceId?"provisional source patch":"designed finite patch"}`;
     if (state.recipe?.drawing_extent_note) $("drawing-summary").textContent += " · " + state.recipe.drawing_extent_note;
     showExports(result.downloads);
@@ -649,7 +676,7 @@ async function render(){
     if(boundaryNote){exportNote.textContent=[boundaryNote,exportNote.textContent].filter(Boolean).join(' ');exportNote.hidden=false;}
     const chosen=audit.drawing_style;if(chosen){state.style=chosen.id||state.style;state.seed=chosen.seed??state.seed;state.resolvedStyleOptions=clone(chosen.options||{});if(wasRandom)state.styleOptions=clone(chosen.options||{});if(recentTreatments.at(-1)!==state.style){recentTreatments.push(state.style);if(recentTreatments.length>4)recentTreatments.shift();}$("canvas-sheet").classList.toggle("transparent-preview",Boolean(chosen.options?.transparent_background));setStyleDescription();drawStyleControls();}
     updateIdentity();window.dispatchEvent(new CustomEvent('cofdraw:rendered',{detail:result}));const review=state.sourceId?'':geometryReviewMessage(audit.layout_refinement);notice(state.sourceId?"Source drawing rendered with its qualified reference record. Style changes leave the graph intact.":review?`Drawing created. ${review}`:"Drawing ready. Inspect the connections and continuation ports before saving.");return result;
-  }catch(error){notice(error.message,true);return null;}finally{state.busy=false;sync();}
+  }catch(error){notice(error.message,true);return null;}finally{if(undoPreview)undoPreview();state.busy=false;sync();}
 }
 $("build").addEventListener("click",async()=>{
   clearTimeout(liveDrawingTimer);
@@ -872,7 +899,13 @@ function portableInkOptions(next){
   if(state.style===next)return {...state.styleOptions};
   return Object.fromEntries(Object.entries(state.styleOptions).filter(([key])=>['palette','custom_palette','element_scheme','boundary_cut','sphere_finish','carbon_tone','sphere_coloring'].includes(key)));
 }
-function chooseStyle(id,seed=null){if(window.COFdrawCrystalDesign?.active){window.COFdrawCrystalDesign.chooseStyle(id);return;}state.styleOptions=portableInkOptions(id);state.style=id;state.seed=seed;state.resolvedStyleOptions={};setStyleDescription();drawStyleControls();if(state.recipe){state.dirty=true;sync();render();}else sync();}
+function chooseStyle(id,seed=null){
+  if(window.COFdrawCrystalDesign?.active){window.COFdrawCrystalDesign.chooseStyle(id);return;}
+  const previewExtent=Boolean(id!=='random'&&!state.sourceId&&window.COFdrawExtent?.expanded&&window.COFdrawExtent.visible);
+  state.styleOptions=portableInkOptions(id);state.style=id;state.seed=seed;state.resolvedStyleOptions={};
+  setStyleDescription();drawStyleControls();
+  if(state.recipe){state.dirty=true;sync();render(previewExtent);}else sync();
+}
 $("apply-style-options").addEventListener("click",()=>window.COFdrawCrystalDesign?.active?window.COFdrawCrystalDesign.redraw():render());
 $("reset-style-options").addEventListener("click",()=>{state.styleOptions={};state.resolvedStyleOptions={};chooseStyle(state.style);});
 $("random-style").addEventListener("click",()=>chooseStyle("random",crypto.getRandomValues(new Uint32Array(1))[0] % 2147483647));
@@ -1355,5 +1388,6 @@ function selectedCatalogPair(){
   return ['a','b'].map(block=>{const input=$('smiles-'+block).value.trim();return state.library?.monomer_presets?.find(row=>row.smiles===input||row.canonical_smiles===input)||checkedMonomer(block);});
 }
 window.COFdrawStudio={state,selectedCatalogPair,periodicPair:()=>periodicLinkage(...selectedCatalogPair()),planarPair:()=>L.compatibleLinkages(state.library||{},...selectedCatalogPair()).length>0,selectedFigureName,refreshStyles(){drawStyles();setStyleDescription();drawStyleControls();},loadSource,precursorSVG:async smiles=>(await libraryPreviews.request(smiles)).result.svg,showExports,selectedDescriptor,api,notice,render,acceptRecipe,removeIdentity,syncJSON,sync,drawLayout,drawLayoutTable,changedLayout,saveText,saveExport,chooseStyle,refreshChemistry,showSourceMonomers,drawStyleControls,applyDescriptionPlan,geometryReviewMessage,setCrystalMonomers,queueDrawing};
+window.COFdrawStudio.drawRequest=drawingCache.request;
 window.COFdrawStudio.applyCofexAssembly=applyCofexAssembly;
 initialize();

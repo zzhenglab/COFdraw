@@ -355,10 +355,10 @@ def _refine_block_spacing(mol, coordinates, origins):
     bonded = {tuple(sorted(pair)) for pair in bonds}
     def overlaps(xy):
         result = set()
-        for i in range(len(xy)):
-            for j in range(i+1, len(xy)):
-                if block[i] != block[j] and (i, j) not in bonded and np.linalg.norm(xy[i]-xy[j]) < .35*target:
-                    result.add((i, j))
+        for i, point in enumerate(xy[:-1]):
+            neighbors = xy[i+1:]
+            close = (block[i+1:] != block[i]) & (np.linalg.norm(neighbors-point, axis=1) < .35*target)
+            result.update((i, int(j)) for j in np.flatnonzero(close)+i+1 if (i, j) not in bonded)
         return result
     new_overlaps = overlaps(current)-overlaps(original)
     if new_overlaps:
@@ -701,14 +701,15 @@ def render_recipe(recipe: dict, output_dir: str | Path, *, size=1600, draw_image
     if not audit["defined_double_bond_geometry"]["valid"]:
         raise ValueError("Pore layout contradicts explicit double-bond stereochemistry; "
                          "supply a compatible source-supported layout before MOL/image export")
-    draw_mol = Chem.Mol(mol)
-    Chem.Kekulize(draw_mol, clearAromaticFlags=True)
-    Chem.WedgeMolBonds(draw_mol, draw_mol.GetConformer())
-    symmetric_depiction_rings(draw_mol)
     stem = recipe["recipe_id"]
     style=recipe.get('drawing_style',{})
-    drawers = [("svg", rdMolDraw2D.MolDraw2DSVG(size, size)),
-               ("png", rdMolDraw2D.MolDraw2DCairo(size, size))] if draw_images else []
+    drawers = []
+    if draw_images:
+        draw_mol = Chem.Mol(mol)
+        Chem.Kekulize(draw_mol, clearAromaticFlags=True)
+        Chem.WedgeMolBonds(draw_mol, draw_mol.GetConformer())
+        symmetric_depiction_rings(draw_mol)
+        drawers = [("svg", rdMolDraw2D.MolDraw2DSVG(size, size)), ("png", rdMolDraw2D.MolDraw2DCairo(size, size))]
     for suffix, drawer in drawers:
         opt = drawer.drawOptions(); opt.useBWAtomPalette(); opt.bondLineWidth = style.get('bond_width',3.0)
         opt.padding = .07; opt.minFontSize = style.get('min_font_size',12); opt.maxFontSize = style.get('max_font_size',30)

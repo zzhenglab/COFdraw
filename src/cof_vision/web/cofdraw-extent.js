@@ -73,6 +73,31 @@ document.addEventListener('DOMContentLoaded',()=>{
       chip.append(name+' × '+n);legend.append(chip);
     }
   }
+  function repeatRequest(chosen){
+    const payload=state.sourceId?{source_recipe_id:state.sourceId}:{recipe:state.recipe};
+    Object.assign(payload,{repeats:chosen.repeats||chosen.value,extent_mode:chosen.extent_mode||'pores',
+      color_pores:$('color-pore-types').checked&&state.recipe?.layout_kind!=='open_chain',size:Number($('image-size').value),
+      style_id:state.style,style_options:state.styleOptions,defer_png:true});
+    if(state.seed!==null)payload.style_seed=state.seed;
+    return studio.drawRequest('repeat',payload);
+  }
+  async function previewStyle(){
+    const chosen=options().find(row=>row.value===count);
+    if(!chosen||count===1||inCrystal()||state.sourceId||state.style==='random')return false;
+    const token=revision, recipe=state.recipe, style=state.style;
+    try{
+      const result=await repeatRequest(chosen);
+      if(token!==revision||inCrystal()||recipe!==state.recipe||style!==state.style||state.inputsDirty||state.jsonPending)return false;
+      // The base audit still supplies geometry handles and the one-pore exports.
+      // Paint the visible graph first while it is being prepared.
+      const image=$('framework-image'),previous=image.getAttribute('src'),next='.'+result.downloads.svg;
+      image.src=next;
+      return ()=>{
+        if(image.getAttribute('src')!==next)return;
+        if(previous)image.src=previous;else image.removeAttribute('src');
+      };
+    }catch{return false;}
+  }
   async function select(value){
     if(!clean())return;
     const token=++revision, drawing=base;
@@ -92,15 +117,12 @@ document.addEventListener('DOMContentLoaded',()=>{
     }
     if($('edit-geometry').getAttribute('aria-pressed')==='true')$('edit-geometry').click();
     const colored=$('color-pore-types').checked&&state.recipe?.layout_kind!=='open_chain',key=count+':'+colored;
-    if(cache.has(key)){showRepeat(cache.get(key));sync();return;}
+    if(state.sourceId&&cache.has(key)){showRepeat(cache.get(key));sync();return;}
     busy=true;bar.setAttribute('aria-busy','true');feedback.textContent=base?.repeat_options?.spatial?'Preparing the framework view…':'Drawing neighboring pores…';sync();
     try{
-      const payload=state.sourceId?{source_recipe_id:state.sourceId}:{recipe:state.recipe};
-      Object.assign(payload,{repeats:chosen.repeats||count,extent_mode:chosen.extent_mode||'pores',color_pores:colored,size:Number($('image-size').value),style_id:state.style,style_options:state.styleOptions});
-      if(state.seed!==null)payload.style_seed=state.seed;
-      const result=await studio.api('repeat',payload);
+      const result=await repeatRequest(chosen);
       if(token!==revision||drawing!==base||!clean())return;
-      cache.set(key,result);showRepeat(result);
+      if(state.sourceId)cache.set(key,result);showRepeat(result);
     }catch(error){
       if(token!==revision||drawing!==base||!clean())return;
       count=1;baseView();feedback.textContent=error.message;
@@ -141,5 +163,5 @@ document.addEventListener('DOMContentLoaded',()=>{
   window.addEventListener('cofdraw:crystalviewclear',()=>{if(inCrystal())setCrystalOptions([],null,null);});
   window.addEventListener('cofdraw:state',sync);
   window.COFdrawExtent={get value(){return count;},get expanded(){return !inCrystal()&&count!==1;},get visible(){return clean()?visible:null;},
-    select,setCrystalOptions,restore(value,color=true){restoring=true;count=value??1;$('color-pore-types').checked=color!==false;}};
+    select,previewStyle,setCrystalOptions,restore(value,color=true){restoring=true;count=value??1;$('color-pore-types').checked=color!==false;}};
 });

@@ -38,7 +38,7 @@ def _orient(geometry, directions):
     return xyz @ rotation, [(handles[s][0], handles[s][1], ipso[s]) for s in slots]
 
 
-def build_tbo(design):
+def build_tbo(design, *, include_network=False):
     """Fit all sites and periodic translations and verify the atom-resolved 3D net."""
     components = design['components']
     by_degree = {c['connectivity']: k for k, c in components.items()}
@@ -137,4 +137,6 @@ def build_tbo(design):
         'maximum_port_direction_error_degrees': angle_error,
         'specified_double_bonds_verified': sum(block['verified_double_bonds'] for block in blocks),
     }
+    if include_network:
+        return structure, audit, network
     return structure, audit

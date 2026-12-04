@@ -4,7 +4,7 @@
 
 Draw covalent organic frameworks from their building blocks, explore periodic crystal models, and compare simulated properties. The desktop app opens in a 2D chemical drawing workspace. You can start with monomers, a COF name, a COFex record, or a description. The drawing engine and catalog run locally.
 
-**[Download for Windows](https://github.com/zzhenglab/COFdraw/releases/download/v0.10.7-partners.1/COFdraw-Windows.zip)** · **[Download for Mac (beta)](https://github.com/zzhenglab/COFdraw/releases/tag/v0.10.7-mac-beta.21)** · **[Download the screening dataset](https://github.com/zzhenglab/COFdraw/releases/tag/screening-2026-11-30-final)**
+**[Download for Windows](https://github.com/zzhenglab/COFdraw/releases/download/v0.10.7-fastdraw.1/COFdraw-Windows.zip)** · **[Download for Mac (beta)](https://github.com/zzhenglab/COFdraw/releases/tag/v0.10.7-mac-beta.21)** · **[Download the screening dataset](https://github.com/zzhenglab/COFdraw/releases/tag/screening-2026-11-30-final)**
 
 **409 monomers · 38 topology entries · 24,760 hypothetical periodic CIFs.** For an agent, paste this repository URL and ask it to read [SKILL.md](SKILL.md). For a paper, pin the software version and dataset snapshot under [Citing COFdraw](#citing-cofdraw).
 
@@ -216,7 +216,7 @@ On Windows the helper also accepts `--exe` with the path to the extracted deskto
 
 ## Citing COFdraw
 
-- **Software.** zzhenglab (2026). *COFdraw*. Cite the build you ran. The current Windows build is `v0.10.7-partners.1`. [Windows release](https://github.com/zzhenglab/COFdraw/releases/tag/v0.10.7-partners.1) · [Machine-readable citation](CITATION.cff)
+- **Software.** zzhenglab (2026). *COFdraw*. Cite the build you ran. The current Windows build is `v0.10.7-fastdraw.1`. [Windows release](https://github.com/zzhenglab/COFdraw/releases/tag/v0.10.7-fastdraw.1) · [Machine-readable citation](CITATION.cff)
 - **Dataset.** zzhenglab (2026). *COFdraw hypothetical COF screening dataset*, snapshot `screening-2026-11-30-final`. For individual structures, report the record ID and CIF SHA‑256. [Versioned dataset](https://github.com/zzhenglab/COFdraw/releases/tag/screening-2026-11-30-final)
 - **Linkage chemistry.** Tan, K. T. et al. (2023). *Covalent organic frameworks*. Nature Reviews Methods Primers **3**, 1. [DOI](https://doi.org/10.1038/s43586-022-00181-z)
 

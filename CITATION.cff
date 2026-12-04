@@ -4,10 +4,10 @@ type: software
 title: COFdraw
 authors:
   - name: zzhenglab
-version: "0.10.7-partners.1"
+version: "0.10.7-fastdraw.1"
 license: MIT
 repository-code: https://github.com/zzhenglab/COFdraw
-url: https://github.com/zzhenglab/COFdraw/releases/tag/v0.10.7-partners.1
+url: https://github.com/zzhenglab/COFdraw/releases/tag/v0.10.7-fastdraw.1
 keywords:
   - covalent organic frameworks
   - chemical drawing

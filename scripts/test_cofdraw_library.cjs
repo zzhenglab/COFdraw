@@ -139,10 +139,39 @@ async function checkPreviewQueue(){
   releases.get("graph-b")("svg-b");releases.get("graph-c")("svg-c");
   assert.deepEqual(await Promise.all([a,b,c]),["svg-a","svg-b","svg-c"]);
   assert.equal(await cache.request("graph-a"),"svg-a");assert.equal(calls.length,3,"Changing filters reuses completed previews");
+  const waiting=new Map(),starts=[];
+  const urgent=L.createPreviewCache(key=>{starts.push(key);return new Promise(resolve=>waiting.set(key,resolve));},1);
+  const first=urgent.request("visible"),offscreen=urgent.request("thumbnail"),selected=urgent.request("new-B");
+  assert.strictEqual(urgent.request("new-B",true),selected);
+  await new Promise(setImmediate);waiting.get("visible")();await first;await new Promise(setImmediate);
+  assert.deepEqual(starts,["visible","new-B"],"The selected monomer takes priority over queued thumbnails");
+  waiting.get("new-B")();await selected;await new Promise(setImmediate);waiting.get("thumbnail")();await offscreen;
   let attempts=0;
   const retry=L.createPreviewCache(async()=>{if(++attempts===1)throw new Error("temporary failure");return "recovered";});
   await assert.rejects(retry.request("graph"),/temporary failure/);
   assert.equal(await retry.request("graph"),"recovered","A failed preview can be retried from details");
   console.log("COFdraw metadata filters and bounded preview cache: passed");
 }
-checkPreviewQueue().catch(error=>{console.error(error);process.exitCode=1;});
+async function checkDrawingCache(){
+  let draws=0;
+  const available=new Set();
+  const cache=L.createDrawingCache(async()=>{available.add(++draws);return draws;},async id=>available.has(id),2);
+  const payload={recipe:{atoms:[0,1]},style_id:'red_blue',size:1600};
+  const first=await cache.request('render',payload);
+  assert.equal(await cache.request('render',payload),first);
+  available.delete(first);
+  const [restored,alsoRestored]=await Promise.all([cache.request('render',payload),cache.request('render',payload)]);
+  assert.notEqual(restored,first);assert.equal(restored,alsoRestored);
+  assert.notEqual(await cache.request('repeat',{...payload,repeats:3}),restored);
+  assert.notEqual(await cache.request('render',{...payload,size:1000}),restored);
+  assert.notEqual(await cache.request('render',payload),restored,'Older complete reports are evicted');
+  const random={...payload,style_id:'random'};
+  assert.notEqual(await cache.request('render',random),await cache.request('render',random));
+  const beforeEdit=await cache.request('render',payload);
+  payload.recipe.atoms[0]=2;
+  assert.notEqual(await cache.request('render',payload),beforeEdit,'In-place graph edits invalidate the old result');
+  cache.clear();
+  const expected=draws+1;
+  assert.equal(await cache.request('render',payload),expected);
+}
+Promise.all([checkPreviewQueue(),checkDrawingCache()]).catch(error=>{console.error(error);process.exitCode=1;});

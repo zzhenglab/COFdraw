@@ -1,5 +1,6 @@
 import hashlib
 import json
+from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 
 import pytest
@@ -48,6 +49,30 @@ def test_actual_prepare_render_and_four_downloads(client, keto):
     assert mol is not None and len(Chem.GetMolFrags(mol)) == 1
     assert outputs["json"].json()["recipe"]["components"]["A"]["label"] == recipe["components"]["A"]["label"]
     assert outputs["json"].json()["audit"]["whole_cof_smiles"] is None
+
+
+@pytest.mark.parametrize("repeat,transparent", [(False, False), (True, True)])
+def test_preview_png_saves_the_exact_image_after_restart(client, tmp_path, repeat, transparent):
+    recipe = client.post("/api/drawing/prepare", json={
+        "monomer_a": "O=Cc1cc(C=O)cc(C=O)c1", "monomer_b": "Nc1ccc(N)cc1",
+        "instances": 12, "template_id": "hcb_3_2"
+    }).json()["recipe"]
+    path = "/api/drawing/repeat" if repeat else "/api/drawing/render"
+    payload = {"recipe": recipe, "size": 500, "style_options": {"transparent_background": transparent}}
+    if repeat:
+        payload["repeats"] = 2
+    eager = client.post(path, json=payload)
+    assert eager.status_code == 200, eager.text
+    expected = client.get(eager.json()["downloads"]["png"]).content
+    response = client.post(path, json={**payload, "defer_png": True})
+    assert response.status_code == 200, response.text
+    result = response.json()
+    stem = tmp_path / "framework-drawing" / "exports" / result["drawing_id"] / result["drawing_id"]
+    assert stem.with_suffix(".svg").is_file() and not stem.with_suffix(".png").exists()
+    with TestClient(create_app(tmp_path)) as restarted, ThreadPoolExecutor(max_workers=2) as readers:
+        downloads = list(readers.map(restarted.get, [result["downloads"]["png"]] * 2))
+    assert all(item.status_code == 200 and item.content == expected for item in downloads)
+    assert stem.with_suffix(".png").read_bytes() == expected
 
 
 def test_registry_source_identity_is_hash_bound_and_edits_lose_identity(client, tmp_path):

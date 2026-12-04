@@ -14,20 +14,29 @@ def _bond_crossings(xy, bonds):
         return []
     endpoints = np.asarray(bonds, dtype=int)
     starts = xy[endpoints[:, 0]]
-    vectors = xy[endpoints[:, 1]]-starts
+    ends = xy[endpoints[:, 1]]
+    vectors = ends-starts
+    lower, upper = np.minimum(starts, ends), np.maximum(starts, ends)
     cross = lambda a, b: a[..., 0]*b[..., 1]-a[..., 1]*b[..., 0]
     found = []
     for start in range(0, len(bonds), 128):
-        r = vectors[start:start+128, None]
-        s = vectors[None]
-        delta = starts[None]-starts[start:start+128, None]
+        stop = min(start+128, len(bonds))
+        # Distant bonds cannot cross. Test bounding boxes before the segment
+        # equations, retaining row-major order in the audit.
+        possible = np.arange(start, stop)[:, None] < np.arange(len(bonds))
+        for axis in (0, 1):
+            possible &= (lower[start:stop, axis, None] <= upper[:, axis]) & (upper[start:stop, axis, None] >= lower[:, axis])
+        rows, columns = np.where(possible)
+        rows += start
+        r, s = vectors[rows], vectors[columns]
+        delta = starts[columns]-starts[rows]
         divisor = cross(r, s)
         valid = abs(divisor) > 1e-10
         safe = np.where(valid, divisor, 1.)
         t, u = cross(delta, s)/safe, cross(delta, r)/safe
-        rows, columns = np.where(valid & (t > 1e-7) & (t < 1-1e-7) & (u > 1e-7) & (u < 1-1e-7))
-        found.extend([int(start+i), int(j)] for i, j in zip(rows, columns)
-                     if j > start+i and not (set(bonds[start+i]) & set(bonds[j])))
+        crossing = valid & (t > 1e-7) & (t < 1-1e-7) & (u > 1e-7) & (u < 1-1e-7)
+        found.extend([int(i), int(j)] for i, j in zip(rows[crossing], columns[crossing])
+                     if not (set(bonds[i]) & set(bonds[j])))
     return found
 
 

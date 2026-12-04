@@ -687,7 +687,7 @@ def write_repeat(recipe, directory, key, request, *, source_rule=None,source_sha
                  graph_scope='finite_designed_connected_repeat',ground_truth=False,source_registered=False,
                  atoms=mol.GetNumAtoms(),bonds=mol.GetNumBonds(),defined_double_bond_geometry=_double_bond_geometry_audit(mol))
     audit = render_styled(drawing,directory,request.size,request.style_id,request.style_seed,request.style_options,
-                          prepared_patch=(mol,audit),recent_styles=request.recent_styles)
+                          prepared_patch=(mol,audit),recent_styles=request.recent_styles,defer_png=request.defer_png)
     summary['figure_boundary'] = audit['drawing_style']['boundary']
     if faces:
         try:
