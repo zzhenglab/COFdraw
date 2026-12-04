@@ -213,8 +213,8 @@ On Windows the helper also accepts `--exe` with the path to the extracted deskto
 
 ## Citing COFdraw
 
-- **Software.** zzhenglab (2026). *COFdraw*, version 0.10.7. The Windows catalog refresh has its own release tag. Cite the build you ran. [Windows catalog release](https://github.com/zzhenglab/COFdraw/releases/tag/v0.10.7-catalog.1) · [Machine-readable citation](CITATION.cff)
-- **Dataset.** zzhenglab (2026). *COFdraw hypothetical COF screening dataset*, snapshot `screening-2026-11-26-paused`. For individual structures, report the record ID and CIF SHA‑256. [Versioned dataset](https://github.com/zzhenglab/COFdraw/releases/tag/screening-2026-11-30-final)
+- **Software.** zzhenglab (2026). *COFdraw*. Cite the build you ran. The current Windows build is `v0.10.7-channels.1`. [Windows release](https://github.com/zzhenglab/COFdraw/releases/tag/v0.10.7-channels.1) · [Machine-readable citation](CITATION.cff)
+- **Dataset.** zzhenglab (2026). *COFdraw hypothetical COF screening dataset*, snapshot `screening-2026-11-30-final`. For individual structures, report the record ID and CIF SHA‑256. [Versioned dataset](https://github.com/zzhenglab/COFdraw/releases/tag/screening-2026-11-30-final)
 - **Linkage chemistry.** Tan, K. T. et al. (2023). *Covalent organic frameworks*. Nature Reviews Methods Primers **3**, 1. [DOI](https://doi.org/10.1038/s43586-022-00181-z)
 
 ## Run from source
