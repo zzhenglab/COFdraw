@@ -413,7 +413,8 @@ def validate_recipe(recipe: dict) -> None:
                 raise ValueError("Every connection must identify an existing instance and integer port")
 
 
-def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -> APIRouter:
+def create_drawing_router(data_root: Path, *, output_root: Path | None = None,
+                          library_snapshot: Path | None = None) -> APIRouter:
     from .framework_drawing import LINKAGE_LIBRARY, VERSION, linkage_fragment, matches_linkage_family, render_recipe, build_patch
     from .cofdraw_styles import MOLECULAR_ELEMENTS
     from .cofdraw_core import STYLES, PRESETS, catalog_monomers, read_catalog, normalize_monomer, render_styled, export_chemical_formats
@@ -477,9 +478,10 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
             raise ValueError("Registered source identity mismatch")
         return value, record["sha256"]
 
-    def source_metadata(recipe, digest):
+    def source_metadata(recipe, digest, catalog=None):
         from .framework_drawing import canonical
-        value = read_catalog(root).get("source_metadata", {}).get(recipe["recipe_id"], {})
+        catalog = read_catalog(root) if catalog is None else catalog
+        value = catalog.get("source_metadata", {}).get(recipe["recipe_id"], {})
         if not value:
             return {}
         if value.get("cofex_id") != recipe.get("cofex_id") or value.get("source_recipe_sha256") != digest:
@@ -554,21 +556,27 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
         except (ValueError, KeyError, RuntimeError, TypeError, RecursionError) as exc:
             raise HTTPException(422,str(exc)) from exc
 
-    @router.get("/library")
     def library():
+        if library_snapshot is not None:
+            from .cofdraw_library_snapshot import load_library_snapshot
+            snapshot = load_library_snapshot(library_snapshot, root)
+            if snapshot is not None:
+                return snapshot
         sources, errors = [], []
         try:
             catalog = read_catalog(root)
         except (ValueError, OSError) as exc:
-            catalog = {}; errors.append(str(exc))
+            catalog = None
+            errors.append(str(exc))
         for row in source_records():
             try:
                 value, digest = source_recipe(row["recipe_id"])
-                metadata = source_metadata(value, digest)
+                metadata = source_metadata(value, digest, catalog)
                 sources.append({"recipe_id": value["recipe_id"], "label": row.get("label") or value.get("label") or value["recipe_id"],
                                 "cofex_id": value.get("cofex_id"), "sha256": digest, **metadata})
             except (ValueError, KeyError, OSError) as exc:
                 errors.append(str(exc))
+        catalog = catalog or {}
         from .cofdraw_family_screen import partner_fingerprint
         from .cofdraw_synthesis import synthetic_accessibility
         from .cofdraw_describe import NAMED_PAIRS, NAMED_DESIGNS
@@ -604,6 +612,10 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
                 "source_registry_errors": errors, "max_atoms": 1000, "max_star_atoms": 1500,
                 "presets": [{"instances": n, "label": f"{n // 2} A + {n // 2} B alternating pore"} for n in (6, 12)],
                 "scope": "Finite chemical pore patches with explicit attachment ports; preset connectivity is a design choice, not a topology prediction."}
+
+    @router.get("/library")
+    def drawing_library():
+        return JSONResponse(library())
 
     @router.get('/describe/catalog')
     def description_catalog():
@@ -1184,7 +1196,7 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
         for row in source_records():
             try:
                 recipe, digest = source_recipe(row['recipe_id'])
-                ref = source_metadata(recipe, digest)
+                ref = source_metadata(recipe, digest, catalog)
             except (KeyError, OSError, ValueError):
                 continue
             if ref.get('reference_match') != 'same_doi_and_literature_name_and_exact_canonical_precursor_set':

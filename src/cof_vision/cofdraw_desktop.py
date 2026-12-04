@@ -19,13 +19,14 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from .cofdraw_library_snapshot import LIBRARY_SNAPSHOT
 from .drawing_api import create_drawing_router
 
 from . import __version__ as VERSION
 STATIC = Path(__file__).with_name("web")
 
 
-def create_desktop_app(data_root, *, output_root=None):
+def create_desktop_app(data_root, *, output_root=None, library_snapshot=None):
     app = FastAPI(title="COFdraw", version=VERSION, docs_url=None, redoc_url=None)
 
     @app.exception_handler(RequestValidationError)
@@ -61,7 +62,10 @@ def create_desktop_app(data_root, *, output_root=None):
         return {"version": VERSION, "offline": True, "optional_llm_api": True,
                 "default_mode": "offline_rules", "data_directory": str(Path(data_root).resolve()), "training": False}
 
-    app.include_router(create_drawing_router(Path(data_root), output_root=output_root))
+    if library_snapshot is None and getattr(sys, "frozen", False):
+        library_snapshot = Path(sys._MEIPASS) / LIBRARY_SNAPSHOT
+    app.include_router(create_drawing_router(Path(data_root), output_root=output_root,
+                                             library_snapshot=library_snapshot))
     app.mount("/", StaticFiles(directory=STATIC), name="assets")
     return app
 
@@ -178,12 +182,16 @@ def main(argv=None):
             evaluate = window.run_js if sys.platform == "darwin" else window.evaluate_js
             try:
                 while time.monotonic() < deadline:
-                    ready = evaluate("document.readyState === 'complete' && !!document.querySelector('main') && !!(window.pywebview && window.pywebview.api && window.pywebview.api.save_export)")
+                    ready = evaluate("""Boolean(document.readyState === 'complete' &&
+                        window.pywebview?.api?.save_export && window.COFdrawStudio?.state.online &&
+                        window.COFdrawStudio.state.result && !window.COFdrawStudio.state.busy &&
+                        document.getElementById('framework-image')?.naturalWidth)""")
                     if ready:
-                        status.update(status="desktop_smoke_passed", title=evaluate("document.title"), native_save_bridge=True)
+                        status.update(status="desktop_smoke_passed", title=evaluate("document.title"),
+                                      native_save_bridge=True, local_engine_ready=True)
                         write_status(); return
                     time.sleep(.2)
-                raise RuntimeError("Desktop document did not become ready")
+                raise RuntimeError("The native window did not show the initial COF drawing")
             except Exception as exc:
                 status.update(status="desktop_smoke_failed", error=str(exc)); write_status()
             finally:

@@ -6,6 +6,7 @@ const state = {online: false, busy: false, recipe: null, sourceId: null, sourceM
 const fallbackPresets = [{id:"imine",label:"Imine · TFB + TAPB",linkage:"imine",monomer_a:"O=Cc1cc(C=O)cc(C=O)c1",monomer_b:"Nc1ccc(-c2cc(-c3ccc(N)cc3)cc(-c3ccc(N)cc3)c2)cc1",label_a:"TFB",label_b:"TAPB",instances:6},{id:"keto",label:"Ketoenamine · Tp + Pa",linkage:"beta_ketoenamine",monomer_a:"O=Cc1c(O)c(C=O)c(O)c(C=O)c1O",monomer_b:"Nc1ccc(N)cc1",label_a:"Tp",label_b:"Pa",instances:12}];
 const previewURLs = {};
 let combinations=[], combinationFilter=null;
+let combinationsPending=false;
 function clone(value) { return JSON.parse(JSON.stringify(value)); }
 function sourceMode(){return Boolean((state.sourceId||state.recipe?.explicit_graph)&&!state.inputsDirty);}
 function linkageInfo(){return state.library?.linkages?.[$("linkage").value]||{};}
@@ -376,7 +377,27 @@ function refreshCombinations(force=false,desired=null){
   }
   select.replaceChildren(fragment);select.value=[...select.options].some(o=>o.value===current)?current:'custom';
   matchingCombinations=matches;
-  $('combination-count').textContent=!matches.length?'No matches. Try a COF, monomer or linkage name.':query?matches.length+' matched choices':'Search all '+matches.length.toLocaleString()+' choices';
+  $('combination-count').textContent=combinationsPending?'Matching more combinations…':
+    !matches.length?'No matches. Try a COF, monomer or linkage name.':query?matches.length+' matched choices':'Search all '+matches.length.toLocaleString()+' choices';
+}
+function matchStartingCombinations(library){
+  function finish(rows){
+    combinations=rows;
+    combinationsPending=false;
+    refreshCombinations(true);
+    if(document.activeElement===comboInput)showSuggestions();
+  }
+  let worker;
+  function matchOnMainThread(){
+    worker?.terminate();
+    finish(L.startingCombinations(library));
+  }
+  try{
+    worker=new Worker('./cofdraw-combinations-worker.js');
+    worker.addEventListener('message',event=>{worker.terminate();finish(event.data);},{once:true});
+    worker.addEventListener('error',matchOnMainThread,{once:true});
+    worker.postMessage(library);
+  }catch{matchOnMainThread();}
 }
 function refreshTemplates(desired=null){
   if(sourceMode()){$("template-field").hidden=true;$("pore-field").hidden=true;$("template-description").textContent="This drawing uses its recorded connections and layout. Edit a monomer to begin a new construction.";return;}
@@ -1361,7 +1382,10 @@ async function applyCofexAssembly(request){
 async function initialize(){
   try{
     const library=await api("library");state.library=library;state.online=true;$("engine-dot").classList.add("live");$("engine-status").textContent="Local chemistry engine · ready";$("catalog-version").textContent=library.catalog_version||"Built-in drawing library";
-    const presets=library.cof_presets?.length?library.cof_presets:fallbackPresets;library.cof_presets=presets;combinations=L.startingCombinations(library);populateLinkages("imine");refreshChemistry();
+    const presets=library.cof_presets?.length?library.cof_presets:fallbackPresets;
+    library.cof_presets=presets;
+    combinations=L.startingCombinations(library,{includeGenerated:false});
+    combinationsPending=true;
     const browsable = library.monomer_presets.filter(item=>item.catalog_use!=="synthetic_intermediate");
     setLibraryGroupOptions(L.linkageGroupOptions(browsable));
     const counts = new Set(browsable.map(L.connectionCount).filter(Number.isInteger));
@@ -1369,6 +1393,7 @@ async function initialize(){
     drawStyles();drawStyleControls();
     if(library.source_registry_errors?.length)notice("Some source recipes failed integrity checks and are omitted from the library.",true);
     setCombination(presets[0]);state.inputsDirty=false;setStyleDescription();window.dispatchEvent(new CustomEvent('cofdraw:library',{detail:library}));
+    matchStartingCombinations(library);
   }catch(e){$("engine-dot").classList.add("offline");$("engine-status").textContent="Local engine unavailable";notice("Open COFdraw through its Windows launcher or the local COF Vision server. The drawing engine is not available on this static page.",true);}
   sync();
 }

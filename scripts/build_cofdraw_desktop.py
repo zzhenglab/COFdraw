@@ -92,7 +92,31 @@ def copy_licenses(destination):
     (destination / "packages.json").write_text(json.dumps(sorted(packages, key=lambda p: p["name"]), indent=2), "utf-8")
 
 
-def freeze_desktop(run, icon, extra_args=()):
+def build_library_snapshot(data, directory):
+    sys.path.insert(0, str(REPO / "src"))
+    from cof_vision.cofdraw_library_snapshot import LIBRARY_SNAPSHOT, library_input_hash
+    from cof_vision.drawing_api import create_drawing_router
+
+    try:
+        input_sha256 = library_input_hash(data)
+    except FileNotFoundError:
+        # Older portable catalogs can still be assembled by the live engine.
+        return None
+    router = create_drawing_router(data)
+    route = next(route for route in router.routes if getattr(route, "path", None) == "/api/drawing/library")
+    library = json.loads(route.endpoint().body)
+    if library["source_registry_errors"]:
+        return None
+    if input_sha256 != library_input_hash(data):
+        raise SystemExit("The drawing library files changed during packaging")
+    snapshot = directory / LIBRARY_SNAPSHOT
+    snapshot.write_text(json.dumps({"input_sha256": input_sha256, "library": library},
+                                   ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    return snapshot
+
+
+def freeze_desktop(run, icon, extra_args=(), *, catalog_data=REPO / "data"):
+    snapshot = build_library_snapshot(catalog_data, run)
     command = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--onedir", "--windowed",
                "--name", "COFdraw", "--distpath", str(run / "dist"),
                "--workpath", str(run / "work"), "--specpath", str(run),
@@ -102,6 +126,8 @@ def freeze_desktop(run, icon, extra_args=()):
                "--collect-all", "raspalib", "--copy-metadata", "raspalib",
                "--hidden-import", "uvicorn.logging", "--hidden-import", "uvicorn.loops.asyncio",
                "--hidden-import", "uvicorn.protocols.http.h11_impl", "--hidden-import", "uvicorn.lifespan.on"]
+    if snapshot is not None:
+        command += ["--add-data", f"{snapshot}{os.pathsep}."]
     for module in ("torch", "onnx", "onnxruntime", "pymupdf", "fitz", "matplotlib", "IPython",
                    "tkinter", "pytest", "pandas", "scipy", "sklearn", "notebook", "PyQt5", "PyQt6", "PySide2", "PySide6"):
         command += ["--exclude-module", module]
@@ -166,7 +192,7 @@ def main():
         square.alpha_composite(rgba, ((edge - rgba.width) // 2, (edge - rgba.height) // 2))
         square.save(icon, format="ICO", sizes=[(x, x) for x in (16, 24, 32, 48, 64, 128, 256)])
     validate_raspa_resources()
-    freeze_desktop(run, icon)
+    freeze_desktop(run, icon, catalog_data=data)
     staged = inside_repository(run / "dist/COFdraw")
     if not (staged / "COFdraw.exe").is_file():
         raise SystemExit("PyInstaller did not produce COFdraw.exe")

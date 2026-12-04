@@ -282,7 +282,7 @@
       ||eligible.find(item=>item.allow_pairs?.length)||eligible[0];
     return {...chosen,template_id:template?.id||null,choice_count:choices.length};
   }
-  function startingCombinations(library) {
+  function startingCombinations(library, {includeGenerated=true}={}) {
     const blocks=library.monomer_presets||[], byId=new Map(blocks.map(b=>[b.id,b]));
     const abbreviationCounts=new Map();
     for(const block of blocks){
@@ -332,7 +332,9 @@
         monomer_a:a.smiles,monomer_b:b.smiles,linkage:named.linkage,template_id:template.id,instances:template.instances,
         search:searchText(label,named.linkage,names(a),names(b),named.doi)});
     }
-    const reactive=blocks.filter(b=>b.binary_eligible!==false&&!b.assembly_roles?.self_imine&&b.compatible_roles?.length&&!b.catalog_use?.startsWith('reference_only'));
+    const reactive=includeGenerated
+      ? blocks.filter(b=>b.binary_eligible!==false&&!b.assembly_roles?.self_imine&&b.compatible_roles?.length&&!b.catalog_use?.startsWith('reference_only'))
+      : [];
     const generated=[];
     for(let i=0;i<reactive.length;i++)for(let j=i+1;j<reactive.length;j++){
       const a=reactive[i], b=reactive[j], sa=a.canonical_smiles||a.smiles, sb=b.canonical_smiles||b.smiles;

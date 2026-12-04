@@ -67,6 +67,7 @@
     if(state.busy||S.state.busy)return;
     state.startMode=mode==='manual'?'manual':'describe';document.body.dataset.startMode=state.startMode;
     for(const name of ['describe','manual']){const active=name===state.startMode;$(name+'-panel').hidden=!active;const button=$('mode-'+name);button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;}
+    if(state.startMode==='describe'&&S.state.online&&!state.catalog)loadCatalog();
     if(focus)$(state.startMode==='describe'?'describe-text':'open-monomer-library').focus();
   }
   for(const name of ['describe','manual'])$('mode-'+name).addEventListener('click',()=>startMode(name));
@@ -207,7 +208,8 @@
   }
   $('describe-create').addEventListener('click',create);
   async function loadCatalog(){
-    state.busy=true;controls();
+    if(state.busy)return;
+    state.busy=true;message('Loading description examples…');controls();
     try{
       const catalog=await S.api('describe/catalog');if(!Array.isArray(catalog.demos)||!Array.isArray(catalog.monomers))throw new Error('Description choices are unavailable. Retry when the local engine is ready.');state.catalog=catalog;
       fill('describe-source',catalog.sources,'New design from monomers');fill('describe-monomer-a',catalog.monomers,'Choose monomer A');fill('describe-monomer-b',catalog.monomers,'Choose monomer B');fill('describe-linkage',catalog.linkages,'Auto — from monomers and description');fill('describe-template',catalog.templates,'Auto — from reactive sites and description');fill('describe-style',catalog.styles,'Default style');fill('describe-palette',catalog.palettes,'Style default');
@@ -223,7 +225,11 @@
     }catch(error){state.catalog=null;message(error.message,true);$('describe-analyze').textContent='Retry description tools';$('describe-demos').replaceChildren();}
     finally{state.busy=false;controls();}
   }
-  window.addEventListener('cofdraw:state',controls);window.addEventListener('cofdraw:library',controls);
+  window.addEventListener('cofdraw:state',controls);
+  window.addEventListener('cofdraw:library',()=>{
+    if(state.startMode==='describe'&&!state.catalog)loadCatalog();
+    else controls();
+  });
   window.COFdrawDescribe={state,analyze,create,startMode,newConversation,reloadCatalog:loadCatalog};
-  provider();loadCatalog();
+  provider();controls();
 })();

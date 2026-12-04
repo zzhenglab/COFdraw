@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from rdkit import Chem
 
 from cof_vision.cofdraw_desktop import create_desktop_app as create_app
+from cof_vision.cofdraw_library_snapshot import library_input_hash
 
 
 @pytest.fixture
@@ -75,7 +76,7 @@ def test_preview_png_saves_the_exact_image_after_restart(client, tmp_path, repea
     assert stem.with_suffix(".png").read_bytes() == expected
 
 
-def test_registry_source_identity_is_hash_bound_and_edits_lose_identity(client, tmp_path):
+def test_registry_source_identity_is_hash_bound_and_edits_lose_identity(client, tmp_path, monkeypatch):
     recipe = prepare(client)
     recipe.pop("layout_refinement")  # A pre-existing source recipe is not upgraded.
     recipe.update(recipe_id="registered-pore", cofex_id="COFEXM-SOURCE", source={"doi": "10.1000/example"}, designed_variant=False)
@@ -86,7 +87,32 @@ def test_registry_source_identity_is_hash_bound_and_edits_lose_identity(client, 
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     registry = {"recipes": [{"recipe_id": recipe["recipe_id"], "cofex_id": recipe["cofex_id"], "path": path.name, "sha256": digest}]}
     (directory / "registry.json").write_text(json.dumps(registry), encoding="utf-8")
-    assert client.get("/api/drawing/library").json()["source_recipes"][0]["sha256"] == digest
+    catalog = directory / "catalog" / "current.json"
+    catalog.parent.mkdir()
+    catalog.write_text('{"catalog_version": "original"}', encoding="utf-8")
+    library = client.get("/api/drawing/library").json()
+    assert library["source_recipes"][0]["sha256"] == digest
+    snapshot = tmp_path / "library-snapshot.json"
+    snapshot.write_text(json.dumps({"input_sha256": library_input_hash(tmp_path), "library": library}), encoding="utf-8")
+
+    def unexpected_rebuild(*args):
+        pytest.fail("The packaged catalog should not recompute monomer geometry")
+
+    with TestClient(create_app(tmp_path, library_snapshot=snapshot)) as packaged:
+        with monkeypatch.context() as cached:
+            cached.setattr("cof_vision.cofdraw_chemistry.decorated_monomers", unexpected_rebuild)
+            assert packaged.get("/api/drawing/library").json() == library
+
+        # A stale packaged result may not conceal changed source bytes.
+        original = path.read_bytes()
+        path.write_text("{}", encoding="utf-8")
+        rebuilt = packaged.get("/api/drawing/library").json()
+        assert not rebuilt["source_recipes"]
+        assert "Source recipe hash mismatch" in rebuilt["source_registry_errors"]
+        path.write_bytes(original)
+        catalog.write_text('{"catalog_version": "edited"}', encoding="utf-8")
+        assert packaged.get("/api/drawing/library").json()["catalog_version"] == "edited"
+
     source = client.post("/api/drawing/render", json={"source_recipe_id": "registered-pore", "size": 500}).json()
     assert source["audit"]["cofex_id"] == "COFEXM-SOURCE"
     assert source["audit"]["registered_recipe_sha256"] == digest
