@@ -8,6 +8,79 @@
     if (abbreviation && name && abbreviation !== name) return `${abbreviation} — ${name}`;
     return name || item.label || abbreviation || item.id || "Unnamed monomer";
   }
+
+  const graphOf = item => item?.canonical_smiles || item?.smiles;
+  const partnerIndexes = new WeakMap();
+  function partnerIndex(library) {
+    if (partnerIndexes.has(library)) return partnerIndexes.get(library);
+    const reports = new Map();
+    const fingerprints = new Map(Object.entries(library.reported_partner_fingerprints || {}));
+    for (const item of list(library.monomer_presets)) fingerprints.set(graphOf(item), item.partner_fingerprint);
+    for (const {smiles:[a, b], counts} of list(library.reported_partner_pairs)) {
+      for (const [anchor, candidate] of [[a, b], [b, a]]) {
+        if (!reports.has(anchor)) reports.set(anchor, new Map());
+        reports.get(anchor).set(candidate, counts);
+      }
+    }
+    const index = {reports, fingerprints};
+    partnerIndexes.set(library, index);
+    return index;
+  }
+
+  function tanimoto(a, b) {
+    if (!a?.length || !b?.length) return 0;
+    let i = 0, j = 0, common = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) { common++; i++; j++; }
+      else if (a[i] < b[j]) i++;
+      else j++;
+    }
+    return common / (a.length + b.length - common);
+  }
+
+  // Callers decide chemical/topological eligibility and where to pin the current choice.
+  // A DOI shared between two monomer records is insufficient evidence of a reported pair.
+  function rankPartners(library, rows, partner, previous, linkage=null) {
+    if (!partner && !previous) return rows.map(item => ({item, reason:''}));
+    const {reports, fingerprints} = partnerIndex(library);
+    const anchor = graphOf(partner);
+    const counts = reports.get(anchor);
+    const rule = linkage || 'all';
+    const known = [];
+    for (const [graph, evidence] of counts || []) {
+      const fp = fingerprints.get(graph);
+      if (evidence[rule] && fp?.length) known.push(fp);
+    }
+    const current = previous?.partner_fingerprint || fingerprints.get(graphOf(previous));
+    const anchorFp = partner?.partner_fingerprint || fingerprints.get(anchor);
+    const analogs = new Map();
+    const scored = rows.map(item => {
+      const graph = graphOf(item);
+      const references = counts?.get(graph)?.[rule] || 0;
+      const fp = item.partner_fingerprint;
+      const currentSimilarity = tanimoto(fp, current);
+      let knownSimilarity = 0;
+      for (const reference of known) knownSimilarity = Math.max(knownSimilarity, tanimoto(fp, reference));
+      let anchorSimilarity = 0;
+      if (anchorFp?.length && !references) {
+        for (const [other, evidence] of reports.get(graph) || []) {
+          if (!evidence[rule] || other === anchor) continue;
+          if (!analogs.has(other)) analogs.set(other, tanimoto(anchorFp, fingerprints.get(other)));
+          anchorSimilarity = Math.max(anchorSimilarity, analogs.get(other));
+        }
+      }
+      let reason = '';
+      if (references) reason = `Reported pair · ${references} ${references === 1 ? 'DOI' : 'DOIs'}`;
+      else if (currentSimilarity >= .35) reason = `${Math.round(currentSimilarity * 100)}% similarity to current choice`;
+      else if (anchorSimilarity > knownSimilarity && anchorSimilarity >= .35) reason = `Reported with a similar monomer (${Math.round(anchorSimilarity * 100)}%)`;
+      else if (knownSimilarity >= .35) reason = `${Math.round(knownSimilarity * 100)}% similarity to a reported partner`;
+      return {item, reason, references, currentSimilarity, literatureSimilarity:Math.max(anchorSimilarity, knownSimilarity)};
+    });
+    scored.sort((a, b) => b.references - a.references || b.currentSimilarity - a.currentSimilarity ||
+      b.literatureSimilarity - a.literatureSimilarity || displayName(a.item).localeCompare(displayName(b.item), 'en') ||
+      String(a.item.id || '').localeCompare(String(b.item.id || ''), 'en'));
+    return scored.map(({item, reason}) => ({item, reason}));
+  }
   function roleFor(library, linkage, block) {
     return library.linkages?.[linkage]?.roles?.[block === "a" ? 0 : 1] || null;
   }
@@ -359,7 +432,7 @@
     }
     return {request};
   }
-  const api = {displayName, roleFor, roleEvidence, compatiblePresets, groupRows, reactiveCount, templateCompatibility, stylesInCategory,connectionCount,linkageGroupOptions,partnerLinkageGroups,periodicLinkageMatches,searchMonomers,monomerChoice,compatibleLinkages,automaticChoice,automaticPlan,startingCombinations,starterSections,createPreviewCache};
+  const api = {displayName, rankPartners, roleFor, roleEvidence, compatiblePresets, groupRows, reactiveCount, templateCompatibility, stylesInCategory,connectionCount,linkageGroupOptions,partnerLinkageGroups,periodicLinkageMatches,searchMonomers,monomerChoice,compatibleLinkages,automaticChoice,automaticPlan,startingCombinations,starterSections,createPreviewCache};
   scope.COFdrawLibrary = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window === "undefined" ? globalThis : window);

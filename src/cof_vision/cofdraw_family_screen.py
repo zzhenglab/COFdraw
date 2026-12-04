@@ -1,5 +1,6 @@
 """Offline family screening assets, molecular depictions and batch exports."""
 import csv
+import hashlib
 import io
 import json
 import zipfile
@@ -8,6 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from rdkit import Chem
+from rdkit.Chem import rdFingerprintGenerator
 from rdkit.Chem.Draw import rdMolDraw2D
 
 from .cofdraw_depiction import compute_2d_coords
@@ -15,6 +17,14 @@ from .cofdraw_depiction import compute_2d_coords
 WEB = Path(__file__).with_name('web')
 GEOMETRY = ['density','void','lcd','pld','cell_volume','pore_volume','free_volume','connected_volume','area','local_area']
 PENDING = ['band_gap_eV','co2_uptake_mmol_g_298K_1bar','ch4_uptake_mmol_g_298K_1bar']
+_PARTNER_FP = rdFingerprintGenerator.GetMorganGenerator(radius=2, fpSize=2048, includeChirality=True)
+
+
+@lru_cache(maxsize=2048)
+def partner_fingerprint(smiles):
+    """Sorted on-bits for browser-side Tanimoto ranking, also for custom structures."""
+    mol = Chem.MolFromSmiles(smiles) if smiles else None
+    return list(_PARTNER_FP.GetFingerprint(mol).GetOnBits()) if mol is not None else []
 
 
 @lru_cache(maxsize=1)
@@ -26,16 +36,67 @@ def screen():
 def indexed_precursor_reports():
     """Index reported compositions by their complete, order-independent molecular graphs."""
     from .framework_drawing import canonical
-    atlas = json.loads((WEB/'chemical-space.json').read_text('utf8'))
-    smiles = {i: canonical(row[0]) for i, row in screen()['blocks'].items()}
+    source = (WEB/'chemical-space.json').read_bytes()
+    snapshot = screen()
+    if hashlib.sha256(source).hexdigest() != snapshot['atlas_sha256']:
+        raise ValueError('The composition atlas and its precursor SMILES come from different snapshots.')
+    atlas = json.loads(source)
+    smiles = {i: canonical(row[0]) for i, row in snapshot['blocks'].items()}
     matches = defaultdict(list)
     for point in atlas['points']:
         key = tuple(sorted(smiles[str(i)] for i in point['ids']))
         family = atlas['families'][point['f']]['name']
         for name, doi in point['refs']:
             if name and name != 'Unnamed COF':
-                matches[key].append(dict(name=name, doi=doi, linkage=family, reviewed=False))
+                matches[key].append(dict(name=name, doi=doi, linkage=family, family=point['f'], reviewed=False))
     return matches
+
+
+def binary_report_counts(*indexes):
+    """Count exact published feed pairs that support a drawing rule in the reported family."""
+    from .framework_drawing import ALKYL_VARIANTS, LINKAGE_LIBRARY, linkage_fragment
+
+    @lru_cache(maxsize=None)
+    def supports(smiles, rule, role):
+        try:
+            return linkage_fragment(smiles, rule, role)['connectivity'] >= 2
+        except (ValueError, RuntimeError):
+            return False
+
+    by_pair = defaultdict(lambda: defaultdict(set))
+    rules = {**screen()['rules'], 'reduced-imine': 'secondary_amine'}
+
+    @lru_cache(maxsize=None)
+    def compatible_rules(pair, family):
+        if family == 'c=c':
+            options = ('cyano_vinylene_sp2_carbon', 'vinylene_methyltriazine')
+        else:
+            base = rules.get(family, family.replace('-', '_'))
+            options = (base, ALKYL_VARIANTS.get(base))
+        matches = []
+        for rule in options:
+            if rule not in LINKAGE_LIBRARY:
+                continue
+            a, b = LINKAGE_LIBRARY[rule]['roles']
+            if any(supports(x, rule, a) and supports(y, rule, b) for x, y in (pair, pair[::-1])):
+                matches.append(rule)
+        return matches
+
+    for index in indexes:
+        for pair, rows in index.items():
+            if len(pair) != 2 or pair[0] == pair[1]:
+                continue
+            for row in rows:
+                doi = (row.get('doi') or '').strip().lower()
+                if not doi.startswith('10.') or '/' not in doi:
+                    continue
+                family = row.get('family') or row.get('linkage') or ''
+                for rule in compatible_rules(pair, family):
+                    counts = by_pair[pair]
+                    counts['all'].add(doi)
+                    counts[rule].add(doi)
+    return [{'smiles': pair, 'counts': {rule: len(dois) for rule, dois in counts.items()}}
+            for pair, counts in sorted(by_pair.items())]
 
 
 @lru_cache(maxsize=256)

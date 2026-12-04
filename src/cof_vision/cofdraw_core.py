@@ -512,8 +512,8 @@ def export_chemical_formats(directory, stem, *, source_mol=None, repeated_patch=
     def supplied_molecule_or_parse():
         # The renderer can pass the exact graph it just serialized. Bind that
         # private copy to the stored MOL before avoiding the costly parser.
-        # Defined stereochemistry retains the established parser path; for
-        # ordinary V2000 patches, transfer the literal unknown-double flags.
+        # Check local tetrahedral wedges against the verified source graph.
+        # Other defined stereochemistry retains the established parser path.
         if source_mol is not None:
             try:
                 candidate = Chem.Mol(source_mol)
@@ -527,14 +527,17 @@ def export_chemical_formats(directory, stem, *, source_mol=None, repeated_patch=
                     # The established MOL parser retains the stored ring/stereo
                     # state; keep full atom/H/bond/stereo validation afterward.
                     raise ValueError("aromatic N-H graphs retain the scoped MOL parser")
+                tetra_tags = (Chem.ChiralType.CHI_TETRAHEDRAL_CW, Chem.ChiralType.CHI_TETRAHEDRAL_CCW)
+                tetrahedral = any(a.GetChiralTag() in tetra_tags for a in candidate.GetAtoms())
                 if (candidate.GetStereoGroups()
-                        or any(a.GetChiralTag() != Chem.ChiralType.CHI_UNSPECIFIED for a in candidate.GetAtoms())
+                        or any(a.GetChiralTag() not in (*tetra_tags, Chem.ChiralType.CHI_UNSPECIFIED) for a in candidate.GetAtoms())
                         or any(b.GetStereo() not in (Chem.BondStereo.STEREONONE, Chem.BondStereo.STEREOANY)
-                               or b.GetBondDir() not in (Chem.BondDir.NONE, Chem.BondDir.EITHERDOUBLE)
+                               or b.GetBondDir() not in (Chem.BondDir.NONE, Chem.BondDir.EITHERDOUBLE,
+                                                         Chem.BondDir.BEGINWEDGE, Chem.BondDir.BEGINDASH)
                                for b in candidate.GetBonds())):
                     raise ValueError("defined atom/bond stereo retains the scoped MOL parser")
                 lines = molblock.splitlines()
-                if len(lines)>3 and "V3000" in lines[3] and repeated_patch:
+                if len(lines)>3 and "V3000" in lines[3] and repeated_patch and not tetrahedral:
                     # Large MOL files switch to V3000. Re-perceiving every
                     # macrocycle in a multi-pore graph can take minutes even
                     # in the unsanitized native reader. Use the already bound
@@ -568,14 +571,31 @@ def export_chemical_formats(directory, stem, *, source_mol=None, repeated_patch=
                 if (atom_count, bond_count) != (candidate.GetNumAtoms(), candidate.GetNumBonds()):
                     raise ValueError("stored MOL counts differ")
                 Chem.Kekulize(candidate, clearAromaticFlags=True)
+                # V2000 may reverse a single bond so its first atom is the
+                # stereocenter. Add bonds in their verified source order so
+                # local parity comparisons use the same neighbor ordering.
+                wedge_graph = Chem.RWMol() if tetrahedral else None
+                if tetrahedral:
+                    for atom in candidate.GetAtoms():
+                        copy = Chem.Atom(atom)
+                        copy.SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
+                        wedge_graph.AddAtom(copy)
                 for i, line in enumerate(lines[4 + atom_count:4 + atom_count + bond_count]):
                     a, b, order, stereo = (int(line[j:j+3]) for j in (0, 3, 6, 9))
                     bond = candidate.GetBondWithIdx(i)
-                    if (a-1, b-1, order) != (bond.GetBeginAtomIdx(), bond.GetEndAtomIdx(), int(bond.GetBondTypeAsDouble())):
+                    ends = (bond.GetBeginAtomIdx(), bond.GetEndAtomIdx())
+                    if (a-1, b-1) != ends and not (tetrahedral and order == 1 and (b-1, a-1) == ends):
+                        raise ValueError("stored MOL explicit bond endpoints differ")
+                    if order != int(bond.GetBondTypeAsDouble()):
                         raise ValueError("stored MOL explicit bond table differs")
+                    if tetrahedral:
+                        wedge_graph.AddBond(a-1, b-1, bond.GetBondType())
+                        bond = wedge_graph.GetBondWithIdx(i)
                     if stereo == 3 and order == 2:
                         bond.SetStereo(Chem.BondStereo.STEREOANY)
                         bond.SetBondDir(Chem.BondDir.EITHERDOUBLE)
+                    elif tetrahedral and stereo in (1, 6) and order == 1:
+                        bond.SetBondDir(Chem.BondDir.BEGINWEDGE if stereo == 1 else Chem.BondDir.BEGINDASH)
                     elif stereo != 0:
                         raise ValueError("MOL stereo mark requires the scoped parser")
                 # Use the file's rounded coordinates, making this path match
@@ -583,6 +603,15 @@ def export_chemical_formats(directory, stem, *, source_mol=None, repeated_patch=
                 conf = candidate.GetConformer()
                 for i, line in enumerate(lines[4:4+atom_count]):
                     conf.SetAtomPosition(i, tuple(float(line[j:j+10]) for j in (0, 10, 20)))
+                if tetrahedral:
+                    wedge_graph.AddConformer(Chem.Conformer(conf))
+                    checked = wedge_graph.GetMol()
+                    checked.UpdatePropertyCache(strict=True)
+                    Chem.FastFindRings(checked)
+                    Chem.AssignChiralTypesFromBondDirs(checked, replaceExistingTags=True)
+                    if [a.GetChiralTag() for a in checked.GetAtoms()] != [a.GetChiralTag() for a in candidate.GetAtoms()]:
+                        raise ValueError("stored MOL wedge stereochemistry differs from the source")
+                    candidate = checked
                 candidate.UpdatePropertyCache(strict=True)
                 report["molecule_input"] = "verified_source_mol_fast_path"
                 report["source_mol_serialization_matches_stored_MOL"] = True

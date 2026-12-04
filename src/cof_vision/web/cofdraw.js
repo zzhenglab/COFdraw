@@ -211,7 +211,7 @@ $('assembly-arrangement').addEventListener('change',()=>{const value=$('assembly
 $('assembly-pattern').addEventListener('input',()=>{$('assembly-pattern').value=$('assembly-pattern').value.toUpperCase();assemblyChanged();});
 $('assembly-build').onclick=()=>$('build').click();
 function constructionCheck(){
-  if(!checkedMonomer('a')||!checkedMonomer('b'))return {compatible:false,reason:'Choose both building blocks and wait for their structure checks before creating a drawing.'};
+  if(!checkedMonomer('a')||!checkedMonomer('b'))return {compatible:false,reason:pendingPairMessage()};
   const info=linkageInfo();
   if(info.supported!==true)return {compatible:false,reason:'This linkage is reference-only; no automatic construction is implemented.'};
   const order=engineOrder();for(const [index,block] of order.entries()){
@@ -239,10 +239,16 @@ function queueDrawing(){
   },250);
 }
 let topologyOverride=null;
+function pendingPairMessage(){
+  const missing=['a','b'].filter(block=>!$('smiles-'+block).value.trim());
+  if(missing.length)return 'Choose building block '+missing.map(block=>block.toUpperCase()).join(' and ')+'.';
+  const pending=['a','b'].filter(block=>!checkedMonomer(block));
+  return 'Waiting for the structure check for '+pending.map(block=>block.toUpperCase()).join(' and ')+'.';
+}
 function autoMatchChemistry(){
   if(window.COFdrawCrystalDesign?.active)return;
   if(!state.autoChemistry||sourceMode())return;
-  const pair=checkedMonomers();if(!pair.a||!pair.b){$("chemistry-match").textContent='Choose both building blocks and wait for their structure checks.';return;}
+  const pair=checkedMonomers();if(!pair.a||!pair.b){$("chemistry-match").textContent=pendingPairMessage();return;}
   const selected=combinations.find(p=>p.id===$("cof-preset").value && p.monomer_a===pair.a.input && p.monomer_b===pair.b.input);
   const molecularIDs=[pair.a,pair.b].map(m=>state.library.monomer_presets.find(p=>p.canonical_smiles===m.smiles)?.id);
   const preferred=selected||state.library.named_pairs?.find(p=>molecularIDs.includes(p.a)&&molecularIDs.includes(p.b));
@@ -270,17 +276,43 @@ function populateLinkages(desired=$("linkage").value){
 }
 function refreshPresetLists(){
   if(!state.library)return;
-  for(const block of["a","b"]){const select=$(`preset-${block}`);select.replaceChildren(option("","Custom / pasted structure"));
-    for(const item of state.library.monomer_presets||[]){
-      const selected=item.smiles===$(`smiles-${block}`).value.trim();
-      if(item.binary_eligible===false&&!selected)continue;
-      const reference=selected&&window.COFdrawCrystalDesign?.active&&window.COFdrawCrystalDesign.isReference;
-      const choice=reference?{compatible:true,reason:'Precursor in the published crystal model.'}:monomerChoice(item,block,checkedMonomer(block==="a"?"b":"a"));
-      if(block==='b'&&$("smiles-a").value.trim()&&!choice.compatible&&!selected)continue;
-      const o=option(item.id,`${L.displayName(item)}${choice.compatible?"":" — unavailable"}`);o.disabled=!choice.compatible;o.title=choice.reason;select.append(o);
+  for(const block of ['a','b']){
+    const select=$('preset-'+block),current=libraryCurrent(block),other=checkedMonomer(block==='a'?'b':'a');
+    const currentInfo=current.item||checkedMonomer(block);
+    const reference=window.COFdrawCrystalDesign?.active&&window.COFdrawCrystalDesign.isReference;
+    const unavailable=Boolean(currentInfo&&!reference&&!monomerChoice(currentInfo,block,other).compatible);
+    select.replaceChildren();
+    if(current.smiles){
+      const pinned=option(current.item?.id||'',current.name+' · Current '+block.toUpperCase()+(unavailable?' · unavailable':''));
+      pinned.disabled=unavailable;
+      pinned.title=current.item?L.displayName(current.item):current.smiles;
+      select.append(pinned);
     }
-    const matched=(state.library.monomer_presets||[]).find(item=>item.smiles===$(`smiles-${block}`).value.trim());
-    select.value=matched?.id||"";
+    select.classList.toggle('retained-unavailable',unavailable);
+    if(block==='b'){
+      const button=$('card-b').querySelector('.library-open');
+      button.textContent=unavailable&&other?'Find a replacement':'Library';
+      button.classList.toggle('replace-partner',Boolean(unavailable&&other));
+    }
+    const choices=new Map();
+    for(const item of state.library.monomer_presets||[]){
+      if(item===current.item||item.binary_eligible===false)continue;
+      const choice=monomerChoice(item,block,other);
+      if(block==='b'&&$('smiles-a').value.trim()&&!choice.compatible)continue;
+      choices.set(item,choice);
+    }
+    const ranked=L.rankPartners(state.library,[...choices.keys()],other,currentInfo,state.autoChemistry?null:$('linkage').value);
+    const options=document.createElement('optgroup');options.label=block==='b'&&other?'Compatible alternatives':'Other monomers';
+    for(const {item,reason} of ranked){
+      const choice=choices.get(item),entry=option(item.id,L.displayName(item));
+      entry.disabled=!choice.compatible;entry.title=reason||choice.reason;options.append(entry);
+    }
+    if(options.childElementCount)select.append(options);
+    if(!current.smiles||current.item){
+      const custom=option('','Custom / pasted structure');
+      if(current.smiles)select.append(custom);else select.prepend(custom);
+    }
+    select.value=current.item?.id||'';
   }
   refreshCombinations();
 }
@@ -430,7 +462,7 @@ function sync() {
   updatePublishedPrecursors();
   if((eligible||ref)&&(!state.recipe||state.inputsDirty&&state.autoChemistry))$('build').disabled=blocked;
   if(crystal?.active){
-    $('build').disabled=blocked||!$('smiles-a').value.trim()||!$('smiles-b').value.trim();
+    $('build').disabled=blocked||!L.periodicLinkageMatches(state.library,...selectedCatalogPair(),$('dia-linkage').value,false).length;
     $('build').textContent='Create drawing →';$('build').title='Draw the selected framework.';
     if(crystal.isReference&&crystal.report)$('build').disabled=blocked;
   }else if($('build').textContent==='Build 3D framework')$('build').textContent='Create drawing →';
@@ -470,7 +502,19 @@ function sync() {
     $('apply-style-options').disabled=!crystal.visible;
     for(const button of $('exports').children)button.disabled=!crystal.visible;
     $('canvas-empty').classList.add('hidden');
-  }else $('measure-pore').removeAttribute('title');
+  }else{
+    $('measure-pore').removeAttribute('title');
+    const empty=$('canvas-empty'),invalidPair=!multi()&&state.inputsDirty&&!construction.compatible&&!eligible&&!ref;
+    if(invalidPair){
+      $('framework-image').hidden=true;empty.classList.remove('hidden');
+      empty.querySelector('h3').textContent='Check the building blocks';
+      empty.querySelector('p').textContent=construction.reason;
+      $('drawing-summary').textContent='';
+    }else{
+      empty.querySelector('h3').textContent='Framework canvas';
+      empty.querySelector('p').textContent='Select Create drawing to see the framework.';
+    }
+  }
   window.dispatchEvent(new CustomEvent('cofdraw:state'));
 }
 function removeIdentity(keepFittedFace=false) {
@@ -538,10 +582,13 @@ function setPreview(block,result){
 }
 async function validateMonomer(block,quiet=false){
   const input=$(`smiles-${block}`).value.trim();if(!input)throw new Error(`Enter a SMILES for building block ${block.toUpperCase()}.`);
-  const result=await api("monomer",{smiles:input});if($(`smiles-${block}`).value.trim()===input)setPreview(block,result);if(!quiet)notice(`Building block ${block.toUpperCase()} checked · ${result.formula}.`);return result;
+  const result=await api("monomer",{smiles:input});
+  if($('smiles-'+block).value.trim()===input){setPreview(block,result);if(!quiet)notice(`Building block ${block.toUpperCase()} checked · ${result.formula}.`);}
+  return result;
 }
 async function refreshMonomers(){const results=await Promise.allSettled([validateMonomer("a",true),validateMonomer("b",true)]);for(const r of results)if(r.status==="rejected")notice(r.reason.message,true);}
 function setCrystalMonomers(items){
+  const checks=[];
   clearTimeout(liveDrawingTimer);selectionRevision++;
   $('assembly-count').value='2';fillAssembly();
   Object.assign(state,{recipe:null,result:null,sourceId:null,sourceMetadata:null,inputsDirty:true,dirty:false,jsonPending:false});
@@ -552,10 +599,11 @@ function setCrystalMonomers(items){
       const item=items[i];$('smiles-'+b).value=item?.smiles||'';$('label-'+b).value=item?.abbreviation||item?.label||'';
       delete state.monomers[b];$('preview-'+b).hidden=true;$('preview-label-'+b).hidden=false;
       $('formula-'+b).textContent=item?'Checking structure…':'No assigned precursor';
-      if(item?.smiles)validateMonomer(b,true).catch(e=>notice(e.message,true));
+      if(item?.smiles)checks.push(validateMonomer(b,true).catch(e=>notice(e.message,true)));
     }
   }
   $('linkage-search').value='';populateLinkages('imine');refreshChemistry();
+  return Promise.all(checks);
 }
 function setCombination(preset){
   topologyOverride=null;
@@ -634,7 +682,15 @@ for(const block of ["a","b"]){
   let validationTimer; $(`smiles-${block}`).addEventListener('input',()=>{clearTimeout(validationTimer);validationTimer=setTimeout(()=>{if($(`smiles-${block}`).value.trim())validateMonomer(block,true).then(queueDrawing).catch(e=>notice(e.message,true));},650);});
   $(`smiles-${block}`).addEventListener("input",()=>{$(`formula-${block}`).textContent="Preview needs update";$(`preview-${block}`).hidden=true;$(`preview-label-${block}`).hidden=false;delete state.monomers[block];$(`preset-${block}`).value="";markInputsChanged();refreshChemistry();});
   $(`label-${block}`).addEventListener("input",markInputsChanged);
-  $(`preset-${block}`).addEventListener("change",()=>{const item=state.library?.monomer_presets.find(p=>p.id===$(`preset-${block}`).value);if(!item)return;const choice=monomerChoice(item,block,checkedMonomer(block==='a'?'b':'a'));if(!choice.compatible){refreshPresetLists();notice(choice.reason,true);return;}$(`smiles-${block}`).value=item.smiles;$(`label-${block}`).value=item.abbreviation||item.label?.split(" · ")[0]||item.id;delete state.monomers[block];markInputsChanged();refreshChemistry();validateMonomer(block).then(queueDrawing).catch(e=>notice(e.message,true));});
+  $('preset-'+block).addEventListener('change',()=>{
+    const item=state.library?.monomer_presets.find(p=>p.id===$('preset-'+block).value),input=$('smiles-'+block);
+    if(!item){refreshPresetLists();input.focus();input.select();return;}
+    const choice=monomerChoice(item,block,checkedMonomer(block==='a'?'b':'a'));
+    if(!choice.compatible){refreshPresetLists();notice(choice.reason,true);return;}
+    input.value=item.smiles;$('label-'+block).value=item.abbreviation||item.label?.split(' · ')[0]||item.id;
+    delete state.monomers[block];markInputsChanged();refreshChemistry();
+    validateMonomer(block).then(queueDrawing).catch(e=>notice(e.message,true));
+  });
 }
 document.querySelectorAll(".validate-monomer").forEach(b=>b.addEventListener("click",()=>validateMonomer(b.dataset.block).catch(e=>notice(e.message,true))));
 comboInput.addEventListener('focus',()=>{refreshCombinations();showSuggestions();});
@@ -901,7 +957,12 @@ function libraryItem(){return state.library?.monomer_presets?.find(item=>item.id
 function libraryChoice(item){const target=$("library-target").value;return monomerChoice(item,target,target==="editor"?null:checkedMonomer(target==="a"?"b":"a"));}
 function libraryGroups(item){const groups=[...L.groupRows(item),...(item.catalog_reactive_groups||[])],seen=new Set();return groups.filter(g=>{const key=`${g.kind}:${g.count}`;if(seen.has(key))return false;seen.add(key);return true;});}
 function libraryReferenceOnly(item){return item.catalog_use==="reference_only"||item.automatic_prepare_supported===false||item.annotation_only===true;}
-function libraryCurrent(block){const smiles=$(`smiles-${block}`).value.trim(),item=state.library?.monomer_presets?.find(row=>row.smiles===smiles||row.canonical_smiles===smiles);return {smiles,item,name:smiles?(item?.abbreviation||$(`label-${block}`).value.trim()||"Custom monomer"):`Choose ${block.toUpperCase()}`};}
+function libraryCurrent(block){
+  const smiles=$('smiles-'+block).value.trim(),verified=state.monomers[block];
+  const canonical=verified?.input===smiles?verified.smiles:null;
+  const item=state.library?.monomer_presets?.find(row=>row.smiles===smiles||row.canonical_smiles===smiles||canonical&&row.canonical_smiles===canonical);
+  return {smiles,item,name:smiles?(item?.abbreviation||$('label-'+block).value.trim()||'Custom monomer'):'Choose '+block.toUpperCase()};
+}
 function updateLibraryPair(target){
   for(const block of ["a","b"]){const current=libraryCurrent(block),button=$(`library-step-${block}`),active=target===block;button.setAttribute("aria-pressed",String(active));button.disabled=libraryView.busy;button.classList.toggle("has-value",Boolean(current.smiles));$(`library-current-${block}`).textContent=current.name;button.title=current.item?L.displayName(current.item):current.name;button.setAttribute("aria-label",`Choose building block ${block.toUpperCase()}. Current: ${current.name}`);button.querySelector(".library-step-action").textContent=active?"Choosing":current.smiles?"Change":"Choose";}
   $("library-editor-mode").setAttribute("aria-pressed",String(target==="editor"));$("library-editor-mode").disabled=libraryView.busy;$("monomer-library-dialog").dataset.target=target;
@@ -964,24 +1025,51 @@ function drawLibrary(){
   }
   const groupsFor = item => partnerGroups.get(item) ?? item.linkage_functional_groups ?? [];
   setLibraryGroupOptions(L.linkageGroupOptions(visibleCatalog,groupsFor));
-  const searched=L.searchMonomers(visibleCatalog,$("library-search").value,$("library-sites").value,$("library-group").value,groupsFor),rows=partnerView&&!showAll?searched.filter(item=>libraryChoice(item).compatible):searched;
+  const searched=L.searchMonomers(visibleCatalog,$("library-search").value,$("library-sites").value,$("library-group").value,groupsFor);
+  const current=target==='editor'?null:libraryCurrent(target);
+  const other=target==='editor'?null:checkedMonomer(target==='a'?'b':'a');
+  const choices=new Map(searched.map(item=>[item,monomerChoice(item,target,other)]));
+  const filtered=searched.filter(item=>!partnerView||showAll||choices.get(item).compatible||item===current?.item);
+  const ranked=target==='editor'?filtered.map(item=>({item})):L.rankPartners(state.library,filtered,other,current?.item||checkedMonomer(target),state.autoChemistry?null:$('linkage').value);
+  const reasons=new Map(ranked.map(({item,reason})=>[item,reason]));
+  const rows=ranked.map(entry=>entry.item).filter(item=>item!==current?.item);
+  if(filtered.includes(current?.item))rows.unshift(current.item);
   $("library-show-all-field").hidden=!partnerView;$("library-target").disabled=libraryView.busy;
   updateLibraryPair(target);
-  $("library-context").textContent=target==="editor"?"Browse any monomer to edit or export on its own.":partnerView?(!checkedMonomer('a')?"Check A's structure before choosing a partner.":showAll?`All monomers shown. Unavailable partners for ${libraryCurrent('a').name} are disabled.`:`Choose a compatible B for ${libraryCurrent('a').name}. ${state.autoChemistry?'Chemistry matches automatically.':`Linkage: ${linkageInfo().label||$("linkage").value}.`}`):target==="b"?"Choose A first to narrow this list to compatible partners.":"Choose A, then select a compatible partner B.";
-  $("library-count").textContent=`${rows.length} ${partnerView&&!showAll?'compatible ':''}of ${visibleCatalog.length} monomers`;
+  const currentChoice=current?.item||target!=='editor'&&checkedMonomer(target);
+  const retained=current?.smiles&&currentChoice&&other&&!monomerChoice(currentChoice,target,other).compatible;
+  $("library-context").textContent=target==="editor"?"Browse any monomer to edit or export on its own.":partnerView?(!other?"Check A’s structure to see compatible partners.":retained?`Current B (${current.name}) is incompatible with ${libraryCurrent('a').name}. Choose a replacement below.`:`Partners for ${libraryCurrent('a').name}${state.autoChemistry?'':` · ${linkageInfo().label||$("linkage").value}`}.`):target==="b"?"Choose A to see compatible partners.":"Choose A. A compatible B stays selected.";
+  const nCompatible=filtered.filter(item=>choices.get(item).compatible).length;
+  $("library-count").textContent=partnerView&&!showAll?`${nCompatible} compatible of ${visibleCatalog.length} monomers`:`${rows.length} of ${visibleCatalog.length} monomers`;
   const list=$("library-list");libraryView.observer?.disconnect();list.replaceChildren();list.scrollTop=0;
+  if(current?.smiles&&!current.item&&!$('library-search').value.trim()&&$('library-sites').value==='all'&&$('library-group').value==='all'){
+    const card=document.createElement('article'),heading=document.createElement('strong'),name=document.createElement('p');
+    const preview=document.createElement('img'),actions=document.createElement('div'),edit=document.createElement('button');
+    card.className='library-row';card.dataset.current=target;
+    card.dataset.availability=retained?'incompatible':'available';
+    heading.textContent='Current '+target.toUpperCase();name.className='library-card-name';name.textContent=current.name;
+    if(checkedMonomer(target)){preview.src=$('preview-'+target).src;preview.alt=current.name+' chemical structure';preview.className='custom-current-preview';}
+    actions.className='library-card-actions';edit.type='button';edit.className='library-card-details';edit.textContent='Draw / edit';
+    edit.onclick=()=>{$('monomer-library-dialog').close();openSketch(target);};
+    actions.append(edit);card.append(heading);if(preview.hasAttribute('src'))card.append(preview);card.append(name,actions);list.append(card);
+  }
   const byId=new Map(rows.map(item=>[item.id,item]));
   libraryView.observer="IntersectionObserver" in window?new IntersectionObserver(entries=>{
     for(const entry of entries)if(entry.isIntersecting){libraryView.observer?.unobserve(entry.target);loadLibraryThumbnail(entry.target,byId.get(entry.target.dataset.id));}
   },{root:list,rootMargin:"120px 0px"}):null;
   for(const item of rows){
-    const choice=libraryChoice(item),reference=libraryReferenceOnly(item),row=document.createElement("article");row.className=`library-row library-structure-card${choice.compatible?"":" unavailable"}`;row.dataset.id=item.id;row.dataset.availability=reference?"reference":choice.compatible?"available":"incompatible";
+    const choice=choices.get(item),reference=libraryReferenceOnly(item),row=document.createElement("article");row.className=`library-row library-structure-card${choice.compatible?"":" unavailable"}`;row.dataset.id=item.id;row.dataset.availability=reference?"reference":choice.compatible?"available":"incompatible";
+    const isCurrent=item===current?.item;if(isCurrent)row.dataset.current=target;
     const heading=document.createElement("div");heading.className="library-card-heading";
     const title=document.createElement("strong"),count=document.createElement("span");title.textContent=item.abbreviation||item.label||item.id;title.title=L.displayName(item);count.className="library-site-badge";count.textContent=L.connectionCount(item)===null?"?c":`${L.connectionCount(item)}c`;heading.append(title,count);
     const inspect=document.createElement("button");inspect.className="inspect-monomer library-thumbnail";inspect.type="button";inspect.setAttribute("aria-label",`Inspect ${L.displayName(item)}`);
     const img=document.createElement("img"),pending=document.createElement("span");img.alt=`${item.abbreviation||item.id} chemical structure`;img.hidden=true;img.decoding="async";pending.className="thumbnail-state";pending.textContent="Structure loads when visible";inspect.append(img,pending);inspect.addEventListener("click",()=>selectLibraryItem(item.id));
     const name=document.createElement("p"),status=document.createElement("p");name.className="library-card-name";name.textContent=item.full_name||item.label||item.id;name.title=name.textContent;status.className="library-card-status";status.id=`library-choice-${item.id}`;status.textContent=reference?"Reference only · inspect or edit":choice.compatible?(target==="editor"?"Available in editor":partnerView?"Compatible partner":"Available for drawing"):choice.reason;status.title=choice.reason;
     const actions=document.createElement("div"),details=document.createElement("button"),apply=document.createElement("button");actions.className="library-card-actions";details.type="button";details.className="library-card-details";details.textContent="Details";details.addEventListener("click",()=>selectLibraryItem(item.id));apply.className="library-use";apply.type="button";apply.textContent=target==="editor"?"Open editor":`Use as ${target.toUpperCase()}`;apply.disabled=!choice.compatible||libraryView.busy;apply.title=choice.reason;apply.setAttribute("aria-label",`Use ${item.abbreviation||item.id} ${target==="editor"?"in editor":`as ${target.toUpperCase()}`}`);apply.addEventListener("click",()=>applyLibraryItem(item));actions.append(details,apply);
+    if(isCurrent){
+      apply.textContent='Current '+target.toUpperCase();
+      apply.setAttribute('aria-label','Current '+target.toUpperCase()+', '+title.textContent);
+    }else if(choice.compatible&&reasons.get(item))status.textContent=reasons.get(item);
     apply.setAttribute("aria-describedby",status.id);const sa=document.createElement('p');sa.className='library-sa';sa.dataset.saScore='true';const score=item.synthetic_accessibility;sa.textContent=score?.available?`SA Score ${score.score.toFixed(2)} / 10`:'SA Score unavailable';sa.title='1 easier–10 harder; finite-molecule heuristic, not a synthesis route or COF yield.';
     row.append(heading,inspect,name,status,sa,actions);list.append(row);if(libraryView.observer)libraryView.observer.observe(row);else loadLibraryThumbnail(row,item);
   }
@@ -994,9 +1082,19 @@ async function applyLibraryItem(item=libraryItem()){
   if(!item||libraryView.busy||!libraryChoice(item).compatible)return;const target=$("library-target").value;
   if(target==="editor"){$("monomer-library-dialog").close();openSketch("a",item);return;}
   libraryView.busy=true;$("library-apply").disabled=true;$("library-edit").disabled=true;
-  try{$(`smiles-${target}`).value=item.smiles;$(`label-${target}`).value=item.abbreviation||item.label||item.id;delete state.monomers[target];markInputsChanged();await validateMonomer(target,true);refreshChemistry();queueDrawing();notice(`Building block ${target.toUpperCase()} loaded from the monomer library.`);
-    if(target==="a"){$("library-target").value="b";$("library-search").value="";$("library-sites").value="all";$("library-group").value="all";$("library-show-all").checked=false;libraryView.selected=null;}else $("monomer-library-dialog").close();
-  }catch(e){$("library-compatibility").textContent=e.message;$("library-compatibility").classList.add("unavailable");}finally{libraryView.busy=false;drawLibrary();}
+  try{
+    if(libraryCurrent(target).item!==item||!checkedMonomer(target)){
+      $('smiles-'+target).value=item.smiles;$('label-'+target).value=item.abbreviation||item.label||item.id;
+      delete state.monomers[target];markInputsChanged();await validateMonomer(target,true);
+    }
+    queueDrawing();
+    const a=checkedMonomer('a'),b=checkedMonomer('b')||libraryCurrent('b').item;
+    if(target==='a'&&(!b||!monomerChoice(b,'b',a).compatible)){
+      $('library-target').value='b';$('library-search').value='';$('library-sites').value='all';$('library-group').value='all';
+      $('library-show-all').checked=false;libraryView.selected=null;
+    }else $('monomer-library-dialog').close();
+  }catch(e){$("library-compatibility").textContent=e.message;$("library-compatibility").classList.add("unavailable");}
+  finally{libraryView.busy=false;if($('monomer-library-dialog').open)drawLibrary();}
 }
 $("open-monomer-library").addEventListener("click",()=>openLibrary("a"));document.querySelectorAll(".library-open").forEach(b=>b.addEventListener("click",()=>openLibrary(b.dataset.block)));
 $("monomer-library-dialog").addEventListener("close",()=>libraryView.observer?.disconnect());
@@ -1256,6 +1354,6 @@ function selectedFigureName(){
 function selectedCatalogPair(){
   return ['a','b'].map(block=>{const input=$('smiles-'+block).value.trim();return state.library?.monomer_presets?.find(row=>row.smiles===input||row.canonical_smiles===input)||checkedMonomer(block);});
 }
-window.COFdrawStudio={state,periodicPair:()=>periodicLinkage(...selectedCatalogPair()),planarPair:()=>L.compatibleLinkages(state.library||{},...selectedCatalogPair()).length>0,selectedFigureName,refreshStyles(){drawStyles();setStyleDescription();drawStyleControls();},loadSource,precursorSVG:async smiles=>(await libraryPreviews.request(smiles)).result.svg,showExports,selectedDescriptor,api,notice,render,acceptRecipe,removeIdentity,syncJSON,sync,drawLayout,drawLayoutTable,changedLayout,saveText,saveExport,chooseStyle,refreshChemistry,showSourceMonomers,drawStyleControls,applyDescriptionPlan,geometryReviewMessage,setCrystalMonomers,queueDrawing};
+window.COFdrawStudio={state,selectedCatalogPair,periodicPair:()=>periodicLinkage(...selectedCatalogPair()),planarPair:()=>L.compatibleLinkages(state.library||{},...selectedCatalogPair()).length>0,selectedFigureName,refreshStyles(){drawStyles();setStyleDescription();drawStyleControls();},loadSource,precursorSVG:async smiles=>(await libraryPreviews.request(smiles)).result.svg,showExports,selectedDescriptor,api,notice,render,acceptRecipe,removeIdentity,syncJSON,sync,drawLayout,drawLayoutTable,changedLayout,saveText,saveExport,chooseStyle,refreshChemistry,showSourceMonomers,drawStyleControls,applyDescriptionPlan,geometryReviewMessage,setCrystalMonomers,queueDrawing};
 window.COFdrawStudio.applyCofexAssembly=applyCofexAssembly;
 initialize();

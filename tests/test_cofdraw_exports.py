@@ -232,7 +232,7 @@ def test_verified_source_mol_fast_path_matches_parser_and_unknown_stereo(tmp_pat
                for b in ET.fromstring(slow_xml).iter("b"))
 
 
-@pytest.mark.parametrize("smiles", ["F[C@H](Cl)Br", "F/C=C/Cl", r"F/C=C\Cl"])
+@pytest.mark.parametrize("smiles", ["F/C=C/Cl", r"F/C=C\Cl"])
 def test_source_mol_defined_stereo_uses_validated_parser_fallback(tmp_path, smiles):
     if not Chem.HasChemDrawCDXSupport():
         pytest.skip("Native writer unavailable")
@@ -242,6 +242,21 @@ def test_source_mol_defined_stereo_uses_validated_parser_fallback(tmp_path, smil
     report = json.loads((tmp_path / "fixture.chemical-export.json").read_text())
     assert report["molecule_input"] == "scoped_MOL_parser"
     assert "stereo" in report["source_mol_fallback_reason"]
+
+
+@pytest.mark.parametrize("smiles", ["F[C@H](Cl)Br", "F[C@@H](Cl)Br", "C[C@H]1CC[C@@H](F)CC1"])
+def test_verified_tetrahedral_wedges_avoid_global_stereo_search(tmp_path, monkeypatch, smiles):
+    if not Chem.HasChemDrawCDXSupport():
+        pytest.skip("Native writer unavailable")
+    mol = Chem.MolFromSmiles(smiles)
+    rdDepictor.Compute2DCoords(mol)
+    Chem.MolToMolFile(mol, str(tmp_path / "fixture.mol"))
+    def no_parse(*args, **kwargs):
+        raise AssertionError("Verified tetrahedral wedges require only local parity checks")
+    monkeypatch.setattr(Chem, "MolFromMolBlock", no_parse)
+    assert export_chemical_formats(tmp_path, "fixture", source_mol=mol) == ["sdf", "cdxml"]
+    restored = Chem.MolsFromCDXML((tmp_path / "fixture.cdxml").read_text())[0]
+    assert Chem.MolToSmiles(restored) == Chem.MolToSmiles(mol)
 
 
 def test_source_mol_mismatch_cannot_replace_stored_graph(tmp_path):

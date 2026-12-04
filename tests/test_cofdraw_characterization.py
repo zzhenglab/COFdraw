@@ -122,6 +122,24 @@ def test_two_element_structure_factor_interference_is_not_count_squared():
         assert peak["integrated_intensity_arbitrary"] == pytest.approx(expected)
 
 
+def test_narrow_scan_budgets_only_independent_in_range_structure_factors(monkeypatch):
+    # Only +/-100 and its cubic equivalents reach this window. For two atoms
+    # the structure-factor budget is three independent vectors times two.
+    source = crystal([(0, 0, 0), (.13, .27, .31)], ["C", "N"])
+    expected = powder_xrd(source, two_theta_min=21, two_theta_max=24)
+    monkeypatch.setattr("cof_vision.cofdraw_characterization.MAX_ATOM_REFLECTIONS", 6)
+    assert powder_xrd(source, two_theta_min=21, two_theta_max=24) == expected
+    # The second shell has six independent vectors and the first is outside
+    # this scan. Its budget is independent of the number of lower-angle peaks.
+    monkeypatch.setattr("cof_vision.cofdraw_characterization.MAX_ATOM_REFLECTIONS", 12)
+    peak, = powder_xrd(source, two_theta_min=31, two_theta_max=33)["peaks"]
+    indices = {tuple(index) for index in peak["hkls"]}
+    assert len(indices) == peak["multiplicity"] == 12
+    assert indices == {tuple(-v for v in index) for index in indices}
+    with pytest.raises(ValueError, match="bounded workload"):
+        powder_xrd(source, two_theta_min=21, two_theta_max=33)
+
+
 def test_triclinic_reciprocal_metric_rotation_and_origin_invariance():
     source = crystal([(0.12, .25, .33), (.61, .39, .77)], ["C", "O"], cell=cell_from_parameters(5, 6, 7, 75, 82, 68))
     original = powder_xrd(source, two_theta_max=65)

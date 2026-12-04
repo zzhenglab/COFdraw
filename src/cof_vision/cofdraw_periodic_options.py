@@ -137,7 +137,8 @@ def periodic_options(recipe, manifest, *, design=None, source_sha256=None):
     from .cofdraw_dia import SUPPORTED_LINKAGES
     if result['options']:
         result['reason']='Choose a matching periodic design, then inspect its geometry before calculating pore properties.'
-    elif selected in SUPPORTED_TEMPLATES or selected=='dia_4_2' and fresh['linkage'] in SUPPORTED_LINKAGES:
+    elif (selected in SUPPORTED_TEMPLATES or selected=='dia_4_2' and fresh['linkage'] in SUPPORTED_LINKAGES
+          or selected=='tbo_4_3' and fresh['linkage']=='imine'):
         result['reason']='Build a cell from these precursors and the selected net. The builder checks the periodic bonds and contacts.'
     else:
         result['reason']='This connectivity needs a corresponding CIF for periodic properties.'

@@ -439,22 +439,26 @@
   }
   function inputsChanged(){
     if(!id)return;
-    const match=studio.periodicPair();
-    if(!match&&(studio.planarPair()||restoredReference)){
+    const pair=studio.selectedCatalogPair();
+    if(pair.some(m=>!m)){
+      startCustom();$('drawing-summary').textContent='Waiting for both precursor structures.';return;
+    }
+    const fixed=window.COFdrawLibrary.periodicLinkageMatches(studio.state.library,...pair,$('dia-linkage').value,false)[0];
+    const match=studio.state.autoChemistry?(fixed?.id||studio.periodicPair()):studio.periodicPair();
+    if(!match){
       leave();studio.queueDrawing();
-      studio.notice('The reference model has been closed. The new precursors are editable in the drawing workspace.');
       return;
     }
-    if(match&&studio.state.autoChemistry&&$('dia-linkage').value!==match&&$('dia-linkage').value!=='secondary_amine')$('dia-linkage').value=match;
+    $('dia-linkage').value=match;
     startCustom();
-    if(!precursor('a').smiles||!precursor('b').smiles){
-      $('drawing-summary').textContent='Choose or draw both building blocks.';return;
-    }
     timer=setTimeout(build,600);
   }
   async function build(){
     if(!id)return;
     if(restoredReference)return drawView();
+    if(!window.COFdrawLibrary.periodicLinkageMatches(studio.state.library,...studio.selectedCatalogPair(),$('dia-linkage').value,false).length){
+      inputsChanged();return;
+    }
     startCustom();
     await generate(null,revision);
   }
@@ -504,18 +508,7 @@
       const choices=[];
       let cells={viewer:result.viewer,repeats:result.repeats||[1,1,1]};
       if(!restoredReference){
-        const n=result.structure.atoms.length,counts=[2,2,2];
-        const lengths=result.structure.cell.map(axis=>Math.hypot(...axis));
-        // Prefer repeats along shorter lattice vectors when the full set would exceed the viewer limit.
-        for(const axis of [0,1,2].sort((a,b)=>lengths[b]-lengths[a])){
-          if(n*counts.reduce((p,k)=>p*k,1)<=12000)break;
-          counts[axis]=1;
-        }
-        cells={viewer:result.viewer,repeats:[1,1,1]};
-        if(counts.some(k=>k>1)){
-          try{cells=await studio.api('science/reports/'+result.report_id+'/view',{repeats:counts});}
-          catch(error){cells.warning='Showing the source cell. The repeated view could not be prepared. '+error.message;}
-        }
+        cells=await lab.initialPeriodicView(result,studio.api);
         if(token!==revision)return;
       }
       if(result.chemical_cage_svg||cells?.viewer?.bonds?.length)choices.push('Framework drawing');
@@ -580,7 +573,8 @@
       if(!Number.isInteger(count)||count<1||count>7)throw Error('Diamond network count must be between 1 and 7.');
       const topology=project.topology||'dia';
       if(!['dia','lon','4h','6h'].includes(topology))throw Error('Unknown reticular net.');
-      id=custom;enterDrawing();$('reticular-net').value=topology;$('dia-linkage').value=linkage;$('dia-net-count').value=String(count);startCustom();studio.setCrystalMonomers(project.monomers);await build();
+      id=custom;enterDrawing();$('reticular-net').value=topology;$('dia-linkage').value=linkage;$('dia-net-count').value=String(count);startCustom();
+      const token=revision;await studio.setCrystalMonomers(project.monomers);if(token===revision)await build();
     }else if(!entries.has(project.template_id)||![null,'aryl_f'].includes(project.linker_edit??null))
       throw new Error('Unknown crystal model or linker modification in this project.');
     else await select(project.template_id,project.linker_edit??null,project.version===1||project.reference_only===true);

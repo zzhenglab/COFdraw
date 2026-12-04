@@ -567,12 +567,20 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
                                 "cofex_id": value.get("cofex_id"), "sha256": digest, **metadata})
             except (ValueError, KeyError, OSError) as exc:
                 errors.append(str(exc))
+        from .cofdraw_family_screen import partner_fingerprint
         from .cofdraw_synthesis import synthetic_accessibility
         from .cofdraw_describe import NAMED_PAIRS, NAMED_DESIGNS
         from .cofdraw_mixed import MIXED_EXAMPLES, mixed_pore_patterns
         from .cofdraw_self import self_examples
         monomers = decorated_monomers(catalog_monomers(catalog))
-        monomers = [{**m, 'synthetic_accessibility': synthetic_accessibility(m.get('smiles', ''))} for m in monomers]
+        monomers = [{**m, 'partner_fingerprint': partner_fingerprint(m['canonical_smiles']),
+                     'synthetic_accessibility': synthetic_accessibility(m.get('smiles', ''))} for m in monomers]
+        try:
+            pairs = reported_partner_pairs()
+        except (OSError, KeyError, ValueError) as exc:
+            errors.append(f"Reported partner index unavailable: {exc}")
+            pairs = []
+        extra_graphs = {s for pair in pairs for s in pair['smiles']} - {m['canonical_smiles'] for m in monomers}
         return {"schema_version": VERSION, "linkages": library_linkages(catalog), "source_recipes": sources,
                 "templates": TEMPLATES, "topology_catalog": library_topologies(catalog),
                 "style_controls": {"hydrogen_labels":["show","compact"], "element_schemes": ["style_default", *ELEMENT_SCHEMES], "palettes":list(PALETTES),"palette_colors":PALETTES,"fonts":FONTS,"edge_styles":["wavy_cross","dashed","crossbar","bond_stub"],"boundary_cuts":["linkage","aryl","hub"],
@@ -583,7 +591,8 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
                                    "layer_count_by_style":{s["id"]:[2,s.get("max_layers",5)] for s in STYLES if s["category"] == "layered"},
                                    "layer_spacing":[.015,.09],"projection_tilt":[0.,65.],"depth_fade":[0.,1.],
                                    "fill_opacity":[.05,.6],"font_scale":[.6,1.6],"bond_scale":[.5,2.5]},
-                "styles": STYLES, "monomer_presets": monomers,
+                "styles": STYLES, "monomer_presets": monomers, "reported_partner_pairs": pairs,
+                "reported_partner_fingerprints": {s: partner_fingerprint(s) for s in sorted(extra_graphs)},
                 "assembly_examples": [*self_examples(), *MIXED_EXAMPLES],
                 "mixed_pore_patterns": mixed_pore_patterns(),
                 "cof_presets": catalog.get("cof_presets", PRESETS), "catalog_version": catalog.get("catalog_version", "builtin-1"),
@@ -700,9 +709,11 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
     @router.post("/monomer")
     def monomer(request: MonomerDrawing):
         try:
+            from .cofdraw_family_screen import partner_fingerprint
             from .cofdraw_synthesis import synthetic_accessibility
             result = normalize_monomer(**request.model_dump())
             result['synthetic_accessibility'] = synthetic_accessibility(result['smiles'])
+            result['partner_fingerprint'] = partner_fingerprint(result['smiles'])
             return result
         except (ValueError, KeyError, TypeError, RuntimeError, IndexError, OverflowError) as exc:
             raise HTTPException(422, str(exc)) from exc
@@ -950,6 +961,9 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
         from . import __version__
         result=deepcopy(result)
         if 'structure' in result and 'viewer' in result:
+            if result['structure'].get('cell') and result['structure'].get('atoms'):
+                from .cofdraw_characterization import default_powder_max
+                result['default_powder_max_degrees']=default_powder_max(result['structure'])
             from .cofdraw_layer_pores import add_layer_pore_options
             try:
                 add_layer_pore_options(result)
@@ -1146,6 +1160,11 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
                     ref.get('literature_name'), doi, recipe.get('linkage'))
         return matches
 
+    @lru_cache(maxsize=1)
+    def reported_partner_pairs():
+        from .cofdraw_family_screen import binary_report_counts, indexed_precursor_reports
+        return binary_report_counts(reviewed_precursor_reports(), indexed_precursor_reports())
+
     @router.post('/published-precursors')
     def published_precursors(request: PrecursorSelection):
         from .cofdraw_family_screen import indexed_precursor_reports
@@ -1154,7 +1173,10 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
             key = tuple(sorted(canonical(s) for s in request.smiles))
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
-        rows = [*reviewed_precursor_reports().get(key, ()), *indexed_precursor_reports().get(key, ())]
+        try:
+            rows = [*reviewed_precursor_reports().get(key, ()), *indexed_precursor_reports().get(key, ())]
+        except (KeyError, OSError, ValueError) as exc:
+            raise HTTPException(503, f"Published precursor index unavailable: {exc}") from exc
         # Preserve independently reported names/phases for the same set of feeds.
         # Reviewed assignments take precedence over the same indexed citation.
         unique = {}
@@ -1232,8 +1254,6 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
             with lock:
                 from .cofdraw_spatial import SPATIAL
                 key=(recipe.get('selected_template') or {}).get('id')
-                if key in SPATIAL and key!='dia_4_2' or key=='branched_4_3':
-                    return {'available':False,'reason':'This spatial design has a building-block net. Atomic coordinates and a validated cell are required for a periodic CIF.'}
                 source_digest=source_recipe(request.source_recipe_id)[1] if request.source_recipe_id else None
                 source_rule=manifest.get('source_layer_designs',{}).get(request.source_recipe_id)
                 if request.source_recipe_id and request.layer_spacing is None and not source_rule:
@@ -1242,8 +1262,25 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
                                 and r.get('source_recipe_sha256')==source_digest),None)
                     if exact:
                         return reported_result(exact,manifest,request)
+                if key in SPATIAL and key not in ('dia_4_2', 'tbo_4_3') or key=='branched_4_3':
+                    return {'available':False,'reason':'This spatial design has a building-block net. Atomic coordinates and a validated cell are required for a periodic CIF.'}
                 try:
                     design = validated_design(recipe,source_rule=source_rule,source_sha256=source_digest)
+                    if key=='tbo_4_3':
+                        from .cofdraw_cofex import recipe_record
+                        from .cofdraw_crystal_figures import precursor_scenes
+                        from .cofdraw_tbo import build_tbo
+                        if request.layer_spacing is not None:
+                            raise ValueError('The tbo net is bonded in three dimensions. Layer spacing applies to sheets.')
+                        structure, validation = build_tbo(design[0])
+                        provenance = structure['provenance']
+                        provenance['drawing_cofex'] = recipe_record(recipe)
+                        result = crystal_exports(None, structure, request.repeats)
+                        result['crystal_details'].update(precursor_scenes(structure, validation['periodic_bonds']))
+                        result.update(available=True, cell_validation=validation, scope=provenance['qualification'])
+                        result['exports']['cif'] = result['exports']['cif'].replace('data_COFdraw\n',
+                            'data_COFdraw\n# COFdraw unrelaxed single-network tbo arylimine starting model.\n',1)
+                        return scientific_result(result, 'build-periodic', request.model_dump())
                     if key=='dia_4_2':
                         if request.layer_spacing is not None:
                             return {'available':False,'reason':'Layer spacing applies to layered models. The diamond builder determines a three-dimensional cell from the precursors.'}

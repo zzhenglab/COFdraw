@@ -16,7 +16,7 @@ from .framework_drawing import _ports
 
 
 SINGLE_FACE_SHEET_TEMPLATES = ('hcb_3_3', 'hcb_3_2', 'sql_4_2', 'sql_4_4')
-SUPPORTED_TEMPLATES = (*SINGLE_FACE_SHEET_TEMPLATES, 'kgm_4_2')
+SUPPORTED_TEMPLATES = (*SINGLE_FACE_SHEET_TEMPLATES, 'kgm_4_2', 'mtf_4_3')
 MAX_CELL_SITES = 360
 ORGANIC_ELEMENTS = {1, 5, 6, 7, 8, 9, 14, 15, 16, 17, 35, 53}
 
@@ -88,7 +88,7 @@ def _tilt_phenyl_arms(mol, core, general_tilt):
     return count
 
 
-def _relieve_fragment(mol, ports, cap_element):
+def _relieve_fragment(mol, ports, cap_element, *, imine_angles=False):
     """Minimize a capped fragment while fixing each junction and its tangent."""
     capped = Chem.RWMol(mol)
     fixed = set()
@@ -113,6 +113,12 @@ def _relieve_fragment(mol, ports, cap_element):
         return False
     for i in fixed:
         ff.AddFixedPoint(i)
+    if imine_angles:
+        for dummy, endpoint in ports.values():
+            anchor, = (a.GetIdx() for a in mol.GetAtomWithIdx(endpoint).GetNeighbors()
+                       if a.GetIdx() != dummy and a.GetAtomicNum() > 1)
+            ff.MMFFAddAngleConstraint(anchor, endpoint, dummy, False, 115., 125., 1.)
+            ff.MMFFAddPositionConstraint(anchor, .10, 45.)
     for atom in capped.GetAtoms():
         i = atom.GetIdx()
         if atom.GetAtomicNum() > 1 and i not in fixed:
@@ -136,7 +142,8 @@ def _embedded_block(mol, ports, xy, seed, cap_element):
     for dummy, endpoint in ports.values():
         capped.ReplaceAtom(dummy, Chem.Atom(cap_element))
         for i in (dummy, endpoint):
-            fixed[i] = Point3D(*xy[i], 0.)
+            point = xy[i] if len(xy[i]) == 3 else (*xy[i], 0.)
+            fixed[i] = Point3D(*point)
     capped = capped.GetMol()
     Chem.SanitizeMol(capped)
     capped = Chem.AddHs(capped)
@@ -196,7 +203,8 @@ def _check_double_bond_stereo(mol, specified):
             raise ValueError('The fitted fragment does not retain its specified double-bond geometry.')
 
 
-def _block(component, general_tilt=0, cap_element=None, embed_seed=None, imine_mode=None):
+def _block(component, general_tilt=0, cap_element=None, embed_seed=None, imine_mode=None,
+           fitted_xy=None):
     mol = Chem.MolFromSmiles(component['fragment_smiles'])
     if mol is None or len(Chem.GetMolFrags(mol)) != 1:
         raise ValueError('Each reacted building block must be one connected molecule.')
@@ -210,17 +218,24 @@ def _block(component, general_tilt=0, cap_element=None, embed_seed=None, imine_m
     ports = _ports(mol)
     compute_2d_coords(mol, canonOrient=False, forceRDKit=True)
     conformer = mol.GetConformer()
-    xy = conformer.GetPositions()[:, :2]
-    if imine_mode:
-        normalize_linkage_ports(mol, xy, component['linkage'], preserve_uniform=True, straight_only=imine_mode == 'straight')
-    xy = (xy - xy[[a for _, a in ports.values()]].mean(axis=0)) * (1.4/1.5)
-    for i, (x, y) in enumerate(xy):
-        conformer.SetAtomPosition(i, (float(x), float(y), 0.))
+    if fitted_xy is None:
+        xy = conformer.GetPositions()[:, :2]
+        if imine_mode:
+            normalize_linkage_ports(mol, xy, component['linkage'], preserve_uniform=True, straight_only=imine_mode == 'straight')
+        xy = (xy - xy[[a for _, a in ports.values()]].mean(axis=0)) * (1.4/1.5)
+    else:
+        xy = fitted_xy
+    coords = xy if xy.shape[1] == 3 else np.column_stack((xy, np.zeros(len(xy))))
+    if xy.shape[1] == 3:
+        conformer.Set3D(True)
+    for i, point in enumerate(coords):
+        conformer.SetAtomPosition(i, tuple(point))
     # Port bonds remain in place during hydrogen addition, so a C=N port has
     # the same valence and H count as the actual inter-block C=N bond.
     mol = _embedded_block(mol, ports, xy, embed_seed, cap_element) if embed_seed is not None else Chem.AddHs(mol, addCoords=True)
     tilted_rings = 0 if embed_seed is not None else _tilt_phenyl_arms(mol, set(core), general_tilt)
-    if cap_element is not None and embed_seed is None and not _relieve_fragment(mol, ports, cap_element):
+    if cap_element is not None and embed_seed is None and not _relieve_fragment(
+            mol, ports, cap_element, imine_angles=fitted_xy is not None):
         raise ValueError('The restrained fragment geometry did not converge.')
     _check_double_bond_stereo(mol, specified)
     indices = [a.GetIdx() for a in mol.GetAtoms() if a.GetAtomicNum()]
@@ -360,30 +375,41 @@ def _cell_atoms(blocks, edges, pose, spacing, order):
     basis = np.zeros((3, 3))
     basis[:2, :2] = cell
     basis[2, 2] = spacing
-    inverse = np.linalg.inv(basis)
-    atoms, bonds, wraps, offsets, formal_charges = [], [], [], [], []
+    positions = []
     for i, block in enumerate(blocks):
-        offsets.append(len(atoms))
         xyz = block['xyz'].copy()
         xyz[:, :2] = _rotate(xyz[:, :2]*mirror[i], angles[i]) + centers[i]
         # In-plane reversal must be a proper 3D rotation to preserve handedness.
         xyz[:, 2] = xyz[:, 2]*mirror[i][1] + spacing/2
+        positions.append(xyz)
+    edges3 = [(i, j, (*t, 0)) for i, j, t in edges]
+    structure, bonds, charges = _wrap_blocks(blocks, edges3, positions, basis, ports, order)
+    return structure, bonds, charges, lengths, angle_error
+
+
+def _wrap_blocks(blocks, edges, positions, basis, ports, order):
+    """Wrap real atom sites and transport every covalent edge into the cell basis."""
+    inverse = np.linalg.inv(basis)
+    atoms, bonds, wraps, offsets, formal_charges = [], [], [], [], []
+    for block, xyz in zip(blocks, positions):
+        offsets.append(len(atoms))
         fraction = xyz @ inverse
         wrap = np.floor(fraction + 1e-10).astype(int)
         wraps.append(wrap)
         atoms.extend({'element': element, 'fractional': p.tolist(),
                       **({'isotope': isotope} if isotope else {}), 'component': block['component']}
                      for element, isotope, p in zip(block['elements'], block['isotopes'], fraction-wrap))
-        charges = [{'atom': offsets[i]+j, 'formal_charge': charge}
+        start = offsets[-1]
+        charges = [{'atom': start+j, 'formal_charge': charge}
                    for j, charge in enumerate(block['charges']) if charge]
         formal_charges.extend(charges)
-        bonds.extend((offsets[i]+a, offsets[i]+b, wrap[b]-wrap[a], kind)
+        bonds.extend((start+a, start+b, wrap[b]-wrap[a], kind)
                      for a, b, kind in block['bonds'])
     for (i, j, shift), (p, q) in zip(edges, ports):
         a, b = blocks[i]['sites'][p], blocks[j]['sites'][q]
-        translation = np.array([*shift, 0])+wraps[j][b]-wraps[i][a]
+        translation = np.asarray(shift)+wraps[j][b]-wraps[i][a]
         bonds.append((offsets[i]+int(a), offsets[j]+int(b), translation, order))
-    return {'periodic': True, 'cell': basis.tolist(), 'atoms': atoms}, bonds, formal_charges, lengths, angle_error
+    return {'periodic': True, 'cell': basis.tolist(), 'atoms': atoms}, bonds, formal_charges
 
 
 def _interlayer_contact_height(blocks, pose):
@@ -410,11 +436,9 @@ def _interlayer_contact_height(blocks, pose):
     return math.ceil(float(vertical.max())*100)/100
 
 
-def build_periodic_layer(design, *, spacing=None):
-    """Build and check a single AA layer cell using the validated design."""
+def _rigid_layer_poses(design):
+    """Generate fitted block poses, then try internal torsional recovery as needed."""
     template = design['selected_template']['id']
-    if template not in SUPPORTED_TEMPLATES:
-        raise ValueError('The chosen connectivity has no automatic periodic cell builder.')
     components = design['components']
     block_types, reference, positions, edges = _net(template, {k: c['connectivity'] for k, c in components.items()})
     chiral = any('@' in c['fragment_smiles'] for c in components.values())
@@ -452,9 +476,6 @@ def build_periodic_layer(design, *, spacing=None):
         partner = unique['B' if key == 'A' else 'A']
         elements = {partner['elements'][i] for i in partner['sites']}
         cap_elements[key] = elements.pop() if len(elements) == 1 else None
-    best = None
-    reference_height = design.get('source_drawing_basis', {}).get('reference_layer_spacing_angstrom')
-    minimum_height = None
     long_bonds = any(e in {'Si', 'P', 'S', 'Cl', 'Br', 'I'} for block in blocks for e in block['elements'])
     methods = ('restrained_mmff94',) if long_bonds else ('rigid', 'phenyl_torsions', 'restrained_mmff94')
     if chiral:
@@ -472,6 +493,101 @@ def build_periodic_layer(design, *, spacing=None):
             if all(np.allclose(adjusted[k]['xyz'], unique[k]['xyz']) for k in unique):
                 continue
             blocks = [{**adjusted[k], 'component': k} for k in block_types]
+        yield blocks, edges, poses, method
+
+
+def _mtf_layer_poses(design):
+    """Fit and relax one complete (3,4)-connected mtf repeat at its shared imine sites."""
+    from .cofdraw_mtf import _fitted_motif, _motif
+
+    components = design['components']
+    if design['linkage'] != 'imine' or {c['connectivity'] for c in components.values()} != {3, 4}:
+        raise ValueError('The mtf layer builder requires arylimine junctions on three- and four-connected nodes.')
+    fragments = tuple((k, c['fragment_smiles'], c['connectivity']) for k, c in sorted(components.items()))
+    geometry, (centers, tile, initial_xy, ports) = _fitted_motif(fragments, False)
+    _, pairs, shifts, _, degrees = _motif()
+    by_degree = {c['connectivity']: k for k, c in components.items()}
+    kinds = [by_degree[n] for n in degrees]
+    sites = sum(Chem.AddHs(geometry[k][0]).GetNumAtoms() - n for k, n in zip(kinds, degrees))
+    if sites > 600:
+        raise ValueError('Automatic mtf cells are limited to 600 explicit sites.')
+    # Refine each shared C=N to its starting bond length. The same two
+    # endpoints act as caps on both partners, including across cell edges.
+    local = [xy.copy() for xy in initial_xy]
+    edges = [(a, b, t) for (a, b), t in zip(pairs, shifts)]
+    for (i, j, shift), (p, q) in zip(edges, ports):
+        d1, s1 = geometry[kinds[i]][1][p]
+        d2, s2 = geometry[kinds[j]][1][q]
+        offset = centers[j] + shift @ tile - centers[i]
+        left, right = local[i][s1], local[j][s2] + offset
+        vector = right - left
+        length = np.linalg.norm(vector)
+        if not np.isfinite(length) or abs(length - 1.29) > .14:
+            raise ValueError('The selected monomers cannot span the mtf junctions with consistent imine lengths.')
+        half = (.5 * 1.29 / length) * vector
+        mid = .5 * (left + right)
+        local[i][s1], local[i][d1] = mid - half, mid + half
+        local[j][s2], local[j][d2] = mid + half - offset, mid - half - offset
+
+    blocks = _relaxed_imine_blocks(components, kinds, local)
+    lengths, error = _audit_trans_imines(blocks, edges, ports, centers, tile)
+    pose = (0., tile, centers, np.zeros(len(kinds)), np.ones((len(kinds), 2)), ports, lengths, error)
+    yield blocks, edges, [pose], 'junction_constrained_mtf_fragments'
+
+
+def _relaxed_imine_blocks(components, kinds, coordinates):
+    """Relax each precursor with its two-atom junction traces held in the fitted positions."""
+    blocks = []
+    for k, xyz in zip(kinds, coordinates):
+        component = components[k]
+        cap = {'aryl_aldehyde': 'N', 'primary_arylamine': 'C'}[component['role']]
+        seed = 2941 if '@' in component['fragment_smiles'] else None
+        block = _block(component, general_tilt=45, cap_element=cap, fitted_xy=xyz, embed_seed=seed)
+        blocks.append({**block, 'component': k})
+    return blocks
+
+
+def _audit_trans_imines(blocks, edges, ports, centers, cell):
+    lengths, tangent_errors = [], []
+    for (i, j, shift), (p, q) in zip(edges, ports):
+        s1, s2 = blocks[i]['sites'][p], blocks[j]['sites'][q]
+        offset = centers[j] + shift @ cell - centers[i]
+        if len(offset) == 2:
+            offset = np.r_[offset, 0.]
+        v = blocks[j]['xyz'][s2] - blocks[i]['xyz'][s1] + offset
+        length = float(np.linalg.norm(v))
+        lengths.append(length)
+        if not np.isfinite(length) or abs(length - 1.29) > .14:
+            raise ValueError('The fitted net did not retain its imine lengths.')
+        planes = []
+        for block, slot, site, direction in ((blocks[i], p, s1, v), (blocks[j], q, s2, -v)):
+            adjacent = [b if a == site else a for a, b, _ in block['bonds'] if site in (a, b)]
+            anchor, = (a for a in adjacent if block['elements'][a] != 'H')
+            ray = block['xyz'][anchor] - block['xyz'][site]
+            angle = np.degrees(np.arccos(np.clip(ray @ direction / (np.linalg.norm(ray)*length), -1, 1)))
+            if not 105. <= angle <= 135.:
+                raise ValueError('The fitted net could not retain a trigonal imine junction.')
+            plane = np.cross(v, ray)
+            planes.append(plane / np.linalg.norm(plane))
+            tangent = block['directions'][slot]
+            cosine = tangent @ direction[:len(tangent)] / length
+            tangent_errors.append(math.degrees(math.acos(float(np.clip(cosine, -1, 1)))))
+        if planes[0] @ planes[1] > math.cos(math.radians(150.)):
+            raise ValueError('The fitted net introduced too much twist at a trans imine junction.')
+    return np.array(lengths), max(tangent_errors)
+
+
+def build_periodic_layer(design, *, spacing=None):
+    """Build and check a single AA layer cell using the validated design."""
+    template = design['selected_template']['id']
+    if template not in SUPPORTED_TEMPLATES:
+        raise ValueError('The chosen connectivity has no automatic periodic cell builder.')
+    components = design['components']
+    order = design['connections'][0]['bond_order']
+    reference_height = design.get('source_drawing_basis', {}).get('reference_layer_spacing_angstrom')
+    minimum_height = best = None
+    candidates = _mtf_layer_poses(design) if template == 'mtf_4_3' else _rigid_layer_poses(design)
+    for blocks, edges, poses, method in candidates:
         tilted_rings = sum(block['tilted_rings'] for block in blocks)
         z = np.concatenate([block['xyz'][:, 2] for block in blocks])
         if spacing is not None:
@@ -482,7 +598,7 @@ def build_periodic_layer(design, *, spacing=None):
             spacings = [round(3.4 + float(np.ptp(z)), 2)]
         for height, pose in product(spacings, poses):
             contact_height = None
-            if reference_height or template == 'kgm_4_2':
+            if reference_height or template in ('kgm_4_2', 'mtf_4_3'):
                 contact_height = _interlayer_contact_height(blocks, pose)
                 minimum_height = min(minimum_height, contact_height) if minimum_height is not None else contact_height
                 if spacing is None:
@@ -511,6 +627,7 @@ def build_periodic_layer(design, *, spacing=None):
                 continue
             structure['provenance'] = {
                 'kind': 'cofdraw_periodic_starting_model', 'template': template, 'linkage': design['linkage'],
+                'network_dimension': 2,
                 'precursors': [c['monomer_smiles'] for c in components.values()],
                 'geometry_method': 'Reacted fragments fitted to the chosen periodic connection graph',
                 'fragment_geometry': method, 'corrugated_layer': bool(np.ptp(z) > .35),

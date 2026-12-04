@@ -1,6 +1,29 @@
 "use strict";
 const assert = require("node:assert/strict");
 const L = require("../src/cof_vision/web/cofdraw-library.js");
+{
+  const monomer = (id, bits) => ({id, canonical_smiles:id, partner_fingerprint:bits, source_dois:['10.1/shared']});
+  const a = monomer('A', [1, 2]), reported = monomer('B', [3, 4, 5]);
+  const similar = monomer('C', [3, 4, 6]), fallback = monomer('D', [11, 12]);
+  const rows = [fallback, similar, reported];
+  const lib = {monomer_presets:[a, ...rows], reported_partner_pairs:[
+    {smiles:['A', 'B'], counts:{all:2, imine:2}},
+    {smiles:['A', 'D'], counts:{all:1, azine:1}}
+  ]};
+  const ranking = (partner, prev, link, choices=rows) => L.rankPartners(lib, choices, partner, prev, link);
+  assert.deepEqual(ranking(a, null, null).map(r=>r.item.id), ['B', 'D', 'C']);
+  assert.deepEqual(ranking(a, null, 'imine').map(r=>r.item.id), ['B', 'C', 'D']);
+  assert.equal(ranking(a, null, 'imine')[1].reason, '50% similarity to a reported partner');
+  assert.equal(ranking(reported, null, null, [a])[0].reason, 'Reported pair · 2 DOIs');
+  const custom = {smiles:'custom', partner_fingerprint:[10, 11, 12]};
+  assert.deepEqual(ranking(a, custom, 'imine').map(r=>r.item.id), ['B', 'D', 'C']);
+  assert.equal(ranking(a, custom, 'imine')[1].reason, '67% similarity to current choice');
+  assert.equal(ranking({smiles:'unknown'}, null, null)[0].reason, '');
+  const newAnchor = {smiles:'customA', partner_fingerprint:[1, 2, 15]};
+  assert.equal(ranking(newAnchor, null, 'imine')[0].reason, 'Reported with a similar monomer (67%)');
+  assert.deepEqual(ranking(null, null, null).map(r=>r.item), rows);
+  assert.deepEqual(rows.map(r=>r.id), ['D','C','B']);
+}
 const library = {linkages:{imine:{roles:["aldehyde","amine"]}},monomer_presets:[
   {id:"a",abbreviation:"A4",full_name:"Four-site aldehyde",compatible_roles:[{linkage:"imine",role:"aldehyde",reactive_sites:4}]},
   {id:"b",compatible_roles:[{linkage:"imine",role:"amine",reactive_sites:2}]},

@@ -4,7 +4,7 @@
 
 Draw covalent organic frameworks from their building blocks, explore periodic crystal models, and compare simulated properties. The desktop app opens in a 2D chemical drawing workspace. You can start with monomers, a COF name, a COFex record, or a description. The drawing engine and catalog run locally.
 
-**[Download for Windows](https://github.com/zzhenglab/COFdraw/releases/download/v0.10.7-channels.1/COFdraw-Windows.zip)** · **[Download for Mac (beta)](https://github.com/zzhenglab/COFdraw/releases/tag/v0.10.7-mac-beta.21)** · **[Download the screening dataset](https://github.com/zzhenglab/COFdraw/releases/tag/screening-2026-11-30-final)**
+**[Download for Windows](https://github.com/zzhenglab/COFdraw/releases/download/v0.10.7-partners.1/COFdraw-Windows.zip)** · **[Download for Mac (beta)](https://github.com/zzhenglab/COFdraw/releases/tag/v0.10.7-mac-beta.21)** · **[Download the screening dataset](https://github.com/zzhenglab/COFdraw/releases/tag/screening-2026-11-30-final)**
 
 **409 monomers · 38 topology entries · 24,760 hypothetical periodic CIFs.** For an agent, paste this repository URL and ask it to read [SKILL.md](SKILL.md). For a paper, pin the software version and dataset snapshot under [Citing COFdraw](#citing-cofdraw).
 
@@ -53,6 +53,8 @@ Imine drawings use bent C=N junctions. For equivalent node arms and straight lin
 [![Azo-COF and Tp-COF side by side, each with four pores. Blue pyrene nodes and gold linker segments recede behind crisp chemical bonds.](docs/assets/cofdraw-perspective-channels.png)](docs/assets/cofdraw-perspective-channels.png)
 
 ## Monomers and topology
+
+Change A in a starting combination to keep working with B. The picker keeps B visible if it needs replacing and ranks compatible alternatives by reported precursor pairs and molecular similarity. For example, start with **Azo-COF (Wang 2022)**, keep **TFPPy**, and choose **TAPT** as B. Compare two designs for the same precursors by selecting the layered `mtf` net or the three-dimensional `tbo` net. In **3D & properties**, the CIF and periodic PXRD use the same unrelaxed unit cell.
 
 Use **Draw / edit** to build a monomer with atoms, bonds, and templates. In the **Monomer library**, filter by **Connectivity** and **Functional group** independently or together. For example, choose **3-connected** and **Aldehyde** to find TFB. When choosing a compatible partner, the functional group filter follows the role each candidate can play in the selected linkage. Each card includes the monomer’s aliases and source records.
 
@@ -214,7 +216,7 @@ On Windows the helper also accepts `--exe` with the path to the extracted deskto
 
 ## Citing COFdraw
 
-- **Software.** zzhenglab (2026). *COFdraw*. Cite the build you ran. The current Windows build is `v0.10.7-channels.1`. [Windows release](https://github.com/zzhenglab/COFdraw/releases/tag/v0.10.7-channels.1) · [Machine-readable citation](CITATION.cff)
+- **Software.** zzhenglab (2026). *COFdraw*. Cite the build you ran. The current Windows build is `v0.10.7-partners.1`. [Windows release](https://github.com/zzhenglab/COFdraw/releases/tag/v0.10.7-partners.1) · [Machine-readable citation](CITATION.cff)
 - **Dataset.** zzhenglab (2026). *COFdraw hypothetical COF screening dataset*, snapshot `screening-2026-11-30-final`. For individual structures, report the record ID and CIF SHA‑256. [Versioned dataset](https://github.com/zzhenglab/COFdraw/releases/tag/screening-2026-11-30-final)
 - **Linkage chemistry.** Tan, K. T. et al. (2023). *Covalent organic frameworks*. Nature Reviews Methods Primers **3**, 1. [DOI](https://doi.org/10.1038/s43586-022-00181-z)
 

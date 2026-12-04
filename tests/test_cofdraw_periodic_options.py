@@ -203,6 +203,10 @@ def test_exact_reported_ribbon_crystal_matches_the_pair_and_linkage(tmp_path):
     ('ta','tapp','imine','sql_4_2',{'C':60,'N':8,'H':38},4),
     ('terphenyl_cooh2_cho2','tape','imine','kgm_4_2',{'C':210,'H':132,'N':12,'O':24},12),
     ('tfppy','benzidine','imine','kgm_4_2',{'C':204,'H':126,'N':12},12),
+    ('tfppy','tapt','imine','mtf_4_3',{'C':216,'H':126,'N':24},12),
+    ('tfb','tape','imine','mtf_4_3',{'C':114,'H':72,'N':12},12),
+    ('tfppy','tapt','imine','tbo_4_3',{'C':432,'H':252,'N':48},24),
+    ('tfb','tape','imine','tbo_4_3',{'C':228,'H':144,'N':24},24),
 ])
 def test_builds_an_unbundled_current_cell_with_real_bonds_and_cif(tmp_path,a,b,linkage,template,formula,joins):
     from cof_vision.cofdraw_desktop import create_desktop_app
@@ -214,6 +218,8 @@ def test_builds_an_unbundled_current_cell_with_real_bonds_and_cif(tmp_path,a,b,l
         inputs=dict(monomer_a=rows[a],monomer_b=rows[b],linkage=linkage,template_id=template)
         if template=='kgm_4_2':
             inputs['instances']=30  # The editable seven-face star used in Studio.
+        if template=='mtf_4_3':
+            inputs['instances']=32
         prepared=client.post('/api/drawing/prepare',json=inputs)
         assert prepared.status_code==200,prepared.text
         drawing=prepared.json()['recipe']
@@ -222,23 +228,46 @@ def test_builds_an_unbundled_current_cell_with_real_bonds_and_cif(tmp_path,a,b,l
         result=response.json()
         assert result['available'],result
         cif=client.get(result['downloads']['cif']).text
-        assert 'unrelaxed AA starting model' in cif
+        spatial = template == 'tbo_4_3'
+        assert ('unrelaxed single-network tbo' if spatial else 'unrelaxed AA starting model') in cif
         cell=import_cif(cif)
         assert Counter(atom['element'] for atom in cell['atoms'])==formula
         assert result['structure']['provenance']['kind']=='cofdraw_periodic_starting_model'
         assert result['structure']['provenance']['linkage']==linkage
         network=inspect_periodic_network(cell)
-        assert network['dimensions']==[2] and network['quotient_component_count']==1
+        assert network['dimensions']==[3 if spatial else 2] and network['quotient_component_count']==1
         assert not network['short_contacts'] and not network['isolated_atom_indices']
         assert network['edge_count']==result['cell_validation']['expected_atom_edges_verified']
-        assert len(drawing['connections'])>joins
-        if template=='kgm_4_2':
+        if not spatial:
+            assert len(drawing['connections'])>joins
+        if template in ('kgm_4_2','mtf_4_3','tbo_4_3'):
             bonds=result['cell_validation']['periodic_bonds']
             atoms=result['structure']['atoms']
             junctions=[e for e in bonds if atoms[e['a']]['component']!=atoms[e['b']]['component']]
             assert len(junctions)==joins and all(e['order']==2 for e in junctions)
-            assert result['structure']['provenance']['interlayer_vdw_fraction']==.90
+            if not spatial:
+                assert result['structure']['provenance']['interlayer_vdw_fraction']==.90
             assert not network['threshold_sensitivity']['classification_changed']
+        if spatial:
+            assert result['cell_validation']['periodic_rank']==3
+            assert result['structure']['provenance']['drawing_cofex']['net']=='tbo'
+            topology=result['crystal_details']['periodic_topology']
+            assert len(topology['points'])==14 and len(topology['edges'])==joins
+            denied=client.post('/api/drawing/science/stacking',json=dict(
+                structure=cell, stacking='AB', spacing=5., corrugated_layer=True))
+            assert denied.status_code==422 and 'three dimensions' in denied.json()['detail']
+            assert not client.post('/api/drawing/science/build-periodic',json={
+                'recipe':drawing, 'layer_spacing':4.}).json()['available']
+        if template in ('mtf_4_3','tbo_4_3'):
+            from cof_vision.cofdraw_periodic_build import edge_key
+            expected={edge_key(e['a'],e['b'],e['translation']) for e in bonds}
+            assert expected=={edge_key(e['a'],e['b'],e['translation']) for e in network['edges']}
+            assert result['cell_validation']['junction_length_range_angstrom']==pytest.approx([1.29,1.29])
+            upper=result['default_powder_max_degrees']
+            assert 18 <= upper <= 50
+            pxrd=client.post('/api/drawing/science/pxrd',json={'structure':cell,'two_theta_max':upper})
+            assert pxrd.status_code==200 and pxrd.json()['peaks']
+            assert client.get(pxrd.json()['downloads']['csv']).status_code==200
         if template=='sql_4_2':
             assert result['structure']['provenance']['tilted_phenyl_ring_count']==4
             shifted=client.post('/api/drawing/science/stacking',json={

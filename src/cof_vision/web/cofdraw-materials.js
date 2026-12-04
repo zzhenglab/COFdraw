@@ -9,16 +9,16 @@
   function finite(){if(!C.finiteModel)throw new Error('Generate or select the structure to inspect first.');return C.finiteModel;}
   let customDiffractionRange=false;
   for(const id of ['xrd-min','xrd-max'])$(id).addEventListener('input',()=>{customDiffractionRange=true;});
-  function syncModelState(){
+  function syncModelState(report={}){
     const periodic=Boolean(C.structure),available=periodic||Boolean(C.finiteModel);
-    if(!customDiffractionRange&&available){
-      // The complete curated collection has been screened at this angular range.
-      $('xrd-max').value=C.structure?.provenance?.dataset_id?'20':'50';
+    if(!customDiffractionRange&&available&&(!periodic||report.structure)){
+      $('xrd-max').value=report.default_powder_max_degrees===null?3:report.default_powder_max_degrees??(C.structure?.provenance?.dataset_id?20:50);
     }
     $('viewer-preset').querySelector('[value=projection]').disabled=!periodic;
     for(const id of ['inspect-model-state','pxrd-model-state','porosity-model-state']){
       const root=$(id);root.replaceChildren();root.append(text('span',periodic?'Current view: periodic atomic model with a unit cell.':available?'Current view: finite atoms from the drawing. Checks and finite-cluster scattering are available without a CIF. Density, PLD and periodic Bragg peaks require a periodic cell.':'Generate your drawing in 3D, or select a periodic model.'));
       if(C.origin==='spatial-net')root.firstChild.textContent=C.canBuildCurrentCell()?'The current view is a building-block net. Build its periodic atomic model for diffraction or pore calculations.':'The current view is a building-block net. Import an atomic CIF for diffraction or pore calculations.';
+      if(id==='pxrd-model-state'&&periodic&&report.default_powder_max_degrees===null)root.append(text('span','This cell exceeds the default scan budget. Choose a narrower angular interval or a smaller cell.'));
       if(!periodic){const b=text('button','Choose a periodic model','button outline');b.addEventListener('click',()=>{C.tab('model');$('structure-source').value='periodic';$('structure-source').dispatchEvent(new Event('change'));});root.append(b);}
       if(!periodic&&C.canBuildCurrentCell()){
         const generate=text('button','Build CIF from current drawing','button outline');
@@ -313,7 +313,7 @@
     else table(root,['Atom','Element','x / Å','y / Å','z / Å'],C.viewer.atoms.map((a,i)=>[i+1,(a.isotope||'')+a.element,number(a.x,5),number(a.y,5),number(a.z,5)]));
   });
   function clearAnalysis(){positionTraces=null;$('pattern-spacing').hidden=true;for(const id of ['inspection-results','comparison-results','pxrd-results','pxrd-plot','atom-table-panel'])$(id).replaceChildren();$('atom-table-panel').hidden=true;$('viewer-axis').value='free';}
-  window.addEventListener('cofdraw:structure',()=>{clearAnalysis();patternVisible=false;updatePatternView();syncModelState();});
+  window.addEventListener('cofdraw:structure',({detail})=>{clearAnalysis();patternVisible=false;updatePatternView();syncModelState(detail);});
   for(const id of ['xrd-wavelength','xrd-fwhm','xrd-min','xrd-max','observed-peaks','peak-tolerance','peak-floor'])$(id).addEventListener('input',()=>{C.invalidate('',false);$('pxrd-results').replaceChildren();$('pxrd-plot').replaceChildren();});
   $('screen-pores').addEventListener('change',()=>{C.invalidate('',false);$('inspection-results').replaceChildren();$('comparison-results').replaceChildren();});
   const balanceDialog=$('balance-dialog');

@@ -153,6 +153,7 @@ def check_manual_dia_views(page, wait, screenshot):
     expect(page.locator('#viewer-title')).to_contain_text('periodic dia')
     expect(page.locator('#structure-exports').get_by_role('button',name='CIF',exact=True)).to_be_visible()
     expect(page.locator('#calculate-pxrd')).to_be_enabled()
+    page.get_by_role('tab', name='COF structure').click()
     page.locator('#show-block-topology').click()
     wait("COFdrawScience.origin==='spatial-net' && !COFdrawScience.structure")
     expect(page.locator('#build-current-cell')).to_be_visible()
@@ -167,6 +168,48 @@ def check_manual_dia_views(page, wait, screenshot):
     assert molecule().GetNumAtoms() == cage.GetNumAtoms()
     print(f'Manual TFPM + Pa, COF-303 literature matches, selected exports and original 3D cage verified '
           f'({cage.GetNumAtoms()} cage sites, {junction.GetNumAtoms()} junction sites).', flush=True)
+
+
+def check_edited_layer_cell(page):
+    """A preset edit, a second topology and a return must track the same selected pair."""
+    page.locator('#combination-search').fill('Azo-COF')
+    page.locator('#combination-suggestions [role=option]').filter(has_text='Azo-COF (Wang 2022)').first.click()
+
+    def ready(a, b, net):
+        page.wait_for_function("""([a,b,net])=>{
+            const s=COFdrawStudio.state;
+            return !s.busy&&!s.inputsDirty&&!s.dirty&&s.recipe?.selected_template?.id===net
+                &&document.querySelector('#preset-a').value===a&&document.querySelector('#preset-b').value===b;
+        }""", arg=[a, b, net])
+
+    ready('tfppy', 'azoda', 'sql_4_2')
+    page.locator('#preset-b').select_option('tapt')
+    hashes = []
+    for a, net, sites in [('tfppy', 'mtf_4_3', 366), ('tfb', 'hcb_3_3', 54),
+                          ('tfppy', 'mtf_4_3', 366), ('tfppy', 'tbo_4_3', 732)]:
+        if page.locator('#preset-a').input_value() != a:
+            page.locator('#preset-a').select_option(a)
+        if net == 'tbo_4_3':
+            page.locator('#template').select_option(net)
+        ready(a, 'tapt', net)
+        page.locator('#open-science').click()
+        page.wait_for_function("n=>COFdrawScience.origin==='current-periodic'&&COFdrawScience.structure?.atoms?.length===n", arg=sites)
+        with page.expect_download() as download:
+            page.locator('#structure-exports').get_by_role('button', name='CIF', exact=True).click()
+        # Use the same importer a chemist would use to reopen this download.
+        cif = download.value.path().read_text(encoding='utf8')
+        reopened = page.request.post(page.url.rstrip('/')+'/api/drawing/science/model', data={'cif_text':cif,'repeats':[1,1,1]})
+        assert reopened.ok and len(reopened.json()['structure']['atoms']) == sites
+        page.locator('[data-science-tab="pxrd"]').click()
+        if net == 'tbo_4_3':
+            expect(page.locator('#compare-pxrd-stacks')).to_be_disabled()
+        with page.expect_response('**/api/drawing/science/pxrd') as scan:
+            page.locator('#calculate-pxrd').click()
+        result = scan.value.json()
+        assert scan.value.ok and result['peak_count'] > 0
+        hashes.append(result['structure_sha256'])
+        page.locator('#close-science').click()
+    assert hashes[0] == hashes[2] and len(set(hashes)) == 3
 
 
 def main():
@@ -208,6 +251,7 @@ def main():
 
         check_planar_viewer_extent(page, wait_for, screenshot)
         check_manual_dia_views(page, wait_for, screenshot)
+        check_edited_layer_cell(page)
 
         catalog=page.request.get(args.base_url.rstrip('/')+'/api/drawing/science/library').json()
         entries={row['id']:row for group in ['templates','linker_models','curated_models','reported_models','starter_designs'] for row in catalog.get(group,[])}

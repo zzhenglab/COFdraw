@@ -62,6 +62,8 @@ def periodic_stacking(structure, *, stacking='AA', spacing=3.4, slip=(1.5, 0), c
         raise ValueError('Cannot verify a single periodic layer within the bounded contact search: ' + str(exc)) from exc
     if network['short_contact_count']:
         raise ValueError('Cannot verify a single periodic layer: implausibly short contacts require inspection before restacking')
+    if 3 in network['dimensions']:
+        raise ValueError('Layer stacking requires a 2D periodic covalent layer. Bonds connect different layers in three dimensions.')
     if corrugated_layer:
         lifts = _connected_layer_lifts(network, len(fraction))
         lifted_heights = fraction[:, 2]+lifts

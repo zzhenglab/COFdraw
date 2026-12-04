@@ -123,8 +123,10 @@ def main():
             search.fill("nAnOtExTnOmAtCh")
             assert "No matches" in page.locator("#combination-count").inner_text()
             assert starts.input_value()=="source:pyurea-source-layout-v1"
-            search.fill("imine")
-            candidate=starts.locator('option[value^="pair:"]').first.get_attribute("value")
+            search.fill("pair:tfb: imine")
+            matched=starts.locator('option[value^="pair:"]').evaluate_all("options => options.map(o=>o.value)")
+            candidate=min((value for value in matched if value.endswith(':imine') and '@' not in monomers[value.split(':')[2]]['smiles']),
+                          key=lambda value: len(monomers[value.split(':')[2]]['smiles']))
             starts.select_option(candidate)
             ready()
             assert page.evaluate("window.COFdrawStudio.state.sourceId===null")
@@ -152,8 +154,17 @@ def main():
             assert page.locator("#library-step-a").get_attribute("aria-pressed") == "true"
             assert set(ids()) == shown_ids
             checks.append("Current A/B pair and dynamic catalog count are visible; keyboard selection moves between the guided steps")
-            choose("tfb")
-            page.wait_for_function("document.getElementById('library-target').value==='b' && !document.getElementById('library-target').disabled")
+            with page.expect_response("**/api/drawing/render", timeout=90000):
+                choose("tfppy")
+            page.locator("#monomer-library-dialog").wait_for(state="hidden")
+            assert page.locator("#preset-b").input_value() == "tapb"
+            page.locator('.library-open[data-block="a"]').click()
+            with page.expect_response("**/api/drawing/render", timeout=90000):
+                choose("tfb")
+            page.locator("#monomer-library-dialog").wait_for(state="hidden")
+            assert page.locator("#preset-b").input_value() == "tapb"
+            open_b()
+            assert ids()[0] == "tapb"
             assert page.locator("#library-step-b").get_attribute("aria-pressed") == "true"
             assert page.locator("#library-current-a").inner_text() == "TFB"
             assert "tfb" not in ids() and "tapb" in ids() and "deth" in ids()
@@ -260,7 +271,8 @@ def main():
             page.locator("#linkage").select_option("imine")
             assert page.locator("#build").is_disabled()
             open_b()
-            assert "deth" not in ids() and "pa" in ids()
+            assert ids()[0] == "deth" and "pa" in ids()
+            assert page.locator('[data-current="b"] .library-use').is_disabled()
             page.locator("#library-show-all").check()
             assert page.locator('[data-id="deth"] .library-use').is_disabled()
             choose("pa")
@@ -270,7 +282,7 @@ def main():
             page.locator("#preset-a").select_option("tfpm")
             inspected("a")
             ready()
-            assert page.locator("#template").input_value() == "alternating_hexagon"
+            assert page.locator("#template option:checked").is_enabled()
             assert page.locator('#template option[value="sql_4_2"]').is_disabled()
             checks.append("Fixed linkage invalidates prior hydrazide B; tetrahedral A invalidates the planar template without assigning a false net")
 
@@ -281,7 +293,9 @@ def main():
             assert page.locator("#build-from-canvas").is_disabled()
             assert page.locator('#preset-b option[value="pa"]').is_disabled()
             open_b()
-            assert "tapb" not in ids() and "pa" not in ids() and "tfb" in ids()
+            assert "tapb" not in ids() and ids()[0] == "pa" and "tfb" in ids()
+            assert page.locator('#preset-b option').first.get_attribute('value') == 'pa'
+            assert page.locator('[data-current="b"] .library-use').is_disabled()
             choose("tfb")
             page.locator("#monomer-library-dialog").wait_for(state="hidden")
             ready()
@@ -305,9 +319,9 @@ def main():
             assert page.locator("#build").is_disabled()
             assert page.locator("#build-from-canvas").is_disabled()
             open_b()
-            assert page.locator(".library-row").count() == 0
+            assert ids() == ["tfb"] and page.locator(".library-use:enabled").count() == 0
             inspected("a")
-            assert page.locator(".library-row").count() == 0
+            assert ids() == ["tfb"] and page.locator(".library-use:enabled").count() == 0
             page.locator("#library-show-all").check()
             assert page.locator(".library-use:enabled").count() == 0
             close_library()
@@ -345,6 +359,19 @@ def main():
             assert page.locator("#smiles-a").input_value()==monomers["tapm"]["smiles"]
             assert page.locator("#smiles-b").input_value()==monomers["tfs_cho4"]["smiles"]
             assert page.locator("#science-dialog").is_hidden()
+            page.locator('.library-open[data-block="a"]').click()
+            choose("tfppy")
+            page.wait_for_function("document.getElementById('library-target').value==='b' && !document.getElementById('library-target').disabled")
+            assert ids()[0] == 'tfs_cho4'
+            assert page.locator('[data-current="b"] .library-use').is_disabled()
+            assert page.locator('#build').is_disabled()
+            assert not page.evaluate('COFdrawCrystalDesign.active')
+            with page.expect_response('**/api/drawing/render', timeout=90000):
+                choose('tapt')
+            page.wait_for_function("!COFdrawStudio.state.inputsDirty && !COFdrawStudio.state.busy")
+            assert page.locator('#smiles-b').input_value() == monomers['tapt']['smiles']
+            assert page.locator('#smiles-a').input_value() == monomers['tfppy']['smiles']
+            checks.append("Changing a tetrahedral starter to a 4+3 design retains the incompatible old B until a replacement is chosen, then redraws TFPPy + TAPT.")
             starts.select_option("assembly:cof-1")
             page.wait_for_function("COFdrawStudio.state.recipe?.assembly && !COFdrawStudio.state.busy")
             assert page.locator("#assembly-count").input_value()=="1"

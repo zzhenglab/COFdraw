@@ -67,3 +67,21 @@ def test_publication_lookup_uses_the_exact_precursor_set_and_keeps_distinct_repo
         multiple = match('O=Cc1cc(C=O)cc(C=O)c1', b)
         assert any(r['name']=='COF-LZU1' and r['reviewed'] for r in multiple)
         assert len({r['name'] for r in multiple if not r['reviewed']}) > 1
+
+
+def test_binary_partner_evidence_counts_dois_on_exact_compositions():
+    from cof_vision.cofdraw_family_screen import binary_report_counts, partner_fingerprint
+
+    paper = {'doi': '10.1000/ALPHA', 'linkage': 'beta_ketoenamine'}
+    indexed = {'doi': '10.1000/alpha', 'family': 'beta-ketoenamine'}
+    tp = 'O=Cc1c(O)c(C=O)c(O)c(C=O)c1O'
+    pa = 'Nc1ccc(N)cc1'
+    pair = tuple(sorted((tp, pa)))
+    rows = binary_report_counts(
+        {pair: [paper], ('C', 'N', 'O'): [paper], ('C', 'C'): [paper]},
+        {pair: [indexed, {'doi': '10.1000/beta', 'family': 'imine'}, {'doi': '', 'family': 'imine'}],
+         (pa, 'Nc1cccc(N)c1'): [{'doi': '10.1000/gamma', 'family': 'imine'}]})
+    assert rows == [{'smiles': pair, 'counts': {'all': 2, 'beta_ketoenamine': 1, 'imine': 1}}]
+    bits = partner_fingerprint('OCC')
+    assert bits == sorted(set(bits)) == partner_fingerprint('CCO')
+    assert bits and bits != partner_fingerprint('c1ccccc1')

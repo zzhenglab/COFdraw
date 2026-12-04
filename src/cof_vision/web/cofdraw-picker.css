@@ -34,6 +34,13 @@
 #monomer-library-dialog .library-use{background:#2d705c;border-color:#2d705c;color:#fff;font-size:11px}
 #monomer-library-dialog .library-use:hover:not(:disabled){background:#235b4a}
 #monomer-library-dialog .library-use:disabled{background:#f0f2ed;border-color:#e0e4dc;color:#8c958d}
+#monomer-library-dialog .library-row[data-current]{border-color:#91b5a8}
+#monomer-library-dialog .library-row[data-current][data-availability=incompatible]{border-color:#c6ceca;background:#f3f5f3}
+#monomer-library-dialog .library-row[data-current][data-availability=incompatible] .library-thumbnail{opacity:.62}
+#monomer-library-dialog .custom-current-preview{width:100%;height:150px;object-fit:contain}
+.retained-unavailable{color:#69716d;background-color:#f3f5f3}
+.retained-unavailable optgroup{color:#235b4a}
+.card-heading .replace-partner{color:#1c6451;background:#e2f2e9;border:1px solid #bedbcd;border-radius:5px;padding:4px 7px}
 #monomer-library-dialog .library-card-details{font-size:11px}
 .library-evidence{border-top:1px solid #dce5dc;padding-top:9px;margin-top:5px;font-size:11px;line-height:1.6;color:#6b7b6d}
 .library-evidence>summary{cursor:pointer;color:#456b56;font-weight:600}

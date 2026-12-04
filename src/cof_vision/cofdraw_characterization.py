@@ -108,21 +108,47 @@ def atomic_form_factor(element, stol_squared):
     return np.sum(coeff[:4] * np.exp(-values[..., None] * coeff[4:8]), axis=-1) + coeff[8]
 
 
-def _reflections(cell, qmax, atom_count):
+class PowderWorkloadError(ValueError):
+    """A scan would exceed the local diffraction budget."""
+
+
+def _reflections(cell, qmin, qmax, atom_count):
     # h_i = q dot a_i gives a rigorous enumeration bound for skewed cells too.
     bounds = np.floor(qmax * np.linalg.norm(cell, axis=1) + 1e-9).astype(int)
     candidates = math.prod(int(2 * n + 1) for n in bounds)
     if candidates > MAX_HKL_CANDIDATES:
-        raise ValueError("Powder XRD reciprocal search exceeds the bounded workload; use a primitive/smaller cell, lower maximum angle, or longer wavelength")
+        raise PowderWorkloadError("Powder XRD reciprocal search exceeds the bounded workload; use a primitive/smaller cell, lower maximum angle, or longer wavelength")
     axes = [np.arange(-n, n + 1, dtype=np.int32) for n in bounds]
     hkls = np.stack(np.meshgrid(*axes, indexing="ij"), axis=-1).reshape(-1, 3)
+    # The grid is lexicographic and centered on 000. The upper half contains
+    # one representative of every Friedel pair, including for triclinic cells.
+    hkls = hkls[candidates // 2 + 1:]
     reciprocal = np.linalg.inv(cell).T
     lengths = np.linalg.norm(hkls @ reciprocal, axis=1)
-    mask = (lengths > 1e-12) & (lengths <= qmax + 1e-12)
+    mask = (lengths >= qmin - 1e-12) & (lengths <= qmax + 1e-12)
     hkls, lengths = hkls[mask], lengths[mask]
-    if len(hkls) > MAX_REFLECTIONS or len(hkls) * atom_count > MAX_ATOM_REFLECTIONS:
-        raise ValueError("Powder XRD structure-factor calculation exceeds the bounded workload; use a primitive/smaller cell or lower maximum angle")
+    if 2 * len(hkls) > MAX_REFLECTIONS or len(hkls) * atom_count > MAX_ATOM_REFLECTIONS:
+        raise PowderWorkloadError("Powder XRD structure-factor calculation exceeds the bounded workload; use a primitive/smaller cell or lower maximum angle")
     return hkls, lengths, candidates
+
+
+def default_powder_max(structure):
+    """Pick a usable initial Cu Kα scan while retaining the user's manual range control."""
+    cell = np.asarray(structure["cell"])
+    atom_count = len(structure["atoms"])
+    maximum = 20 if structure.get("provenance", {}).get("dataset_id") else 50
+    margin = 5 * .15 / math.sqrt(8 * math.log(2))
+    qmin = 2 * math.sin(math.radians((2 - margin) / 2)) / 1.5406
+    for upper in (50, 40, 30, 25, 20, 15, 10, 5, 3):
+        if upper > maximum:
+            continue
+        qmax = 2 * math.sin(math.radians((upper + margin) / 2)) / 1.5406
+        try:
+            _reflections(cell, qmin, qmax, atom_count)
+        except PowderWorkloadError:
+            continue
+        return upper
+    return None
 
 
 def powder_xrd(structure, *, wavelength=1.5406, two_theta_min=2, two_theta_max=50,
@@ -159,10 +185,9 @@ def powder_xrd(structure, *, wavelength=1.5406, two_theta_min=2, two_theta_max=5
     qmax = 2 * math.sin(math.radians(search_high / 2)) / wave
     if qmax / 2 > 2:
         raise ValueError("Requested diffraction range exceeds the IT92 sin(theta)/wavelength <= 2 inverse angstrom limit")
-    hkls, q, candidates = _reflections(cell, qmax, len(elements))
+    qmin = 2 * math.sin(math.radians(search_low / 2)) / wave
+    hkls, q, candidates = _reflections(cell, qmin, qmax, len(elements))
     angles = np.degrees(2 * np.arcsin(np.clip(wave * q / 2, -1, 1)))
-    keep = angles >= search_low - 1e-9
-    hkls, q, angles = hkls[keep], q[keep], angles[keep]
     groups = {e: np.flatnonzero(np.asarray(elements) == e) for e in sorted(set(elements))}
     squared = np.zeros(len(q))
     for start in range(0, len(q), 256):
@@ -179,6 +204,10 @@ def powder_xrd(structure, *, wavelength=1.5406, two_theta_min=2, two_theta_max=5
     electrons = sum(PT.GetAtomicNumber(e) for e in elements)
     keep = squared > electrons ** 2 * 1e-14
     hkls, q, angles, squared = hkls[keep], q[keep], angles[keep], squared[keep]
+    # For the real form factors above, F(-h) is the conjugate of F(h).
+    # Restore both indices in grid order for the powder sum and peak table.
+    hkls = np.concatenate((-hkls[::-1], hkls))
+    q, angles, squared = (np.concatenate((values[::-1], values)) for values in (q, angles, squared))
     theta = np.radians(angles / 2)
     lp = (1 + np.cos(2 * theta) ** 2) / (np.sin(theta) ** 2 * np.cos(theta))
     intensities = squared * lp
@@ -227,7 +256,7 @@ def powder_xrd(structure, *, wavelength=1.5406, two_theta_min=2, two_theta_max=5
                        "form_factor": "f0(s) = sum_i a_i exp(-b_i*s^2) + c; s=sin(theta)/wavelength",
                        "structure_factor": "F(hkl) = sum_j f0_j(s) exp(2*pi*i*hkl.fractional_j) exp(-B*s^2)",
                        "lorentz_polarization": "(1 + cos(2*theta)^2) / (sin(theta)^2 * cos(theta)); unpolarized Bragg-Brentano",
-                       "multiplicity": "All reciprocal vectors including Friedel pairs enumerated once; equal-angle intensities summed, no additional multiplicity factor",
+                       "multiplicity": "Both indices of each Friedel pair included using their equal squared amplitudes; intensities summed at equal angles",
                        "peak_merge_tolerance_degrees": MERGE_TOLERANCE_DEGREES,
                        "numerical_extinction_threshold_f_squared": float(electrons ** 2 * 1e-14),
                        "reciprocal_candidates": candidates, "non_extinct_reflections": len(hkls),

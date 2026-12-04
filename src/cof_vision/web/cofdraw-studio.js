@@ -8,6 +8,7 @@
   const fmt=(x,d=2)=>Number.isFinite(x)?Number(x).toLocaleString(undefined,{maximumFractionDigits:d}):'—';
   const stackLabels={AA:'AA · aligned',AB:'AB · alternating',ABC:'ABC · three-step',slipped:'Slipped · progressive',twisted:'Twisted · rotated'};
   let lastFramework=null,monomerTab=false;
+  let spacingForPair=null;
   function previewMonomer(){
     invalidate('',false);
     $('calculate-monomer').click();
@@ -26,6 +27,7 @@
   for(const id of ['descriptor-block','descriptor-conformers'])$(id).addEventListener('change',()=>{if(monomerTab)previewMonomer();});
   function status(message,error=false){$('science-status').textContent=message;$('science-status').classList.toggle('error',error);}
   function signature(){return JSON.stringify([S.state.sourceId,S.state.recipe,S.state.inputsDirty,S.state.jsonPending,$('smiles-a').value,$('smiles-b').value]);}
+  function precursorPair(){return JSON.stringify([$('smiles-a').value.trim(),$('smiles-b').value.trim()]);}
   function drawingName(){if(S.state.recipe?.assembly)return "Current design · "+Object.values(S.state.recipe.components).map(c=>c.label).join(" + ");return S.state.sourceId?`Source drawing · ${S.state.sourceMetadata?.label||S.state.recipe?.label||S.state.sourceId}`:`Current design · ${$('label-a').value||'A'} + ${$('label-b').value||'B'}`;}
   function drawingReady(){return Boolean(S.state.recipe&&!S.state.inputsDirty&&!S.state.jsonPending);}
   function spatialNet(){return drawingReady() && S.state.recipe.layout_kind === "net_patch" && ({dia_4_2:'dia', pts_4_4:'pts'})[S.state.recipe.selected_template?.id];}
@@ -33,6 +35,7 @@
   function canBuildCurrentCell(){
     if(!drawingReady()||!spatialDesign())return drawingReady();
     const r=S.state.recipe;
+    if(r.selected_template?.id==='tbo_4_3')return r.linkage==='imine';
     if(r.selected_template?.id!=='dia_4_2')return false;
     const [a,b]=r.compatibility?.monomers||[];
     return window.COFdrawLibrary.periodicLinkageMatches(S.state.library,a,b,r.linkage,false).length>0;
@@ -130,6 +133,22 @@
   }
   let displayedReport=null, displayedCounts=[1,1,1], repeatRevision=0;
   const savedCells=new WeakMap();
+  async function initialPeriodicView(result,api){
+    const counts=[2,2,2],size=result.structure.atoms.length;
+    const lengths=result.structure.cell.map(axis=>Math.hypot(...axis));
+    // Keep repeats along the shorter axes within the viewer's atom budget.
+    for(const axis of [0,1,2].sort((a,b)=>lengths[b]-lengths[a])){
+      if(size*counts[0]*counts[1]*counts[2]<=12000)break;
+      counts[axis]=1;
+    }
+    const cell={viewer:result.viewer,repeats:result.repeats||[1,1,1]};
+    if(!counts.some(k=>k>1))return cell;
+    try{return await api('science/reports/'+result.report_id+'/view',{repeats:counts});}
+    catch(error){
+      if(error.name==='ObsoleteScienceResult')throw error;
+      return {...cell,warning:'Showing the source cell. The repeated view could not be prepared. '+error.message};
+    }
+  }
   const cellSelects=['a','b','c'].map(axis=>$('display-'+axis));
   function showCounts(){
     cellSelects.forEach((select,i)=>select.value=String(displayedCounts[i]));
@@ -267,7 +286,7 @@
     }
     if(result.kind==='spatial_building_block_net'){
       display(result,result.net+' · building-block topology','spatial-net');
-      cellNote('Atomic coordinates and an experimental or optimized unit cell are required for physical properties.');
+      cellNote(canBuildCurrentCell()?'Build the periodic atomic CIF for pore geometry and diffraction.':'Periodic properties require an atomic CIF for this topology.');
       return;
     }
     display(result,`Current drawing · ${stackLabels[request.stacking]}`,'drawing');
@@ -278,11 +297,11 @@
     $('current-cell-result').hidden=!message;
   }
   function generateCurrentCell(useFiniteFallback=true){
-    return work(async api=>{
+    return work(async (api,check)=>{
       if(spatialDesign()&&!canBuildCurrentCell()){await showFinite(api);status('Drag to rotate the proposed topology.');return;}
       const value=spatialDesign()?'':$('current-cell-spacing').value;
       const result=await api('science/build-periodic',{
-        ...drawingRequest(), layer_spacing:value===''?null:Number(value), repeats:[2,2,2]
+        ...drawingRequest(), layer_spacing:value===''?null:Number(value), repeats:[1,1,1]
       });
       if(!result.available){
         cellNote(result.reason);
@@ -293,12 +312,18 @@
         status(useFiniteFallback?'Showing a finite model. '+result.reason:result.reason);
         return;
       }
+      const cells=await initialPeriodicView(result,api);
+      check();
       currentLayer=result.structure;
       const provenance=result.structure.provenance;
       const reported=provenance.kind==='reported_crystal';
       const spatial=provenance.network_dimension===3;
       const title=spatial?'Current drawing · periodic '+(provenance.net||'framework'):'Current drawing · periodic AA';
-      display(result,reported?provenance.model_name+(provenance.network_dimension===1?' · published ribbon packing':' · published crystal model'):title,'current-periodic');
+      // Export and calculate with the source cell. Initialize the scene and its
+      // available layer/network controls from the same repeated display model.
+      const view={...result,viewer:cells.viewer,repeats:cells.repeats};
+      display(view,reported?provenance.model_name+(provenance.network_dimension===1?' · published ribbon packing':' · published crystal model'):title,'current-periodic');
+      if(cells.warning)$('cell-view-status').textContent=cells.warning;
       if(reported)$('viewer-provenance').textContent=drawingName()+' · published coordinates · DOI '+provenance.doi;
       const modelInfo=spatial?'one network':fmt(provenance.spacing_angstrom)+' Å layer spacing';
       cellNote(reported?provenance.qualification:`CIF ready · ${result.structure.atoms.length} atoms per unit cell · ${modelInfo}`);
@@ -321,7 +346,6 @@
     $('network-comparison').hidden=true;
   }
   function openCurrentCell(){
-    tab('model');
     if($('structure-source').value!=='drawing'){
       $('structure-source').value='drawing';
       sourceMode();
@@ -335,6 +359,7 @@
   }));
   $('build-current-cell').addEventListener('click',()=>generateCurrentCell());
   $('current-cell-spacing').addEventListener('input',()=>{
+    spacingForPair=precursorPair();
     currentLayer=null;
     if(lastFramework?.kind==='current-periodic')lastFramework=null;
     invalidate('Layer spacing changed. Build the CIF again.',origin==='current-periodic');
@@ -875,6 +900,10 @@
     syncSource();
     if(key===drawingKey)return;
     drawingKey=key;
+    if(spacingForPair!==null&&spacingForPair!==precursorPair()){
+      $('current-cell-spacing').value='';
+      spacingForPair=null;
+    }
     // The editor's debounced first render can finish after a user has opened a
     // catalog crystal. Its new recipe does not supersede that independent CIF.
     if($('structure-source').value==='periodic'&&origin!=='monomer'&&origin!=='current-periodic'){
@@ -883,11 +912,13 @@
     clearComparison();
     cellNote('');
     currentLayer=null;
+    comparisonParent=null;
+    lastFramework=null;
     invalidate('The current drawing changed. Generate its model again.', $('structure-source').value==='drawing'||origin==='monomer'||origin==='current-periodic');
   }
   window.addEventListener('cofdraw:state',drawingChanged);
   window.addEventListener('cofdraw:layoutchanged',drawingChanged);
   drawingKey=signature();syncSource();
-  window.COFdrawScience={setAppearanceInk(ink){importedInk=ink;},showExtent,showPackingExtent,canvasPores:()=>rowCount(canvasRow()),get appearanceInk(){return importedInk;},groupPalette:id=>groupPalettes[id]||groupPalette,get structure(){return currentStructure;},get finiteModel(){return !currentStructure&&origin&&origin!=='spatial-net'&&viewer.model?.periodic===false?viewer.model:null;},get revision(){return revision;},get origin(){return origin;},get stackingLayer(){return comparisonParent||(origin==='current-periodic'?currentLayer||currentStructure:currentStructure);},patchRequest,drawingRequest,drawingReady,canBuildCurrentCell,openCurrentCell,showCatalogDesign,invalidateCrystalDesign,viewer,work,status,metric,note,details,display,tab,invalidate};
+  window.COFdrawScience={setAppearanceInk(ink){importedInk=ink;},showExtent,showPackingExtent,canvasPores:()=>rowCount(canvasRow()),get appearanceInk(){return importedInk;},groupPalette:id=>groupPalettes[id]||groupPalette,get structure(){return currentStructure;},get finiteModel(){return !currentStructure&&origin&&origin!=='spatial-net'&&viewer.model?.periodic===false?viewer.model:null;},get revision(){return revision;},get origin(){return origin;},initialPeriodicView,get stackingLayer(){return comparisonParent||(origin==='current-periodic'?currentLayer||currentStructure:currentStructure);},patchRequest,drawingRequest,drawingReady,canBuildCurrentCell,openCurrentCell,showCatalogDesign,invalidateCrystalDesign,viewer,work,status,metric,note,details,display,tab,invalidate};
   if(S.state.library)loadScience();
 })();

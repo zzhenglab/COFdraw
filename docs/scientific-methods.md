@@ -14,6 +14,10 @@ The external-analysis controls export the active periodic coordinates as a CIF f
 
 COFdraw separates molecular conformers, explicitly periodic structures, finite drawing illustrations, hard-sphere geometry, classical adsorption simulations, and adsorption-data fitting. The result records the method, parameters, units, and limitations. A finite drawing never becomes a validated crystal merely by adding a cell around it.
 
+For a binary arylimine `mtf` design, the drawing and periodic builder share a repeat with three four-connected nodes, four three-connected nodes and twelve junctions. The builder fits the reacted precursors to that repeat, restrains the imine geometry during fragment fitting and checks the assembled periodic bonds, layer rank and steric contacts. The output is an unrelaxed AA layer model. In the current-drawing workspace, **CIF** exports the unit cell used for calculations. The cell-repeat controls change the number of copies on screen.
+
+For the three-dimensional `tbo` arylimine design, the repeat has six four-connected and eight three-connected nodes. Twenty-four trans imines join the two node types. The model contains one network and verifies rank-three connectivity, junction geometry and the intended periodic edges. Selecting `mtf` or `tbo` specifies a design hypothesis. A precursor match in a paper alone cannot establish which phase forms.
+
 ## Monomer properties and conformers
 
 `monomer_analysis(smiles, conformers=4, seed=42, max_iterations=300)` accepts one complete connected molecular graph, with at most 250 input atoms. Wildcards and continuation points are rejected. Molecular formula, molecular weight, exact mass, formal charge, ring counts, rotatable bonds, hydrogen-bond counts, topological polar surface area, Crippen logP, and fraction of sp3 carbons are calculated with RDKit. These are molecular descriptors, not predictions of a COF's electronic or adsorption properties. See the [RDKit descriptor reference](https://www.rdkit.org/docs/source/rdkit.Chem.rdMolDescriptors.html).
