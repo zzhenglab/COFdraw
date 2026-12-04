@@ -26,6 +26,11 @@ MASKED_SELF = {'cv_05cbf00025a2d4a1':'dimethyl_acetal','cv_e0efd03afb224b2a':'di
 
 
 def reviewed_row(row):
+    if row['id']=='tape':
+        doi='10.1002/anie.201912579'
+        row={**row,'aliases':list(dict.fromkeys([*row.get('aliases',[]),'4PE','ETTA'])),
+             'source_dois':sorted(set(row.get('source_dois',[]))|{doi}),
+             'source_evidence':[*row.get('source_evidence',[]),dict(source_doi=doi,source_label='4PE',location='COF-616, Figure 1a, tetraamine precursor')]}
     if row['id']=='aminal_a1':
         doi='10.1021/acs.chemmater.2c01726'
         row={**row,'abbreviation':'TFBE','full_name':'Tetrakis(4′-formyl[1,1′-biphenyl]-4-yl)ethene',

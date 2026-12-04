@@ -7,6 +7,7 @@ import math
 import re
 import threading
 import uuid
+from collections import Counter
 from datetime import datetime, timezone
 from functools import lru_cache
 from copy import deepcopy
@@ -63,6 +64,7 @@ class RenderDrawing(BaseModel):
     style_seed: int | None = Field(default=None, ge=0, le=2147483647)
     recent_styles: list[str] = Field(default_factory=list, max_length=4)
     style_options: dict = Field(default_factory=dict)
+    color_pores: bool = False
 
     @model_validator(mode="after")
     def exclusive_source(self):
@@ -75,7 +77,6 @@ class RepeatDrawing(RenderDrawing):
     repeats: int = Field(ge=1, le=4)
     extent_mode: Literal['pores', 'cells', 'triad', 'star', 'triangle', 'hexagon', 'circuit', 'junction',
                          'small_pore', 'large_pore', 'mtf_patch'] = 'pores'
-    color_pores: bool = False
 
 
 class MonomerDrawing(BaseModel):
@@ -825,6 +826,15 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
                 metadata = {}
             validate_recipe(recipe)
             extent_options = drawing_extents(recipe, request.source_recipe_id, source_hash)
+            labels = recipe.get('repeat_face_labels', [])
+            colors = {}
+            face_colors = None
+            if labels:
+                from .cofdraw_repeat import pore_face_colors
+                if len(labels) != len(recipe.get('repeat_faces', [])) or not all(isinstance(label, str) and label for label in labels):
+                    raise ValueError('Each classified pore needs a label and a matching face.')
+                colors = pore_face_colors(labels) if request.color_pores else {}
+                face_colors = [colors[label] for label in labels] if colors else []
             drawing_id = uuid.uuid4().hex
             original_id = recipe.get("recipe_id")
             recipe["recipe_id"] = drawing_id  # filenames are always server-generated
@@ -832,7 +842,7 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
             with lock:
                 prepared_patch = build_patch(recipe)
                 audit = render_styled(recipe, directory, request.size, request.style_id, request.style_seed, request.style_options,
-                                      prepared_patch=prepared_patch, recent_styles=request.recent_styles)
+                                      prepared_patch=prepared_patch, recent_styles=request.recent_styles, face_colors=face_colors)
                 # Export support is explicit; the underlying MOL remains available.
                 extra_formats = export_chemical_formats(directory, drawing_id, source_mol=prepared_patch[0])
             export_report = directory / f"{drawing_id}.chemical-export.json"
@@ -840,6 +850,8 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
                 audit["chemical_exports"] = json.loads(export_report.read_text(encoding="utf-8"))
             audit["graph_scope"] = "finite_source_pore_patch_with_continuation_ports" if source_hash else "finite_designed_pore_patch_with_continuation_ports"
             audit.update(drawing_status=status, registered_recipe_sha256=source_hash, original_recipe_id=original_id)
+            if labels:
+                audit['pore_types'] = dict(pore_counts=dict(Counter(labels)), pore_colors=colors)
             from .cofdraw_synthesis import precursor_scores
             audit['precursor_synthetic_accessibility'] = precursor_scores(recipe)
             audit.update(design_cofex_notation=recipe.get("design_cofex_notation"), design_topology=recipe.get("design_topology"),

@@ -9,7 +9,7 @@ from copy import deepcopy
 import re
 import unicodedata
 
-from .cofdraw_chemistry import net_geometry_error, prepare_template
+from .cofdraw_chemistry import kagome_match, net_geometry_error, prepare_template
 
 SELECTION_KEYS = {"source_recipe_id", "monomer_a_id", "monomer_b_id", "linkage", "template_id", "style_id", "palette"}
 SCOPE = "Finite catalog-bound COF drawing plan for review; not a synthesis prediction, automatic topology assignment, periodic crystal, or literature verification."
@@ -28,6 +28,7 @@ NAMED_DESIGNS = {
     "COF-432": ("TFB + TAPE imine mtf", "10.1021/jacs.9b13094"),
     "COF-790": ("TTFB + TAPE imine fjh", "10.1021/jacs.0c11064"),
     "4PE-1P": ("TA + TAPE imine kgm_4_2", "10.1021/ja5092936"),
+    "COF-616": ("3P-COOH + TAPE imine kgm_4_2", "10.1002/anie.201912579"),
     "Py-Azine": ("TFPPy + hydrazine azine", "10.1021/ja4103293"),
     "H2Por-DETH-COF": ("Por-CHO + DETH acylhydrazone", "10.1038/s41467-021-21527-3"),
     "Biph-COF": ("Por-CHO + benzidine imine", "10.1002/anie.202506462"),
@@ -45,6 +46,7 @@ NAMED_PAIRS = {
     "COF-432": ("tfb","tape","imine","mtf_4_3"),
     "COF-790": ("ttfb_mes","tape","imine","fjh_4_3"),
     "4PE-1P": ("ta","tape","imine","kgm_4_2"),
+    "COF-616": ("terphenyl_cooh2_cho2", "tape", "imine", "kgm_4_2"),
     "Py-Azine": ("tfppy","hydrazine","azine","sql_4_2"),
     "H2Por-DETH-COF": ("por_cho","deth","acylhydrazone","sql_4_2"),
     "Biph-COF": ("por_cho","benzidine","imine","sql_4_2"),
@@ -190,7 +192,10 @@ def describe_catalog(library):
             aliases.extend([identifier.replace("_", "-"), identifier.replace("_", " ")])
         monomers.append({"id": identifier, "label": row.get("label", identifier),
                          "abbreviation": row.get("abbreviation", identifier), "full_name": row.get("full_name", ""),
-                         "aliases": _unique(aliases), "site_shapes": deepcopy(row.get("site_shapes", {})), "compatible_roles": deepcopy(row.get("binary_roles", row.get("compatible_roles", [])))
+                         "aliases": _unique(aliases), "site_shapes": deepcopy(row.get("site_shapes", {})),
+                         "attachment_directions": deepcopy(row.get("attachment_directions", {})),
+                         "kagome_roles": deepcopy(row.get("kagome_roles", {})),
+                         "compatible_roles": deepcopy(row.get("binary_roles", row.get("compatible_roles", [])))
                          if row.get("automatic_prepare_supported") is not False else []})
         if row.get("smiles"):
             smiles_ids.setdefault(canonical(row["smiles"]), []).append(identifier)
@@ -238,6 +243,7 @@ def describe_catalog(library):
                  "aliases": _unique([value, value.replace("_", " "), value.replace("_", "-")] + PALETTE_ALIASES.get(value, []))}
                 for value in library.get("style_controls", {}).get("palettes", [])]
     demos = [
+        {"id": "cof_616", "label": "COF-616 dual-pore sheet", "text": "Draw COF-616", "expected_status": "ready"},
         {"id": "mtf_sheet", "label": "Three porphyrin pores", "text": "Draw Por-CHO and TAPA with imine linkage in an mtf sheet with three connected pores", "expected_status": "ready"},
         {"id": "named_py", "label": "Py-1P by name", "text": "Draw Py-1P with gradient layers", "expected_status": "ready"},
         {"id": "porphyrin", "label": "Porphyrin node", "text": "Draw a porphyrin tetraamine with terephthalaldehyde in a square lattice", "expected_status": "ready"},
@@ -580,8 +586,12 @@ def describe_cof(text, library, selection=None, *, allow_unmatched_words=False):
     if not template_id:
         planar = [row for row in candidates if row["topology_label"]]
         if {row["id"] for row in planar} == {"sql_4_2", "kgm_4_2"}:
-            template_id = "sql_4_2"
-            assumptions.append("Use the square (sql) drawing by default. Kagome (kgm) is another candidate for these building blocks.")
+            if kagome_match((a, b), roles):
+                template_id = "kgm_4_2"
+                assumptions.append("Show the Kagome hexagon and triangular pores for the four-arm tetraarylethene and linear spacer. A square sheet is another design choice.")
+            else:
+                template_id = "sql_4_2"
+                assumptions.append("Use the square (sql) drawing by default. Kagome (kgm) is another candidate for these building blocks.")
         elif len(candidates) == 1:
             template_id = candidates[0]["id"]
             assumptions.append("Choose the compatible finite drawing layout " + template_id + "; this is a layout proposal for review, not a prediction of periodic topology.")

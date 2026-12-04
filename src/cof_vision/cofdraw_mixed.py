@@ -400,9 +400,9 @@ def pore_patch(components,pattern,repeats,bond_order,layout='',triad=False):
                        'A two-cell B/C ordering extends the selected pore. Neighboring pores share each molecular edge.')
 
 
-def pore_face_geometry(components,pattern,layout):
+def pore_face_geometry(components,pattern,layout,bond_order):
     """Keep one editable pore in exactly the same rigid-fragment geometry as larger patches."""
-    mol,summary=pore_patch(components,pattern,1,2,layout=layout)
+    mol,summary=pore_patch(components,pattern,1,bond_order,layout=layout)
     return circuit_geometry(components,mol,summary,'Single face of the repeating molecular drawing')
 
 

@@ -87,7 +87,26 @@ def _four_arm_geometry(smiles, pattern):
 _TETRAARYLETHENE = Chem.MolFromSmarts('[c]-[C;!R](-[c])=[C;!R](-[c])-[c]')
 
 
-def kagome_roles(mol, patterns):
+def _kagome_arm_angles(mol, hits):
+    """Check the outward continuation at each arm against the 3.6.3.6 vertex."""
+    anchors, ends = np.array([hit[:2] for hit in hits]).T
+    if any(set(anchors) <= set(ring) for ring in mol.GetRingInfo().AtomRings()):
+        return False
+    drawing = Chem.Mol(mol)
+    compute_2d_coords(drawing)
+    xy = drawing.GetConformer().GetPositions()[:, :2]
+    axes = xy[ends] - xy[anchors]
+    radial = xy[ends] - xy[ends].mean(axis=0)
+    lengths = np.linalg.norm(axes, axis=1) * np.linalg.norm(radial, axis=1)
+    if np.any(lengths < 1e-6) or np.any(np.sum(radial * axes, axis=1) / lengths < math.cos(math.radians(35))):
+        return False
+    angles = np.sort(np.degrees(np.arctan2(axes[:, 1], axes[:, 0])))
+    gaps = np.diff(np.r_[angles, angles[0] + 360])
+    return any(np.max(abs(gaps - expected)) <= 15 for expected in
+               (np.array([60,120,60,120]), np.array([120,60,120,60])))
+
+
+def kagome_roles(mol, patterns, shapes, directions):
     """Each of the four arms must terminate in a different reactive site."""
     from .cofdraw_mixed import linear_arms
     cores=mol.GetSubstructMatches(_TETRAARYLETHENE)
@@ -96,8 +115,11 @@ def kagome_roles(mol, patterns):
         hits=mol.GetSubstructMatches(Chem.MolFromSmarts(patterns[role]))
         if len(hits)==2 and linear_arms(mol,hits):
             roles[role]='spacer'
-        if len(hits)!=4:
+        if (len(hits)!=4 or shapes.get(role) in ('spiro','tetrahedral','spatial_unspecified','prismatic')
+                or directions.get(role)=='tetrahedral' or not _kagome_arm_angles(mol,hits)):
             continue
+        if shapes.get(role)=='quadrangular' or directions.get(role)=='square_planar':
+            roles[role]='alternative_node'
         for arm1,left,arm2,right,arm3,arm4 in cores:
             arms={arm1,arm2,arm3,arm4}
             starts=[]
@@ -160,7 +182,7 @@ def _inspect_monomer(smiles):
     shapes=spatial.site_shapes(mol)
     if any(g['kind']=='tp_trialdehyde' for g in groups):
         shapes['tp_trialdehyde']='triangular'
-    kagome=kagome_roles(mol,patterns)
+    kagome=kagome_roles(mol,patterns,shapes,directions)
     if 'aryl_aldehyde' in kagome and not any(g['kind']=='alkyl_aldehyde' for g in groups):
         kagome['carbon_aldehyde']=kagome['aryl_aldehyde']
     for role in ('carbon_aldehyde','primary_alkylamine'):
@@ -386,11 +408,10 @@ def net_geometry_error(template, counts, inspection, roles):
                 (directions[node] == "tetrahedral" or shapes[node] == "tetrahedral")):
             return "The diamond candidate requires a tetrahedral node and a linear ditopic spacer."
     elif key == "kgm_4_2":
-        if not kagome_match(inspection, roles):
-            node = counts.index(4)
-            if (directions[1-node] != "linear" or shapes[node] in ("tetrahedral","spiro","spatial_unspecified")
-                    or directions[node] == "tetrahedral" or "unresolved_alkyl" in shapes):
-                return "The Kagome drawing requires a planar four-arm node such as ETTA and a linear ditopic spacer."
+        node = counts.index(4)
+        assignments = [row.get('kagome_roles',{}).get(role) for row,role in zip(inspection,roles)]
+        if assignments[node] not in ('node','alternative_node') or assignments[1-node] != 'spacer':
+            return "The Kagome drawing requires a four-arm angular node such as ETTA and a linear ditopic spacer."
     elif not spatial.matches(template, shapes):
         return "The attachment geometry does not fit this template."
     elif key == "branched_4_3" and inspection[counts.index(4)].get("geometry_hint") != "tetrahedral":
@@ -475,6 +496,7 @@ def _assemble_template(components, linkage, instances, template_id, *, legacy_po
                       **geometry)
         if size == 32:
             recipe['repeat_faces'] = summary['pore_faces']
+            recipe['repeat_face_labels'] = summary['face_labels']
         if size_note:
             recipe['drawing_extent_note'] = size_note
         recipe['design_template_signature'] = design_signature(recipe)
@@ -484,6 +506,15 @@ def _assemble_template(components, linkage, instances, template_id, *, legacy_po
     # The molecular cage and star have their own fixed sizes. Smaller saved
     # requests use the corresponding single-circuit / single-face depiction.
     full_patch = template_id in ("dia_4_2", "pts_4_4", "kgm_4_2") and instances == template["instances"]
+    size_note = None
+    if full_patch and template_id == 'kgm_4_2':
+        node, spacer = sorted(components.values(), key=lambda c: -c['connectivity'])
+        sizes = [Chem.MolFromSmiles(c['fragment_smiles']).GetNumAtoms() for c in (node, spacer)]
+        if 12*sizes[0] + 18*sizes[1] > 1500:
+            if 6*sum(sizes) > 1000:
+                raise ValueError('The hexagon exceeds the 1,000-atom drawing limit including continuation ports.')
+            full_patch = False
+            size_note = 'Showing one hexagon. The full Kagome star exceeds the editable drawing limit.'
     directions = [row["attachment_directions"].get(role) for row, role in zip(inspection,rule["roles"])]
     if template_id == "dia_4_2" and full_patch:
         full_patch = "linear" in directions
@@ -501,12 +532,16 @@ def _assemble_template(components, linkage, instances, template_id, *, legacy_po
         recipe = dict(components=components, instances=items, connections=connections, atom_coordinates=atoms,
                       linkage=linkage, layout_kind="net_patch", selected_template=template, designed_variant=True,
                       compatibility=dict(reactive_site_counts=counts, roles=rule["roles"], monomers=inspection))
+        if template_id == 'kgm_4_2':
+            from .cofdraw_repeat import bounded_block_faces
+            centers = {i['id']:np.array(i['layout_position']) for i in items}
+            edges = [(e['a']['instance'], e['b']['instance']) for e in connections]
+            recipe['repeat_faces'] = sorted(bounded_block_faces(centers, edges), key=len, reverse=True)
+            recipe['repeat_face_labels'] = ['hexagon' if len(face)==12 else 'triangle' for face in recipe['repeat_faces']]
         recipe["design_template_signature"] = design_signature(recipe)
         refresh_design_identity(recipe)
         return recipe
     if template_id == "kgm_4_2":
-        if not kagome_match(inspection, rule["roles"]):
-            raise ValueError("This single-pore drawing requires a four-arm tetraarylethene such as ETTA and a linear ditopic spacer.")
         template["instances"] = 12
     if template_id in ("dia_4_2", "pts_4_4"):
         template["instances"] = spatial.SPATIAL[template_id]["instances"]
@@ -548,7 +583,7 @@ def _assemble_template(components, linkage, instances, template_id, *, legacy_po
                        basis=summary['order_assumption']) for item in geometry['instances']]
     if template_id=="kgm_4_2":
         from .cofdraw_mixed import pore_face_geometry
-        geometry=pore_face_geometry(components,'BCBCBC','kgm')
+        geometry=pore_face_geometry(components,'BCBCBC','kgm',rule['join_bond_order'])
         selected=[{'instance':item['id'],'incoming_port':item['incoming_port'],'outgoing_port':item['outgoing_port'],
                    'basis':'Kagome edge incidence'} for item in geometry['instances']]
     net=template["topology_label"] if template else None
@@ -562,4 +597,6 @@ def _assemble_template(components, linkage, instances, template_id, *, legacy_po
             "compatibility":{"reactive_site_counts":counts,"roles":rule["roles"],"port_selection":selected,"monomers":inspection},**geometry}
     if template_id == 'sql_4_4' and geometry:
         recipe['coordinate_provenance']['layout_sha256'] = sheet_face_signature(recipe)
+    if size_note:
+        recipe['drawing_extent_note'] = size_note
     return recipe

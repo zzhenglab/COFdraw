@@ -144,11 +144,17 @@ def main():
             !!COFdrawExtent.visible && !COFdrawStudio.state.busy""")
         extent("triangle")
         assert page.evaluate("COFdrawExtent.visible.summary.pore_counts")=={"triangle":1}
-        extent(2)
-        assert page.evaluate("COFdrawExtent.visible.summary.pore_counts")=={"triangle":6,"hexagon":1}
+        page.locator('#color-pore-types').uncheck()
+        wait("COFdrawExtent.visible?.summary && !Object.keys(COFdrawExtent.visible.summary.pore_colors).length")
+        extent(1)
+        wait("COFdrawExtent.visible?.audit?.pore_types && !COFdrawStudio.state.busy")
+        assert page.evaluate("COFdrawExtent.visible.audit.pore_types.pore_counts")=={"triangle":6,"hexagon":1}
+        assert page.locator('#pore-type-legend i').count()==0
+        page.locator('#color-pore-types').check()
+        wait("COFdrawExtent.visible?.audit?.pore_types && document.querySelectorAll('#pore-type-legend i').length===2")
         assert "Hexagon" in page.locator('#measure-pore').get_attribute('title')
         page.locator('#measure-pore').click()
-        wait("COFdrawExtent.value===2 && !document.querySelector('#pore-measurement-overlay').hasAttribute('hidden')")
+        wait("COFdrawExtent.value===1 && !document.querySelector('#pore-measurement-overlay').hasAttribute('hidden')")
         assert 'Hexagon opening' in page.locator('#pore-measurement').inner_text()
         annotated=args.output/'4PE-1P-focal-opening.svg'
         with page.expect_download() as event:
@@ -167,7 +173,7 @@ def main():
         save("PNG","4PE-1P-hexagon-and-six-triangles.png")
         page.select_option("#cof-preset","crystal:cof-300-c5")
         wait("!!COFdrawCrystalDesign.visible && !document.querySelector('#extent-options').disabled")
-        picker=page.get_by_role('combobox',name='Drawing extent',exact=True)
+        picker=page.get_by_role('combobox',name='Framework view',exact=True)
         assert picker.count()==1 and 'circuit' in picker.inner_text().lower()
         picker.select_option('3')
         wait("COFdrawCrystalDesign.visible?.count===3")

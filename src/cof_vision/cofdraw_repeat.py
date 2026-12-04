@@ -156,9 +156,14 @@ def _bounded_faces(mol, origins, links):
         if atom.GetAtomicNum():
             points.setdefault(origin['instance'],[]).append(xy[atom.GetIdx()])
     centers = {k:np.mean(v,axis=0) for k,v in points.items()}
+    edges = [(origins[b.GetBeginAtomIdx()]['instance'], origins[b.GetEndAtomIdx()]['instance']) for b in links]
+    return bounded_block_faces(centers, edges)
+
+
+def bounded_block_faces(centers, edges):
+    """Trace each interior molecular face from the shared block centers and joins."""
     neighbors = {k:[] for k in centers}
-    for bond in links:
-        a,b = (origins[i]['instance'] for i in (bond.GetBeginAtomIdx(),bond.GetEndAtomIdx()))
+    for a,b in edges:
         neighbors[a].append(b)
         neighbors[b].append(a)
     for node,adjacent in neighbors.items():
@@ -623,6 +628,19 @@ def _focal_aperture(mol,origins,faces,labels,summary,recipe):
     return {**aperture,'label':name,'type':kind,'instances':faces[index],'index':index}
 
 
+def pore_face_colors(labels):
+    """Use the same face palette on an editable drawing and its other extents."""
+    preferred = {'BBB':'#009E73','CCC':'#E69F00','BCBCBC':'#8064B0',
+                 'triangle':'#009E73','hexagon':'#8064B0','quadrilateral':'#0072B2',
+                 'Large square (8 nodes)':'#0072B2','Small square (4 nodes)':'#D55E00'}
+    colors = {k:preferred[k] for k in sorted(set(labels)) if k in preferred}
+    extras = [c for c in ('#0072B2','#D55E00','#CC79A7','#56B4E9','#117733','#AA4499',
+                          '#882255','#999933','#44AA99','#DDCC77','#332288') if c not in colors.values()]
+    for i, label in enumerate(sorted(set(labels)-colors.keys())):
+        colors[label] = extras[i % len(extras)]
+    return colors
+
+
 def write_repeat(recipe, directory, key, request, *, source_rule=None,source_sha256=None):
     from .cofdraw_core import export_chemical_formats, render_styled
     mol,origins,boundaries,summary,components = repeat_patch(recipe,request.repeats,source_rule=source_rule,
@@ -645,16 +663,7 @@ def write_repeat(recipe, directory, key, request, *, source_rule=None,source_sha
         labels = ['hexagon']*len(faces)
     if len(labels)!=len(faces):
         raise ValueError('A pore environment could not be matched to its drawing boundary.')
-    # Keep colors stable when changing extent, or selecting another example
-    # with the same pore environments. For additional mixed sequences assign
-    # distinct colors within the current drawing.
-    preferred = {'BBB':'#009E73','CCC':'#E69F00','BCBCBC':'#8064B0',
-                 'triangle':'#009E73','hexagon':'#8064B0','quadrilateral':'#0072B2'}
-    colors = {k:preferred[k] for k in sorted(set(labels)) if k in preferred}
-    extras = (c for c in ('#0072B2','#D55E00','#CC79A7','#56B4E9','#117733','#AA4499',
-              '#882255','#999933','#44AA99','#DDCC77','#332288') if c not in colors.values())
-    for label in sorted(set(labels)-colors.keys()):
-        colors[label]=next(extras)
+    colors = pore_face_colors(labels)
     summary['pore_colors'] = colors if request.color_pores else {}
     drawing = dict(recipe_id=key,components=components,layout_kind=recipe.get('layout_kind'),repeat_faces=faces,
                    repeat_face_colors=[colors[k] for k in labels] if request.color_pores else [],

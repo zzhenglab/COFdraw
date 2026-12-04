@@ -60,8 +60,8 @@
     if (Array.isArray(template.linkages) && !template.linkages.includes(linkage)) return {compatible: false, reason: "Not available for this linkage."};
     if(template.id==='kgm_4_2'){
       const kagomeRoles=blocks.map((block,i)=>monomers[block]?.kagome_roles?.[roles[i]]);
-      if(!directions.includes('linear')&&!(kagomeRoles.includes('node')&&kagomeRoles.includes('spacer')))
-        return {compatible:false,reason:'Choose a four-connected node and a linear two-connected spacer.'};
+      if(!kagomeRoles.includes('spacer')||!kagomeRoles.some(role=>role==='node'||role==='alternative_node'))
+        return {compatible:false,reason:'The Kagome sheet needs an angular four-connected node and a linear two-connected spacer.'};
     }
     if(template.topology_label&&template.dimension!==3&&!molecularMatch&&tetrahedral.some(Boolean))
       return {compatible:false,reason:'A tetrahedral node requires a spatial template.'};
@@ -77,7 +77,19 @@
     // A large mtf pair opens on a smaller square when the full neighborhood
     // is too large. Require enough room for its smallest drawable face.
     const minimumBlocks=template.id==='mtf_4_3'?4:template.instances;
-    if(sizes.every(Number.isInteger)&&sizes.reduce((a,b)=>a+b)*minimumBlocks/2>1000)return {compatible:false,reason:'This patch exceeds the 1,000-atom drawing limit.'};
+    if(sizes.every(Number.isInteger)){
+      const star=template.id==='kgm_4_2'&&template.instances===30;
+      const atomLimit=library.max_atoms??1000;
+      const pairAtoms=sizes[0]+sizes[1];
+      if(star){
+        const node=reactiveCount(monomers.a,linkage,roles[0])===4?0:1;
+        const starAtoms=12*sizes[node]+18*sizes[1-node];
+        if(starAtoms>(library.max_star_atoms??1500)&&6*pairAtoms>atomLimit)
+          return {compatible:false,reason:'Both the Kagome neighborhood and its central hexagon exceed the drawing atom limit.'};
+      }else if(pairAtoms*minimumBlocks/2>atomLimit){
+        return {compatible:false,reason:`This patch exceeds the ${atomLimit.toLocaleString('en-US')}-atom drawing limit.`};
+      }
+    }
     const pairs = template.allow_pairs || template.required_functionalities?.allow_pairs;
     const a = reactiveCount(monomers.a, linkage, roleFor(library, linkage, "a"));
     const b = reactiveCount(monomers.b, linkage, roleFor(library, linkage, "b"));
@@ -189,7 +201,12 @@
     if(!chosen)return null;
     const raw=library.templates,templates=Array.isArray(raw)?raw:Object.values(raw||{});
     const eligible=templates.filter(template=>chosen.templates.includes(template.id));
-      const template=eligible.find(item=>item.id===preferred?.template_id&&item.allow_pairs?.length)||eligible.find(item=>item.id==='kgm_4_2')||eligible.find(item=>item.allow_pairs?.length)||eligible[0];
+    const oriented=chosen.swapped?[b,a]:[a,b];
+    const kagomeRoles=oriented.map((item,i)=>item.kagome_roles?.[library.linkages[chosen.id].roles[i]]);
+    const recognizedKagome=kagomeRoles.includes('node')&&kagomeRoles.includes('spacer');
+    const template=eligible.find(item=>item.id===preferred?.template_id&&item.allow_pairs?.length)
+      ||eligible.find(item=>item.id===(recognizedKagome?'kgm_4_2':'sql_4_2'))
+      ||eligible.find(item=>item.allow_pairs?.length)||eligible[0];
     return {...chosen,template_id:template?.id||null,choice_count:choices.length};
   }
   function startingCombinations(library) {
@@ -281,7 +298,7 @@
   }
 
   const commonStarts=['named:COF-LZU1','tppa-pore-v1','crystal:cof-300-c5','assembly:cof-1',
-    'design-tfb_deth','assembly:ctf-1','tpb-dmtp-cof-pore-v1','named:4PE-1P','crystal:curated-13040N3','named:Py-Azine'];
+    'named:COF-616','design-tfb_deth','assembly:ctf-1','tpb-dmtp-cof-pore-v1','named:4PE-1P','crystal:curated-13040N3','named:Py-Azine'];
   function starterSections(rows,library,query,current){
     const words=(query||'').toLowerCase().trim().split(/\s+/).filter(Boolean);
     const compact=s=>s.toLowerCase().replace(/[\s‐‑–-]/g,'');

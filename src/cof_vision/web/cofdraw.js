@@ -559,6 +559,7 @@ function setCrystalMonomers(items){
 }
 function setCombination(preset){
   topologyOverride=null;
+  window.COFdrawExtent?.restore(1,$('color-pore-types').checked);
   if(multi()){$('assembly-count').value='2';fillAssembly();}
   for(const block of ["a","b"]){$(`smiles-${block}`).value=preset[`monomer_${block}`];$(`label-${block}`).value=preset[`label_${block}`]||block.toUpperCase();$(`preset-${block}`).value="";}
   $("linkage-search").value="";populateLinkages(preset.linkage);$("pore").value=preset.instances;markInputsChanged();const wanted=preset.template_id||templates().find(t=>t.instances===preset.instances&&(!t.linkages||t.linkages.includes(preset.linkage)))?.id;refreshChemistry(wanted);$("cof-preset").value=preset.id;updateIdentity();refreshMonomers().then(queueDrawing);
@@ -585,6 +586,7 @@ async function render(){
   try{
     const revision=selectionRevision,recipe=state.recipe;
     const wasRandom=state.style==="random",payload=state.sourceId?{source_recipe_id:state.sourceId}:{recipe:state.recipe};Object.assign(payload,{size:Number($("image-size").value),style_id:state.style});if(state.library?.style_controls)payload.style_options=state.styleOptions;if(state.seed!==null)payload.style_seed=state.seed;
+    payload.color_pores=$('color-pore-types').checked;
     if(wasRandom)payload.recent_styles=[...recentTreatments];
     const result=await api("render",payload);if(revision!==selectionRevision||recipe!==state.recipe)return;state.result=result;state.dirty=false;
     if(!state.sourceId){for(const key of["design_cofex_notation","design_topology","selected_template"])state.recipe[key]=clone(result.audit[key]??null);syncJSON();}

@@ -26,21 +26,22 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(inCrystal())return;
     if(crystalPick){crystalPick=null;populate(base?options():[],count);}
     const ready=clean();
-    $('pore-color-control').hidden=!ready||count===1||base?.repeat_options?.spatial||state.recipe?.layout_kind==='open_chain';
+    $('pore-color-control').hidden=!ready||(count===1&&!base?.audit?.pore_types)||base?.repeat_options?.spatial||state.recipe?.layout_kind==='open_chain';
     $('color-pore-types').disabled=!ready||state.busy;
     choices.value=String(count);choices.disabled=!ready||state.busy||choices.options.length<2;
-    if(busy||!ready)for(const button of $('exports').children)button.disabled=true;
+    if(busy||!ready||state.busy)for(const button of $('exports').children)button.disabled=true;
     if(state.recipe?.layout_kind==='open_chain')$('measure-pore').disabled=true;
     else $('measure-pore').disabled=!ready||state.busy||busy||(count!==1&&!visible?.summary?.measurement_face);
-    $('measure-pore').title=count===1?'Measure the displayed pore':visible?.summary?.measurement_face?
-      'Measure focal pore · '+visible.summary.measurement_face.label:visible?.summary?.measurement_reason||'Waiting for the displayed pore';
+    const focal=count===1?state.recipe?.repeat_face_labels?.[0]:visible?.summary?.measurement_face?.label;
+    $('measure-pore').title=focal?'Measure focal pore · '+focal[0].toUpperCase()+focal.slice(1):
+      count===1?'Measure the displayed pore':visible?.summary?.measurement_reason||'Waiting for the displayed pore';
   }
   function baseView(){
     $('framework-image').src='.'+base.downloads.svg;
     $('drawing-summary').textContent=summary;studio.showExports(base.downloads);
     $('export-note').textContent=singleExportNote;$('export-note').hidden=!singleExportNote;
     feedback.textContent=base.repeat_options?.available?'':base.repeat_options?.reason||'';
-    $('pore-type-legend').replaceChildren();
+    showLegend(base.audit.pore_types||{});
     visible=base;window.dispatchEvent(new CustomEvent('cofdraw:viewready',{detail:visible}));
   }
   function showRepeat(result){
@@ -50,6 +51,11 @@ document.addEventListener('DOMContentLoaded',()=>{
     studio.showExports(downloads);
     const exportNote=[s.figure_boundary?.note,s.cdxml_note].filter(Boolean).join(' ');
     $('export-note').textContent=exportNote;$('export-note').hidden=!exportNote;
+    showLegend(s);
+    feedback.textContent=base?.repeat_options?.spatial&&s.pore_count>0?'A circuit is a closed path through bonded building blocks in the proposed framework. Connected circuits share edges.':s.source_drawing_basis?'Neighboring pores use the precursor-derived layout.':'';
+    visible=result;window.dispatchEvent(new CustomEvent('cofdraw:viewready',{detail:visible}));
+  }
+  function showLegend(s){
     const legend=$('pore-type-legend');legend.replaceChildren();
     const familyNames={triangle:'Triangle',hexagon:'Hexagon',square:'Square'};
     for(const [type,n] of Object.entries(s.pore_sequences||s.pore_counts||{})){
@@ -66,8 +72,6 @@ document.addEventListener('DOMContentLoaded',()=>{
       }
       chip.append(name+' × '+n);legend.append(chip);
     }
-    feedback.textContent=base?.repeat_options?.spatial&&s.pore_count>0?'A circuit is a closed path through bonded building blocks in the proposed framework. Connected circuits share edges.':s.source_drawing_basis?'Neighboring pores use the precursor-derived layout.':'';
-    visible=result;window.dispatchEvent(new CustomEvent('cofdraw:viewready',{detail:visible}));
   }
   async function select(value){
     if(!clean())return;
@@ -76,7 +80,16 @@ document.addEventListener('DOMContentLoaded',()=>{
     count=chosen.value;visible=null;
     busy=false;bar.removeAttribute('aria-busy');
     window.dispatchEvent(new Event('cofdraw:extentchanged'));
-    if(count===1){baseView();sync();return;}
+    if(count===1){
+      const types=base.audit.pore_types, colored=types&&Object.keys(types.pore_colors).length>0;
+      if(types&&colored!==$('color-pore-types').checked){
+        const result=await studio.render();
+        if(!result&&base===drawing&&clean()){
+          $('color-pore-types').checked=colored;baseView();sync();
+        }
+      }else{baseView();sync();}
+      return;
+    }
     if($('edit-geometry').getAttribute('aria-pressed')==='true')$('edit-geometry').click();
     const colored=$('color-pore-types').checked&&state.recipe?.layout_kind!=='open_chain',key=count+':'+colored;
     if(cache.has(key)){showRepeat(cache.get(key));sync();return;}

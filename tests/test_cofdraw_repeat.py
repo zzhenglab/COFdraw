@@ -196,6 +196,38 @@ def test_hcb_repeat_draws_equivalent_imines_as_zigzags(linker, azo_bonds):
         assert mol.GetBondBetweenAtoms(n1, n2).GetStereo() in (Chem.BondStereo.STEREOE, Chem.BondStereo.STEREOTRANS)
 
 
+def test_editable_cof616_star_uses_the_same_pore_colors_as_its_extents(api):
+    monomers = {row['id']: row['smiles'] for row in api.get('/api/drawing/library').json()['monomer_presets']}
+    prepared = api.post('/api/drawing/prepare', json={
+        'monomer_a': monomers['terphenyl_cooh2_cho2'], 'monomer_b': monomers['tape'],
+        'template_id': 'kgm_4_2', 'instances': 30,
+    })
+    prepared.raise_for_status()
+    body = {'recipe': prepared.json()['recipe'], 'size': 500}
+    render = api.post('/api/drawing/render', json={**body, 'color_pores': True})
+    render.raise_for_status()
+    star = render.json()
+    info = star['audit']['pore_types']
+    assert info['pore_counts'] == {'hexagon': 1, 'triangle': 6}
+    colors = info['pore_colors']
+    def fills(result):
+        svg = ElementTree.fromstring(api.get(result['downloads']['svg']).content)
+        return Counter(p.get('fill') for p in svg.iter() if p.get('data-pore-fill'))
+    assert fills(star) == {colors['hexagon']: 1, colors['triangle']: 6}
+    triangle = api.post('/api/drawing/repeat', json={**body, 'color_pores': True, 'extent_mode': 'triangle', 'repeats': 1})
+    triangle.raise_for_status()
+    assert fills(triangle.json()) == {colors['triangle']: 1}
+    plain = api.post('/api/drawing/render', json=body)
+    plain.raise_for_status()
+    plain = plain.json()
+    assert plain['audit']['pore_types'] == {'pore_colors': {}, 'pore_counts': info['pore_counts']}
+    assert not fills(plain)
+    assert api.get(star['downloads']['png']).content != api.get(plain['downloads']['png']).content
+    assert star['audit']['fragment_serialization_sha256'] == plain['audit']['fragment_serialization_sha256']
+    assert star['audit']['drawing_style']['layout']['atom_coordinates'] == plain['audit']['drawing_style']['layout']['atom_coordinates']
+    assert 'repeat_face_colors' not in api.get(star['downloads']['json']).json()['recipe']
+
+
 def test_actual_kagome_pore_tints_and_v3000_exports(api):
     request = {'monomer_ids':['tape','ta','bpda_cho'],'linker_sequence':'BCBCBC','pore_layout':'kgm'}
     prepared=api.post('/api/drawing/prepare/assembly',json=request)
@@ -323,10 +355,21 @@ def test_self_kagome_complete_shell_matches_mixed_kagome_incidence(api):
         assert len(Chem.GetMolFrags(mol))==1 and len(origins)==choice['atoms']==mol.GetNumAtoms()
 
 
-def test_full_kagome_star_can_switch_to_a_single_hexagon():
-    from cof_vision.cofdraw_mixed import ETTA
-
-    recipe = prepare_template('O=Cc1ccc(C=O)cc1', ETTA, 'imine', 'TA', 'ETTA', 30, 'kgm_4_2')
+def test_cof616_star_preserves_acids_and_all_seven_face_boundaries():
+    # Figure 1a, DOI 10.1002/anie.201912579. The cage outline has six
+    # outward points, with a triangle above and below the central hexagon.
+    spacer = 'O=Cc1ccc(-c2cc(C(=O)O)c(-c3ccc(C=O)cc3)cc2C(=O)O)cc1'
+    recipe = prepare_template(spacer, ETTA, 'imine', '3P-COOH', '4PE', 30, 'kgm_4_2')
+    recipe.update(schema_version=VERSION, recipe_id='dual-pore')
+    mol, _ = build_patch(recipe)
+    assert len(mol.GetSubstructMatches(Chem.MolFromSmarts('c-C(=O)[OH]'))) == 2*18
+    assert len(mol.GetSubstructMatches(Chem.MolFromSmarts('c-[CH]=N-c'))) == 36
+    center, *triangles = map(set, recipe['repeat_faces'])
+    assert recipe['repeat_face_labels'] == ['hexagon'] + ['triangle']*6
+    assert len(center) == 12 and all(len(t)==6 and len(t & center)==3 for t in triangles)
+    centers = {i['id']:i['layout_position'] for i in recipe['instances'] if i['component']=='B'}
+    tips = np.array([p for k,p in centers.items() if k not in center])
+    assert len(tips) == 6 and np.ptp(tips[:,1]) / np.ptp(tips[:,0]) == pytest.approx(2/math.sqrt(3),abs=.01)
     choices = repeat_options(recipe)['extents']
     assert choices[0]['label'] == 'Hexagon + 6 triangles' and len(recipe['instances']) == 30
     assert sum(row.get('pores') == 7 for row in choices) == 1
@@ -334,6 +377,14 @@ def test_full_kagome_star_can_switch_to_a_single_hexagon():
     _, _, _, summary, _ = repeat_patch(recipe, single['repeats'], extent_mode=single['extent_mode'])
     assert summary['pore_counts'] == {'hexagon': 1}
     assert summary['blocks'] == 12
+
+    # Long side chains can push the star beyond the editable atom limit.
+    larger = spacer.replace('C(=O)O','C(=O)O'+'C'*18)
+    expanded = prepare_template(larger, ETTA, 'imine', 'Larger spacer', '4PE', 30, 'kgm_4_2')
+    assert len(expanded['instances']) == 12 and expanded['drawing_extent_note']
+    assert expanded['components']['A']['monomer_smiles'] == Chem.MolToSmiles(Chem.MolFromSmiles(larger))
+    expanded['design_template_signature'] = design_signature(expanded)
+    assert any(row.get('pores')==7 for row in repeat_options(expanded)['extents'])
 
 
 @pytest.mark.parametrize('aldehyde,template,blocks_per_cell', [

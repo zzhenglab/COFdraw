@@ -481,6 +481,25 @@ def test_kagome_has_six_triangles_around_a_hexagon(library, a, b):
     assert {frozenset(neighbors[tip]) for tip in tips} == ring_edges
 
 
+def test_reduced_kagome_from_changed_four_arm_node_restores_single_face(library):
+    from rdkit import Chem
+    from cof_vision.cofdraw_chemistry import design_signature
+    from cof_vision.cofdraw_cofex import parse_record, recipe_record
+
+    monomers = {r['id']:r['smiles'] for r in library['monomer_presets']}
+    recipe = prepare_template(monomers['ta'], monomers['pytta'], 'secondary_amine',
+                              'Dialdehyde', 'Four-arm pyrene', 12, 'kgm_4_2')
+    recipe.update(schema_version=VERSION, recipe_id='reduced-kagome')
+    recipe['design_template_signature'] = design_signature(recipe)
+    mol, _ = build_patch(recipe)
+    assert len(mol.GetSubstructMatches(Chem.MolFromSmarts('c-[CH2]-[NH]-c'))) == 12
+    assert {edge['bond_order'] for edge in recipe['connections']} == {1}
+    request = parse_record(recipe_record(recipe)['text'], [])[0]['prepare_request']
+    assert request['instances'] == 12 and request['template_id'] == 'kgm_4_2'
+    with pytest.raises(ValueError, match='angular node'):
+        prepare_template(monomers['ta'], monomers['tapp'], 'imine', 'TA', 'Porphyrin', 30, 'kgm_4_2')
+
+
 def test_dia_view_matches_cof300_cage_projection(library):
     import numpy as np
 

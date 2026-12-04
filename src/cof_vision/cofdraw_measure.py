@@ -51,7 +51,7 @@ def measure_drawing(recipe):
     if mol.GetNumAtoms() > 1000:
         raise ValueError("Drawing measurement supports at most 1,000 atoms")
     faces = recipe.get('repeat_faces')
-    if (recipe.get('selected_template') or {}).get('id') == 'mtf_4_3' and faces:
+    if (recipe.get('selected_template') or {}).get('id') in ('mtf_4_3','kgm_4_2') and faces:
         aperture = prepare_aperture(mol, [o['instance'] for o in audit['atom_origin']], faces[0])
     else:
         aperture = prepare_aperture(mol)

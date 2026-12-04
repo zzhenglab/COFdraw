@@ -4,7 +4,7 @@
 
 Draw covalent organic frameworks from their building blocks, explore periodic crystal models, and compare simulated properties. The desktop app opens in a 2D chemical drawing workspace. You can start with monomers, a COF name, a COFex record, or a description. The drawing engine and catalog run locally.
 
-**[Download for Windows](https://github.com/zzhenglab/COFdraw/releases/download/v0.10.7-figure-colors.1/COFdraw-Windows.zip)** · **[Download for Mac (beta)](https://github.com/zzhenglab/COFdraw/releases/tag/v0.10.7-mac-beta.21)** · **[Download the screening dataset](https://github.com/zzhenglab/COFdraw/releases/tag/screening-2026-11-30-final)**
+**[Download for Windows](https://github.com/zzhenglab/COFdraw/releases/download/v0.10.7-cof616.1/COFdraw-Windows.zip)** · **[Download for Mac (beta)](https://github.com/zzhenglab/COFdraw/releases/tag/v0.10.7-mac-beta.21)** · **[Download the screening dataset](https://github.com/zzhenglab/COFdraw/releases/tag/screening-2026-11-30-final)**
 
 **409 monomers · 38 topology entries · 24,760 hypothetical periodic CIFs.** For an agent, paste this repository URL and ask it to read [SKILL.md](SKILL.md). For a paper, pin the software version and dataset snapshot under [Citing COFdraw](#citing-cofdraw).
 
@@ -43,6 +43,10 @@ Imine drawings use bent C=N junctions. For equivalent node arms and straight lin
 **Drawing extent** expands a single motif into its connected neighborhood. The SIOC-COF example opens up both triangular and hexagonal pores in the same 2D patch.
 
 ![SIOC-COF drawn as a short triangular pore and then as an expanded neighborhood with multiple pore shapes](docs/assets/feature-pore-expansion.png)
+
+**COF-616 has two pore shapes.** In the **Common COFs** group under **Starting combination**, choose **3P-COOH + TAPE (COF-616)**. The drawing opens on the Kagome motif from Figure 1a, with a central hexagon sharing its six edges with six triangles. Choose **One triangle** or **One hexagon** under **Drawing extent** to inspect either pore. You can edit both precursors. The same construction accepts other compatible four-connected nodes and linear two-connected spacers. [Guo et al., *Angewandte Chemie International Edition*](https://doi.org/10.1002/anie.201912579)
+
+[![COF-616 generated from its tetraamine and dialdehyde in two views. The skeletal drawing highlights one violet hexagon and six green triangles. The adjacent molecular-sphere illustration shows the same framework.](docs/assets/cof616-dual-pore.png)](docs/assets/cof616-dual-pore.png)
 
 ## Monomers and topology
 

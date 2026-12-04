@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlencode
 
 from rdkit import Chem
 
-from .cofdraw_chemistry import LINKAGE_LABELS, TEMPLATES, decorated_monomers, inspect_monomer, kagome_match, net_geometry_error
+from .cofdraw_chemistry import LINKAGE_LABELS, TEMPLATES, decorated_monomers, inspect_monomer, net_geometry_error
 from .framework_drawing import LINKAGE_LIBRARY, canonical, matches_linkage_family
 
 
@@ -190,8 +190,6 @@ def parse_record(text, catalog_rows):
             instances = template['instances']
             if key in _CIRCUIT_SIZE and settings.get('template') == key and 'view' not in settings:
                 instances = _CIRCUIT_SIZE[key]
-                if key == 'kgm_4_2' and not kagome_match(ordered_roles, rule['roles']):
-                    continue
             elif key == 'mtf_4_3' and settings.get('view') == 'large_square':
                 instances = 8
             requested = settings.get('template')

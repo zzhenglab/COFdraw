@@ -354,7 +354,7 @@ def _native_styled_svg(mol, audit, recipe, style_id, options, rules, size, model
     return ET.tostring(root, encoding='unicode'), xy, xy if model_coordinates is None else project(model_coordinates)
 
 
-def render_styled(recipe, directory, size, style_id, seed=None, style_options=None, *, prepared_patch=None, recent_styles=()):
+def render_styled(recipe, directory, size, style_id, seed=None, style_options=None, *, prepared_patch=None, recent_styles=(), face_colors=None):
     from .framework_drawing import build_patch, render_recipe
     from .cofdraw_boundary import aryl_cut_sites, aryl_figure
     if style_id == 'source':
@@ -368,6 +368,8 @@ def render_styled(recipe, directory, size, style_id, seed=None, style_options=No
     if prepared_patch is None:
         prepared_patch = build_patch(recipe)
     audit = render_recipe(recipe, directory, size=size, draw_images=False, prepared_patch=prepared_patch)
+    if face_colors is not None:
+        recipe = {**recipe, 'repeat_face_colors': face_colors}
     mol, _ = prepared_patch
     model_mol, model_audit = mol, audit
     boundary_mode = options['boundary_cut']

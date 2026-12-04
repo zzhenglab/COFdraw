@@ -95,7 +95,7 @@ def main():
             search=page.locator("#combination-search")
             starts=page.locator("#cof-preset")
             families=starts.locator('optgroup').evaluate_all("groups=>groups.map(g=>[g.label,g.childElementCount])")
-            assert ["Common COFs",10] in families, families
+            assert starts.locator('optgroup[label="Common COFs"] option[value="named:COF-616"]').count()==1
             assert any(name.startswith("1D") for name,_ in families)
             assert any(name.startswith("2D") for name,_ in families)
             assert any(name.startswith("3D · lon") for name,_ in families)
@@ -352,7 +352,15 @@ def main():
             page.wait_for_function("document.querySelector('#template').value==='kgm_4_2' && COFdrawStudio.state.result && !COFdrawStudio.state.busy")
             assert page.locator("#assembly-count").input_value()=="2"
             assert not page.evaluate("COFdrawCrystalDesign.active")
-            checks.append("Ten common examples and dimensional families; LZU-111 lon design, single-feed COF-1 and binary Kagome 4PE-1P switch within the drawing workspace")
+            page.select_option("#extent-options", "triangle")
+            page.wait_for_function("COFdrawExtent.visible?.summary?.pore_counts?.triangle===1")
+            starts.select_option("named:COF-616")
+            page.wait_for_function("""COFdrawStudio.state.recipe?.components?.A?.label==='3P-COOH' &&
+                !COFdrawStudio.state.inputsDirty && !COFdrawStudio.state.busy && !!COFdrawExtent.visible""")
+            assert page.locator("#extent-options option:checked").inner_text()=="Hexagon + 6 triangles"
+            assert page.locator("#smiles-a").input_value()==monomers["terphenyl_cooh2_cho2"]["smiles"]
+            assert page.locator("#smiles-b").input_value()==monomers["tape"]["smiles"]
+            checks.append("Common COFs open as editable designs. COF-616 opens its dual-pore Kagome neighborhood after viewing a single triangle of 4PE-1P.")
             assert not errors, errors
             assert not api_errors, api_errors
             browser.close()

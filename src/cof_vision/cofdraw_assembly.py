@@ -118,7 +118,7 @@ def assemble(rows, pattern, pore_view=None, pore_layout=None):
                                   linker_sequence=pattern, scope=scope,
                                   **({'pore_layout':pore_layout} if pore_layout else {})),
                     selected_template=None, design_topology=None,
-                    **pore_face_geometry(components, pattern, pore_layout))
+                    **pore_face_geometry(components, pattern, pore_layout, 2))
     else:
         raise ValueError('Choose one self-condensing precursor or one node and two linkers.')
     instances = []
