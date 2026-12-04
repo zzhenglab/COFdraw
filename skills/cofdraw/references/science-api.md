@@ -17,6 +17,8 @@ For a 3D framework from custom precursor SMILES, send `science build-reticular` 
 
 For a CURATED model, start PXRD at 2–20° 2θ with the default Cu Kα wavelength. This interval was tested for every included structure. Wider ranges can exceed the desktop reflection budget for large cells.
 
+For a four-connected aryl aldehyde and a three-connected arylamine, prepare each candidate net separately. For example, use the library SMILES for `tfppy` and `tapt`, linkage `imine`, and the chosen `template_id` (`mtf_4_3` for a layer or `tbo_4_3` for a three-dimensional network). Resolve the template's `instances` from the running library. Send the prepared recipe to `POST /api/drawing/science/build-periodic` with `repeats: [1,1,1]`. On success, retain `downloads.cif` and `cell_validation.periodic_rank`. Use the returned `structure` and `default_powder_max_degrees` for the initial Cu Kα scan at `science/pxrd`. Layer-stacking operations apply to the `mtf` model. Report the chosen net and the unrelaxed geometry with the result.
+
 For a crystal figure request, try `cof-300-c5`, `curated-13040N3` (COF-320) or `curated-07011N3` (COF-103). The model response can include `crystal_details`. Each available scene supplies Cartesian heavy-atom positions in Å and index-pair bonds. The junction scene contains a local four-shell neighborhood. The ring scene follows one closed junction circuit and retains the other aryl branches. The net and overlay scenes simplify paths between four-connected junctions. Overlay guides are visual annotations. Use the full `structure` for quantitative calculations. Retain the source DOI and coordinate-model identity when exporting a figure.
 
 | Endpoint | JSON body | Meaning and outputs |
