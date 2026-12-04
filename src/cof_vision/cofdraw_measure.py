@@ -51,12 +51,17 @@ def measure_drawing(recipe):
     if mol.GetNumAtoms() > 1000:
         raise ValueError("Drawing measurement supports at most 1,000 atoms")
     faces = recipe.get('repeat_faces')
-    if (recipe.get('selected_template') or {}).get('id') in ('mtf_4_3','kgm_4_2') and faces:
+    template = (recipe.get('selected_template') or {}).get('id')
+    has_focal_face = bool(faces) and template in ('mtf_4_3', 'kgm_4_2')
+    if has_focal_face:
         aperture = prepare_aperture(mol, [o['instance'] for o in audit['atom_origin']], faces[0])
     else:
         aperture = prepare_aperture(mol)
     result=measure_aperture(mol.GetConformer().GetPositions()[:,:2],aperture)
-    return qualify_circuit_span(result,(recipe.get('selected_template') or {}).get('id'))
+    if has_focal_face and recipe.get('repeat_face_labels'):
+        kind = recipe['repeat_face_labels'][0]
+        result['focal_face'] = {'label': kind.capitalize(), 'type': kind, 'index': 0, 'instances': faces[0]}
+    return qualify_circuit_span(result, template)
 
 
 def qualify_circuit_span(result,template_id):

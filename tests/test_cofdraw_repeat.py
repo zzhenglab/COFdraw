@@ -209,6 +209,10 @@ def test_editable_cof616_star_uses_the_same_pore_colors_as_its_extents(api):
     star = render.json()
     info = star['audit']['pore_types']
     assert info['pore_counts'] == {'hexagon': 1, 'triangle': 6}
+    measured = api.post('/api/drawing/science/measure', json=body)
+    measured.raise_for_status()
+    assert measured.json()['focal_face']['label'] == 'Hexagon'
+    assert measured.json()['focal_face']['instances'] == body['recipe']['repeat_faces'][0]
     colors = info['pore_colors']
     def fills(result):
         svg = ElementTree.fromstring(api.get(result['downloads']['svg']).content)
