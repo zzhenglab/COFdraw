@@ -1,9 +1,11 @@
 ---
 name: cofdraw
-description: Draw covalent organic frameworks from a COF name, COFex record, precursor SMILES or saved recipe. Export chemical figures and editable structures, expand connected pores, or inspect a periodic COF model with the local COFdraw engine.
+description: Draw covalent organic frameworks from a name, COFex record, precursor SMILES or recipe. Use for editable ChemDraw CDXML, publication figures, connected pore drawings and inspection of periodic COF models.
 ---
 
 # Draw with COFdraw
+
+For **editing in ChemDraw**, deliver the molecular drawing as CDXML. For **publication artwork**, deliver the SVG or PNG of the same drawing and extent. COFdraw generates these files headlessly. For the export checks, continuation points and a runnable example, see [Editable drawings for ChemDraw](references/chemdraw.md).
 
 ## First drawing from a repository link
 
@@ -30,7 +32,7 @@ All commands use the same global arguments before the operation. For example, us
 
 | User provides | Operation | What to do with the response |
 | --- | --- | --- |
-| COF name or literature figure | `library`, then `source RECIPE_ID` | Match the source and DOI where available. The default source style preserves the registered layout. |
+| COF name or literature figure | `library`, then `source RECIPE_ID` when a matching recipe exists | Match the precursors, source and DOI where available. Preserve the registered layout. For a named pair without a source recipe, inspect its `describe` plan and use the proposed design. |
 | Description or unfamiliar common name | `describe --request description.json` with `{"text":"Draw TpPa"}` | Read the plan, alternatives and unresolved constraints. Use its source ID or prepare request to render. Rules mode works offline. |
 | Two precursor SMILES | `design --request pair.json` | Supply the actual monomers, linkage and compatible template. The helper saves the prepared recipe and renders it. See the [runnable precursor file](references/tfb-pa.json). |
 | COFex record | `resolve --request record.json` with the full string in the `text` field | Inspect `choices` in `result.json`. Select the construction consistent with the request. An unknown net can yield several choices. |
@@ -38,7 +40,7 @@ All commands use the same global arguments before the operation. For example, us
 | More pores in the same drawing | `repeat --request extent.json` | Use an offered extent from the first render's `result.json` → `repeat_options`. Read the actual face count in the repeat summary. |
 | Periodic CIF, 3D framework or properties | `science capabilities` | Start from the selected design or the supplied CIF. [Model and calculation workflows](references/science-api.md) |
 
-A COFex choice containing `source_recipe_id` can go straight to `source`. For a choice containing `prepare_request`, save that object as `pair.json` and use `design`. A `crystal_project` choice identifies a periodic model. For example, when the user asks for a **2D drawing of COF-300**, use `source cof-300-projection-v1`. Use the periodic model route when the user requests atomic coordinates or a CIF.
+A COFex choice containing `source_recipe_id` can go straight to `source`. For a choice containing `prepare_request`, save that object as `pair.json` and use `design`. A `crystal_project` choice identifies a periodic model. Use `source cof-300-projection-v1` for the registered COF-300 projection. When the user substitutes a linker, prepare a new design from that pair and select a supported framework view. Use the periodic model route for atomic coordinates or a CIF.
 
 ## Custom design and connected pores
 

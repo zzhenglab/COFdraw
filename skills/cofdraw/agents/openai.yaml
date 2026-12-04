@@ -1,6 +1,6 @@
 interface:
   display_name: "COFdraw"
-  short_description: "Draw COFs and run qualified local chemistry calculations"
-  default_prompt: "Use $cofdraw to draw or inspect a COF, choose the appropriate local calculation, preserve scientific qualifications, and return actual exports and machine-readable reports with provenance."
+  short_description: "Draw COFs for ChemDraw, export figures, and inspect models"
+  default_prompt: "Use $cofdraw to draw the reviewed TpPa pore and return an editable ChemDraw CDXML, a matching SVG, and the recipe with its export audit."
 policy:
   allow_implicit_invocation: true

@@ -198,6 +198,7 @@ For a design from scratch, try “Draw a TFB + Pa imine honeycomb sheet with thr
 | --- | --- |
 | **Find a structure** | Look up a COF name, DOI, precursor, or linkage. Return the catalog IDs, exact SMILES, and source qualifications. |
 | **Reproduce a reviewed drawing** | Use the source recipe and preserve its layout and continuation points. Export PNG and SVG for figures, MOL/SDF or available CDXML for editing, and the recipe and audit JSON. |
+| **Edit a COF in ChemDraw** | Request CDXML for the atoms and bonds, plus a matching SVG for the figure. The agent checks the export and identifies the wavy framework boundaries. [ChemDraw workflow and example](skills/cofdraw/references/chemdraw.md) |
 | **Draw from custom monomers or COFex** | Resolve the actual precursors, inspect linkage and topology choices, and prepare a finite drawing. Use **Drawing extent** or the repeat API to expand supported pores. Keep the compact COFex for exchange and the full record for the selected construction. |
 | **Work with a periodic model** | Build a supported periodic CIF or inspect a supplied CIF. Calculate ideal PXRD or geometric bounds with explicit settings. Preserve the model, its hash, and its assumptions. |
 | **Run and retrieve calculations** | Check local engine availability, run a scoped job, and return the report and its supporting files. For adsorption, retain the force field, charges, gas conditions, and archived inputs and outputs. |
