@@ -703,7 +703,13 @@ function styleIcon(style){
   const span=document.createElement("span");span.className="style-icon";span.setAttribute("aria-hidden","true");const svg=node("svg",{viewBox:"0 0 56 48",fill:"none"});
   const kind=style.preview_kind||style.id,layered=style.category==="layered"||/stack|layer|3d/.test(kind),schematic=style.category==="schematic"||/cartoon|schematic/.test(kind);
   const colored=/color|red|blue|highlight|filled/.test(kind),color=colored?"#527ba1":"#647c68",points="28,7 44,16 44,34 28,43 12,34 12,16";
-  if(kind==='pore_perspective'){
+  if(kind==='channel_perspective'){
+    for(const [size,opacity] of [[.56,.22],[.67,.35],[.79,.53],[.91,.74],[1.04,.92]]){
+      svg.append(node('path',{d:'M8 6h39v36H8z M27.5 6v36 M8 24h39',
+        transform:`translate(28 24) scale(${size}) translate(-28 -24)`,stroke:'#3483a5',opacity,'stroke-width':1.8}));
+    }
+    span.append(svg);return span;
+  }else if(kind==='pore_perspective'){
     for(const factor of [.50,.66,.82])svg.append(node('polygon',{points,transform:`translate(28 25) scale(${factor}) translate(-28 -25)`,stroke:'#7791b5','stroke-width':2}));
   }else if(kind==='gradient_stack'||kind==='half_space_stack'){
     for(const [depth,shade] of [[3,'#74a7a9'],[2,'#9ababa'],[1,'#b6d0c5']]){
@@ -737,8 +743,10 @@ function drawStyleControls(){
     state.style==='pore_perspective'?{layer_count:5,layer_spacing:.04,layer_opacity:.64,projection_tilt:12,palette:'cobalt_citrus',transparent_background:true}:
     state.style==='half_space_stack'||state.style==='gradient_stack'?{layer_count:5,layer_spacing:.044,layer_opacity:.56,projection_tilt:43,palette:'lagoon'}:{});
   const current={...styleOptionDefaults,...styleDefaults,...state.resolvedStyleOptions,...state.styleOptions};
-  const hasLayers=['stacked_eclipsed','stacked_slipped','gradient_stack','half_space_stack','pore_perspective'].includes(state.style);
-  const hasSpheres=['molecular_spheres','sphere_cutaway','half_space_stack','pore_perspective'].includes(state.style);
+  const channel=state.style==='channel_perspective';
+  const hasLayers=channel||['stacked_eclipsed','stacked_slipped','gradient_stack','half_space_stack','pore_perspective'].includes(state.style);
+  const hasSpheres=channel||['molecular_spheres','sphere_cutaway','half_space_stack','pore_perspective'].includes(state.style);
+  const layerLimit=state.library.styles.find(s=>s.id===state.style)?.max_layers||spec.layer_count[1];
   const lists=[['palette','Color palette',spec.palettes||[]],['element_scheme','Atom colors',spec.element_schemes||['style_default']],['hydrogen_labels','Functional-group H',spec.hydrogen_labels||['show','compact']],['font_family','Atom-label font',spec.fonts||[]],['edge_style','Continuation marks',spec.edge_styles||[]],['abbreviation_mode','Substituent labels',spec.abbreviation_modes||['explicit','condensed','OMe']]];
   if(hasSpheres){
     lists.push(['sphere_coloring','Color spheres by',['style_default','element','component']],['sphere_finish','Atom finish',['studio','matte','satin','polished','ink']],
@@ -792,7 +800,7 @@ function drawStyleControls(){
   }
   const custom=document.createElement('div');custom.className='custom-colors';const title=document.createElement('span');title.textContent='Your colors';custom.append(title);const selected=current.custom_palette||spec.palette_colors?.[current.palette]||['#167d9a','#ee796b','#6796b5','#cfb86d'];
   for(let i=0;i<(crystal?2:4);i++){const input=document.createElement('input');input.type='color';input.value=selected[i%selected.length];input.setAttribute('aria-label',`Custom building-block color ${i+1}`);input.addEventListener('input',()=>changed('custom_palette',[...custom.querySelectorAll('input')].map(x=>x.value)));custom.append(input);}if(usesBlockColors)root.append(custom);
-  for(const[key,label,min,max,step]of[['font_scale','Label size',.6,1.6,.05],['bond_scale','Bond weight',.5,2.5,.1],['fill_opacity','Fill opacity',.05,.6,.05],['highlight_width','Highlight width',.5,2.5,.1],...(state.style==='glow_outline'?[['glow_strength','Glow softness',0,1,.05]]:[]),...(hasSpheres?[['sphere_scale','Sphere size',.5,1.6,.05]]:[]),...(hasLayers?[['layer_count','Illustrative layers',2,5,1],['layer_opacity','Back-layer opacity',.05,.7,.05],['layer_spacing','Layer separation',.015,.09,.005]]:[]),...(hasLayers||state.style==='perspective'?[['projection_tilt','Perspective tilt',0,65,1]]:[])]){
+  for(const[key,label,min,max,step]of[['font_scale','Label size',.6,1.6,.05],['bond_scale','Bond weight',.5,2.5,.1],['fill_opacity','Fill opacity',.05,.6,.05],['highlight_width','Highlight width',.5,2.5,.1],...(state.style==='glow_outline'?[['glow_strength','Glow softness',0,1,.05]]:[]),...(hasSpheres?[['sphere_scale','Sphere size',.5,1.6,.05]]:[]),...(hasLayers?[['layer_count','Illustrative layers',2,layerLimit,1],['layer_opacity','Back-layer opacity',.05,.7,.05],['layer_spacing',channel?'Perspective depth':'Layer separation',.015,.09,.005]]:[]),...(channel?[['depth_fade','Depth fading',0,1,.05]]:[]),...(hasLayers||state.style==='perspective'?[['projection_tilt','Perspective tilt',0,65,1]]:[])]){
     if(crystal&&(key==='highlight_width'&&!highlighted||key==='fill_opacity'&&!highlighted&&!['ring_fill','reticular_blocks','reticular_depth'].includes(state.style)))continue;
     const field=document.createElement("label");field.className="field";const span=document.createElement("span"),output=document.createElement("output"),input=document.createElement("input");input.id=`style-${key}`;input.dataset.styleOption=key;input.type="range";input.min=min;input.max=max;input.step=step;input.value=current[key];span.textContent=label;output.textContent=String(current[key]);span.append(output);input.addEventListener("input",()=>{output.textContent=input.value;changed(key,Number(input.value));});field.append(span,input);root.append(field);
   }

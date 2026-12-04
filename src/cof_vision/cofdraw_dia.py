@@ -14,10 +14,11 @@ from .cofdraw_science import MAX_ATOMS, _PeriodicDistances, normalize_structure
 
 
 SIGNS = np.array([[1,1,1], [1,-1,-1], [-1,1,-1], [-1,-1,1]])
+SUPPORTED_LINKAGES = ("imine", "secondary_amine", "acylhydrazone")
 
 
 def _components(smiles, linkage):
-    if linkage not in ("imine", "secondary_amine", "acylhydrazone"):
+    if linkage not in SUPPORTED_LINKAGES:
         raise ValueError("The diamond builder supports imine, reduced imine and acylhydrazone products.")
     roles = LINKAGE_LIBRARY[linkage]["roles"]
     for ordered_roles in (roles, roles[::-1]):

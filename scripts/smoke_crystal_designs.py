@@ -144,6 +144,18 @@ def check_manual_dia_views(page, wait, screenshot):
     wait(f'COFdrawScience.viewer.atoms.length === {cage.GetNumAtoms()}')
     mode.select_option(original)
     expect(page.locator('#science-model #build-periodic-from-pair')).to_have_count(0)
+    page.locator('[data-science-tab="pxrd"]').click()
+    with page.expect_response('**/science/build-periodic', timeout=90000) as generated:
+        page.locator('#pxrd-model-state .build-cif-from-drawing').click()
+    result = generated.value.json()
+    assert result['available'] and result['cell_validation']['network_dimensions'] == [3]
+    wait("COFdrawScience.origin==='current-periodic' && COFdrawScience.structure?.periodic")
+    expect(page.locator('#viewer-title')).to_contain_text('periodic dia')
+    expect(page.locator('#structure-exports').get_by_role('button',name='CIF',exact=True)).to_be_visible()
+    expect(page.locator('#calculate-pxrd')).to_be_enabled()
+    page.locator('#show-block-topology').click()
+    wait("COFdrawScience.origin==='spatial-net' && !COFdrawScience.structure")
+    expect(page.locator('#build-current-cell')).to_be_visible()
     page.locator('#close-science').click()
     expect(extent).to_have_value('junction')
     assert molecule().GetNumAtoms() == junction.GetNumAtoms()

@@ -67,7 +67,9 @@ For an edited recipe, prepare a full render request containing `{"recipe": {...}
 
 ### Geometry review
 
-`half_space_stack` places shaded half-size van der Waals spheres behind the flat chemical drawing. These back layers illustrate stacking from the drawing coordinates. For coordinate-based views, use a periodic model or imported CIF in the 3D viewer. The `element_compact` style uses jewel-tone element colors and compact hydrogen labels. Set `style_options.hydrogen_labels` to `show` or `compact` independently. Compact labels omit H on neutral, nonaromatic N, O, P and S where stereochemistry permits. The chemical export retains the same atoms and bonds.
+`half_space_stack` places shaded half-size van der Waals spheres behind the flat chemical drawing. `channel_perspective` projects 2–20 illustrative planes about a shared vanishing point. Use `style_options.layer_count` for the number of planes, `layer_spacing` for the perspective depth and `depth_fade` (0–1) for how much the distant planes fade. Both styles give the foreground bonds and labels a white edge. Use the repeat endpoint to show a connected multipore patch with the same treatment. For coordinate-based views, use a periodic model or imported CIF in the 3D viewer.
+
+The `element_compact` style uses jewel-tone element colors and compact hydrogen labels. Set `style_options.hydrogen_labels` to `show` or `compact` independently. Compact labels omit H on neutral, nonaromatic N, O, P and S where stereochemistry permits. The chemical export retains the same atoms and bonds.
 
 New `/prepare` designs use `bond_angle_pose_v2`: proper rotations and translations of rigid monomer fragments, with alternative planar connection-side choices only where stereochemistry is unspecified. Ring shapes and internal atom distances remain fixed. Explicitly stereospecified fragments use the conservative spacing path and request review. This is a depiction operation; a small angle error does not establish a physically stable or synthesizable COF.
 

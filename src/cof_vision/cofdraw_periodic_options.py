@@ -133,6 +133,12 @@ def periodic_options(recipe, manifest, *, design=None, source_sha256=None):
         result['source_drawing_basis']=fresh['source_drawing_basis']
         result['reason']='Build an unrelaxed periodic layer from the precursors in this reviewed drawing.'
         return result
-    result['reason']=('Choose a matching periodic design, then inspect its geometry before calculating pore properties.' if result['options'] else
-                      'No validated periodic design for this exact precursor pair, linkage and connectivity is bundled yet. Finite checks/scattering remain available; import a corresponding CIF for periodic properties.')
+    from .cofdraw_periodic_build import SUPPORTED_TEMPLATES
+    from .cofdraw_dia import SUPPORTED_LINKAGES
+    if result['options']:
+        result['reason']='Choose a matching periodic design, then inspect its geometry before calculating pore properties.'
+    elif selected in SUPPORTED_TEMPLATES or selected=='dia_4_2' and fresh['linkage'] in SUPPORTED_LINKAGES:
+        result['reason']='Build a cell from these precursors and the selected net. The builder checks the periodic bonds and contacts.'
+    else:
+        result['reason']='This connectivity needs a corresponding CIF for periodic properties.'
     return result

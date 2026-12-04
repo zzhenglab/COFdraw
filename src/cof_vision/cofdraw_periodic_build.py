@@ -6,7 +6,7 @@ import math
 
 import numpy as np
 from rdkit import Chem
-from rdkit.Chem import rdDistGeom, rdForceFieldHelpers
+from rdkit.Chem import rdDistGeom, rdForceFieldHelpers, rdMolTransforms
 from rdkit.Geometry import Point3D
 
 from .cofdraw_depiction import compute_2d_coords, free_base_porphyrin_core, normalize_linkage_ports
@@ -15,7 +15,8 @@ from .cofdraw_science import normalize_structure
 from .framework_drawing import _ports
 
 
-SUPPORTED_TEMPLATES = ('hcb_3_3', 'hcb_3_2', 'sql_4_2', 'sql_4_4')
+SINGLE_FACE_SHEET_TEMPLATES = ('hcb_3_3', 'hcb_3_2', 'sql_4_2', 'sql_4_4')
+SUPPORTED_TEMPLATES = (*SINGLE_FACE_SHEET_TEMPLATES, 'kgm_4_2')
 MAX_CELL_SITES = 360
 ORGANIC_ELEMENTS = {1, 5, 6, 7, 8, 9, 14, 15, 16, 17, 35, 53}
 
@@ -43,7 +44,14 @@ def _net(template, counts):
         cell = np.array([[1., 1.], [-1., 1.]])
         edges = [(0, 1, t) for t in ((0, 0), (-1, 0), (-1, -1), (0, -1))]
         return ['A', 'B'], cell, [[0., 0.], [0., 1.]], edges
-    raise ValueError('Periodic construction supports selected hexagonal and square planar templates.')
+    if template == 'kgm_4_2':
+        from .cofdraw_mixed import pore_lattice
+        node = max(counts, key=counts.get)
+        spacer = 'B' if node == 'A' else 'A'
+        sites, cell, centers, edges, _ = pore_lattice('BCBCBC', True, node, spacer,
+                                                     np.array([.5, math.sqrt(3)/2]))
+        return [k for k, _, _ in sites], cell, centers, edges
+    raise ValueError('No periodic block lattice is defined for the chosen template.')
 
 
 def _tilt_phenyl_arms(mol, core, general_tilt):
@@ -173,6 +181,21 @@ def _embedded_block(mol, ports, xy, seed, cap_element):
     return product
 
 
+def _check_double_bond_stereo(mol, specified):
+    """Compare the original controlling substituents against the final 3D pose."""
+    conformer = mol.GetConformer()
+    for bond, selectors, stereo in specified:
+        same = stereo in (Chem.BondStereo.STEREOCIS, Chem.BondStereo.STEREOZ)
+        opposite = stereo in (Chem.BondStereo.STEREOTRANS, Chem.BondStereo.STEREOE)
+        if (not (same or opposite) or len(selectors) != 2 or
+                any(not mol.GetAtomWithIdx(i).GetAtomicNum() for i in selectors)):
+            raise ValueError('This bond stereochemistry requires explicit periodic coordinates.')
+        a, b = bond
+        angle = abs(rdMolTransforms.GetDihedralDeg(conformer, selectors[0], a, b, selectors[1]))
+        if not math.isfinite(angle) or abs(angle - (0 if same else 180)) > 45:
+            raise ValueError('The fitted fragment does not retain its specified double-bond geometry.')
+
+
 def _block(component, general_tilt=0, cap_element=None, embed_seed=None, imine_mode=None):
     mol = Chem.MolFromSmiles(component['fragment_smiles'])
     if mol is None or len(Chem.GetMolFrags(mol)) != 1:
@@ -181,8 +204,8 @@ def _block(component, general_tilt=0, cap_element=None, embed_seed=None, imine_m
             or a.GetNumRadicalElectrons() for a in mol.GetAtoms())
             or Chem.GetFormalCharge(mol)):
         raise ValueError('Automatic cells require neutral organic fragments containing H, B, C, N, O, F, Si, P, S, Cl, Br or I and no radicals.')
-    if any(b.GetStereo() not in (Chem.BondStereo.STEREONONE, Chem.BondStereo.STEREOANY) for b in mol.GetBonds()):
-        raise ValueError('Building blocks with specified bond stereochemistry need explicit 3D coordinates.')
+    specified = [((b.GetBeginAtomIdx(), b.GetEndAtomIdx()), tuple(b.GetStereoAtoms()), b.GetStereo())
+                 for b in mol.GetBonds() if b.GetStereo() not in (Chem.BondStereo.STEREONONE, Chem.BondStereo.STEREOANY)]
     core = free_base_porphyrin_core(mol)
     ports = _ports(mol)
     compute_2d_coords(mol, canonOrient=False, forceRDKit=True)
@@ -199,6 +222,7 @@ def _block(component, general_tilt=0, cap_element=None, embed_seed=None, imine_m
     tilted_rings = 0 if embed_seed is not None else _tilt_phenyl_arms(mol, set(core), general_tilt)
     if cap_element is not None and embed_seed is None and not _relieve_fragment(mol, ports, cap_element):
         raise ValueError('The restrained fragment geometry did not converge.')
+    _check_double_bond_stereo(mol, specified)
     indices = [a.GetIdx() for a in mol.GetAtoms() if a.GetAtomicNum()]
     index = {i: j for j, i in enumerate(indices)}
     atoms = [mol.GetAtomWithIdx(i) for i in indices]
@@ -212,7 +236,8 @@ def _block(component, general_tilt=0, cap_element=None, embed_seed=None, imine_m
              if (a := bond.GetBeginAtomIdx()) in index and (b := bond.GetEndAtomIdx()) in index]
     return {'xyz': xyz, 'sites': np.array(sites), 'directions': np.array(directions),
             'elements': [a.GetSymbol() for a in atoms], 'isotopes': [a.GetIsotope() for a in atoms], 'bonds': bonds,
-            'charges': [a.GetFormalCharge() for a in atoms], 'tilted_rings': tilted_rings}
+            'charges': [a.GetFormalCharge() for a in atoms], 'tilted_rings': tilted_rings,
+            'verified_double_bonds': len(specified)}
 
 
 def _rotate(vectors, angles):
@@ -241,7 +266,7 @@ def _alignment(radial, directions):
     return mapping, angle
 
 
-def _fit_blocks(blocks, net_cell, positions, edges, join_length):
+def _fit_blocks(blocks, net_cell, positions, edges, join_length, *, orientation_groups=None):
     """Fit rotations and solve the linear periodic translations for each pose."""
     n = len(blocks)
     incidence = np.zeros((len(edges), n+1))
@@ -261,7 +286,12 @@ def _fit_blocks(blocks, net_cell, positions, edges, join_length):
     owners = np.array([(a, b) for a, b, _ in edges])
     axes = [np.asarray(values) for values in incident]
     candidates = []
-    for flips in product((1, -1), repeat=n):
+    # A primitive ordered Kagome sheet repeats three equivalent nodes and
+    # six equivalent spacers. Give each species one face orientation, retaining
+    # independent rigid rotations and explicitly fitted joins at every site.
+    groups = list(range(n)) if orientation_groups is None else orientation_groups
+    for choices in product((1, -1), repeat=max(groups)+1):
+        flips = [choices[group] for group in groups]
         mirror = [np.array([1, sign]) for sign in flips]
         try:
             placements = [_alignment(block['xyz'][block['sites'], :2]*sign, target)
@@ -404,10 +434,15 @@ def build_periodic_layer(design, *, spacing=None):
     unique = {k: {**_block(c, embed_seed=2941 if chiral else None, cap_element=initial_caps.get(k),
                            imine_mode=imine_mode), 'component': k} for k, c in components.items()}
     blocks = [unique[k] for k in block_types]
-    if sum(len(b['elements']) for b in blocks) > MAX_CELL_SITES:
-        raise ValueError(f'Automatic cells are limited to {MAX_CELL_SITES} explicit sites.')
+    # The nine-block Kagome primitive motif can exceed the ordinary cell
+    # budget with just a three-ring spacer (378 explicit atoms in COF-616).
+    site_limit = 600 if template == 'kgm_4_2' else MAX_CELL_SITES
+    if sum(len(b['elements']) for b in blocks) > site_limit:
+        raise ValueError(f'Automatic {template} cells are limited to {site_limit} explicit sites.')
     order = design['connections'][0]['bond_order']
-    poses = _fit_blocks(blocks, reference, positions, edges, 1.29 if order == 2 else 1.42)
+    orientation_groups = [int(k == 'B') for k in block_types] if template == 'kgm_4_2' else None
+    poses = _fit_blocks(blocks, reference, positions, edges, 1.29 if order == 2 else 1.42,
+                        orientation_groups=orientation_groups)
     if not poses:
         raise ValueError('The selected building blocks could not close this cell with consistent bond lengths and directions.')
     # The attachment atoms and port tangents are fixed in all recovery poses.
@@ -447,11 +482,11 @@ def build_periodic_layer(design, *, spacing=None):
             spacings = [round(3.4 + float(np.ptp(z)), 2)]
         for height, pose in product(spacings, poses):
             contact_height = None
-            if reference_height:
+            if reference_height or template == 'kgm_4_2':
                 contact_height = _interlayer_contact_height(blocks, pose)
                 minimum_height = min(minimum_height, contact_height) if minimum_height is not None else contact_height
                 if spacing is None:
-                    height = max(reference_height, contact_height)
+                    height = max(reference_height or 3.4, contact_height)
                 elif height < contact_height:
                     continue
             structure, bonds, charges, lengths, angle_error = _cell_atoms(blocks, edges, pose, height, order)
@@ -491,6 +526,7 @@ def build_periodic_layer(design, *, spacing=None):
             return structure, {
                 'periodic_bonds': periodic_bonds, 'formal_charges': charges,
                 'periodic_rank': 2, 'expected_atom_edges_verified': len(bonds), 'short_contacts': 0,
+                'specified_double_bonds_verified': sum(b['verified_double_bonds'] for b in blocks),
                 'junction_length_range_angstrom': [float(lengths.min()), float(lengths.max())],
                 'maximum_port_direction_error_degrees': angle_error,
             }

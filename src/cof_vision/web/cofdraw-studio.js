@@ -30,6 +30,13 @@
   function drawingReady(){return Boolean(S.state.recipe&&!S.state.inputsDirty&&!S.state.jsonPending);}
   function spatialNet(){return drawingReady() && S.state.recipe.layout_kind === "net_patch" && ({dia_4_2:'dia', pts_4_4:'pts'})[S.state.recipe.selected_template?.id];}
   function spatialDesign(){const t=S.state.recipe?.selected_template;return drawingReady()&&(t?.dimension===3||t?.id==='branched_4_3');}
+  function canBuildCurrentCell(){
+    if(!drawingReady()||!spatialDesign())return drawingReady();
+    const r=S.state.recipe;
+    if(r.selected_template?.id!=='dia_4_2')return false;
+    const [a,b]=r.compatibility?.monomers||[];
+    return window.COFdrawLibrary.periodicLinkageMatches(S.state.library,a,b,r.linkage,false).length>0;
+  }
   function syncSource(){
     const valid=drawingReady();
     const net=spatialNet(), spatial=Boolean(net)||spatialDesign(), graph=origin==='spatial-net';
@@ -37,7 +44,8 @@
     if(net)$('show-spatial-net').textContent='Show '+net+' molecular structure';
     $('current-cell-spacing').closest('label').hidden=spatial;
     $('finite-view-options').hidden=spatial;
-    $('build-current-cell').textContent=spatial?'Show building-block topology':'Build periodic CIF';
+    $('show-block-topology').hidden=!spatial;
+    $('build-current-cell').hidden=spatial&&!canBuildCurrentCell();
     $('viewer-measure').disabled=graph;$('viewer-color').disabled=graph;
     $('show-atom-table').textContent=graph?'Building-block coordinates':'Atom coordinates';
     if(graph)$('viewer-measure').checked=false;
@@ -271,9 +279,8 @@
   }
   function generateCurrentCell(useFiniteFallback=true){
     return work(async api=>{
-      if(spatialNet()){await showFinite(api);status('Drag the structure to rotate.');return;}
-      if(spatialDesign()){await showFinite(api);status('Drag to rotate the proposed topology. Colors identify the selected building blocks.');return;}
-      const value=$('current-cell-spacing').value;
+      if(spatialDesign()&&!canBuildCurrentCell()){await showFinite(api);status('Drag to rotate the proposed topology.');return;}
+      const value=spatialDesign()?'':$('current-cell-spacing').value;
       const result=await api('science/build-periodic',{
         ...drawingRequest(), layer_spacing:value===''?null:Number(value), repeats:[2,2,2]
       });
@@ -283,15 +290,18 @@
           $('finite-view-options').open=true;
           await showFinite(api);
         }
-        status(useFiniteFallback?'Showing finite layers. See the model panel for CIF options.':result.reason);
+        status(useFiniteFallback?'Showing a finite model. '+result.reason:result.reason);
         return;
       }
       currentLayer=result.structure;
       const provenance=result.structure.provenance;
       const reported=provenance.kind==='reported_crystal';
-      display(result,reported?provenance.model_name+(provenance.network_dimension===1?' · published ribbon packing':' · published crystal model'):'Current drawing · periodic AA','current-periodic');
+      const spatial=provenance.network_dimension===3;
+      const title=spatial?'Current drawing · periodic '+(provenance.net||'framework'):'Current drawing · periodic AA';
+      display(result,reported?provenance.model_name+(provenance.network_dimension===1?' · published ribbon packing':' · published crystal model'):title,'current-periodic');
       if(reported)$('viewer-provenance').textContent=drawingName()+' · published coordinates · DOI '+provenance.doi;
-      cellNote(reported?provenance.qualification:`CIF ready · ${result.structure.atoms.length} atoms per unit cell · ${fmt(provenance.spacing_angstrom)} Å layer spacing`);
+      const modelInfo=spatial?'one network':fmt(provenance.spacing_angstrom)+' Å layer spacing';
+      cellNote(reported?provenance.qualification:`CIF ready · ${result.structure.atoms.length} atoms per unit cell · ${modelInfo}`);
       $('finite-view-options').open=false;
       status('Periodic model and CIF ready. PXRD and pore geometry are available.');
     });
@@ -299,6 +309,7 @@
   function clearComparison(){$('stack-comparison').replaceChildren();}
   function sourceMode(){
     const periodic=$('structure-source').value==='periodic';
+    lastFramework=null;
     $('drawing-model-controls').hidden=periodic;
     $('periodic-model-controls').hidden=!periodic;
     invalidate(periodic?'Choose a model template or import a CIF.':'Build a periodic cell or view finite layers for this drawing.');
@@ -318,15 +329,14 @@
     return generateCurrentCell();
   }
   $('structure-source').addEventListener('change',sourceMode);
-  $('build-current-cell').addEventListener('click',()=>{
-    if(spatialNet())return work(async api=>{
-      await showFinite(api,true);
-      status('Drag to rotate. Each vertex represents one building block.');
-    });
-    return generateCurrentCell();
-  });
+  $('show-block-topology').addEventListener('click',()=>work(async api=>{
+    await showFinite(api,true);
+    status('Drag to rotate. Each vertex represents one building block.');
+  }));
+  $('build-current-cell').addEventListener('click',()=>generateCurrentCell());
   $('current-cell-spacing').addEventListener('input',()=>{
     currentLayer=null;
+    if(lastFramework?.kind==='current-periodic')lastFramework=null;
     invalidate('Layer spacing changed. Build the CIF again.',origin==='current-periodic');
     cellNote('');
   });
@@ -878,6 +888,6 @@
   window.addEventListener('cofdraw:state',drawingChanged);
   window.addEventListener('cofdraw:layoutchanged',drawingChanged);
   drawingKey=signature();syncSource();
-  window.COFdrawScience={setAppearanceInk(ink){importedInk=ink;},showExtent,showPackingExtent,canvasPores:()=>rowCount(canvasRow()),get appearanceInk(){return importedInk;},groupPalette:id=>groupPalettes[id]||groupPalette,get structure(){return currentStructure;},get finiteModel(){return !currentStructure&&origin&&origin!=='spatial-net'&&viewer.model?.periodic===false?viewer.model:null;},get revision(){return revision;},get origin(){return origin;},get stackingLayer(){return comparisonParent||(origin==='current-periodic'?currentLayer||currentStructure:currentStructure);},patchRequest,drawingRequest,drawingReady,openCurrentCell,showCatalogDesign,invalidateCrystalDesign,viewer,work,status,metric,note,details,display,tab,invalidate};
+  window.COFdrawScience={setAppearanceInk(ink){importedInk=ink;},showExtent,showPackingExtent,canvasPores:()=>rowCount(canvasRow()),get appearanceInk(){return importedInk;},groupPalette:id=>groupPalettes[id]||groupPalette,get structure(){return currentStructure;},get finiteModel(){return !currentStructure&&origin&&origin!=='spatial-net'&&viewer.model?.periodic===false?viewer.model:null;},get revision(){return revision;},get origin(){return origin;},get stackingLayer(){return comparisonParent||(origin==='current-periodic'?currentLayer||currentStructure:currentStructure);},patchRequest,drawingRequest,drawingReady,canBuildCurrentCell,openCurrentCell,showCatalogDesign,invalidateCrystalDesign,viewer,work,status,metric,note,details,display,tab,invalidate};
   if(S.state.library)loadScience();
 })();

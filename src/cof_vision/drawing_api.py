@@ -580,6 +580,8 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
                                    "element_colors":{scheme:{Chem.GetPeriodicTable().GetElementSymbol(z):color for z,color in colors.items()} for scheme,colors in ELEMENT_SCHEMES.items()},
                                    "defaults":{s['id']:style_configuration(s['id'])[2] for s in STYLES},
                                    "abbreviation_modes":["explicit","condensed","OMe"],"layer_count":[2,5],"layer_opacity":[.05,.7],
+                                   "layer_count_by_style":{s["id"]:[2,s.get("max_layers",5)] for s in STYLES if s["category"] == "layered"},
+                                   "layer_spacing":[.015,.09],"projection_tilt":[0.,65.],"depth_fade":[0.,1.],
                                    "fill_opacity":[.05,.6],"font_scale":[.6,1.6],"bond_scale":[.5,2.5]},
                 "styles": STYLES, "monomer_presets": monomers,
                 "assembly_examples": [*self_examples(), *MIXED_EXAMPLES],
@@ -1230,7 +1232,7 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
             with lock:
                 from .cofdraw_spatial import SPATIAL
                 key=(recipe.get('selected_template') or {}).get('id')
-                if key in SPATIAL or key=='branched_4_3':
+                if key in SPATIAL and key!='dia_4_2' or key=='branched_4_3':
                     return {'available':False,'reason':'This spatial design has a building-block net. Atomic coordinates and a validated cell are required for a periodic CIF.'}
                 source_digest=source_recipe(request.source_recipe_id)[1] if request.source_recipe_id else None
                 source_rule=manifest.get('source_layer_designs',{}).get(request.source_recipe_id)
@@ -1242,6 +1244,14 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
                         return reported_result(exact,manifest,request)
                 try:
                     design = validated_design(recipe,source_rule=source_rule,source_sha256=source_digest)
+                    if key=='dia_4_2':
+                        if request.layer_spacing is not None:
+                            return {'available':False,'reason':'Layer spacing applies to layered models. The diamond builder determines a three-dimensional cell from the precursors.'}
+                        feeds = [recipe['components'][k] for k in ('A','B')]
+                        result = reticular_result(feeds[0]['monomer_smiles'], feeds[1]['monomer_smiles'],
+                            recipe['linkage'], feeds[0].get('label','A'), feeds[1].get('label','B'),
+                            1, 'dia', request.repeats)
+                        return scientific_result(result, 'build-periodic', request.model_dump())
                     options = periodic_options(recipe, manifest, design=design)
                 except (ValueError, KeyError, TypeError) as exc:
                     return {'available': False, 'reason': str(exc)}
@@ -1291,18 +1301,22 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None) -
         except (ValueError, KeyError, TypeError, RuntimeError, OSError) as exc:
             raise HTTPException(422, str(exc)) from exc
 
+    def reticular_result(monomer_a, monomer_b, linkage, label_a, label_b, network_count, topology, repeats):
+        from .cofdraw_dia import build_dia
+        structure,audit = build_dia(monomer_a, monomer_b, linkage, label_a, label_b, network_count, topology)
+        result = crystal_exports(None, structure, repeats)
+        result.update(available=True,cell_validation=audit,scope=structure["provenance"]["qualification"])
+        result["exports"]["cif"] = result["exports"]["cif"].replace("data_COFdraw\n",
+            f"data_COFdraw\n# Unrelaxed {topology} design from reacted precursors, {network_count} network(s).\n",1)
+        return result
+
     @router.post('/science/build-reticular')
     @router.post('/science/build-dia')
     def build_diamond_design(request: DiamondDesign):
         try:
-            from .cofdraw_dia import build_dia
             with lock:
-                structure,audit = build_dia(request.monomer_a, request.monomer_b, request.linkage,
-                                            request.label_a, request.label_b, request.network_count, request.topology)
-                result = crystal_exports(None, structure, request.repeats)
-            result.update(available=True,cell_validation=audit,scope=structure["provenance"]["qualification"])
-            result["exports"]["cif"] = result["exports"]["cif"].replace("data_COFdraw\n",
-                f"data_COFdraw\n# Unrelaxed {request.topology} design from reacted precursors, {request.network_count} network(s).\n",1)
+                result=reticular_result(request.monomer_a, request.monomer_b, request.linkage,
+                    request.label_a, request.label_b, request.network_count, request.topology, request.repeats)
             return scientific_result(result,"build-dia",request.model_dump())
         except (ValueError,KeyError,TypeError,RuntimeError) as exc:
             raise HTTPException(422,str(exc)) from exc

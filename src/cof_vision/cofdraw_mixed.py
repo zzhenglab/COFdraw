@@ -290,8 +290,8 @@ def binary_kagome_roles(components):
     return tuple(next(k for k,c in components.items() if c['connectivity']==n) for n in (4,2))
 
 
-def _periodic_pore_placement(geometry, pattern, kgm, node, spacer, kinds, grid, joins, metric):
-    """Fit the repeating molecular motif once, then crop it to the selected faces."""
+def pore_lattice(pattern, kgm, node, spacer, metric):
+    """Primitive block positions and translated joins shared by the drawing and cell builders."""
     if kgm:
         cell = np.array([[4, 0], [2, 2]])
     elif len(pattern) == 6:
@@ -323,25 +323,33 @@ def _periodic_pore_placement(geometry, pattern, kgm, node, spacer, kinds, grid, 
     ordered = sorted(motif_edges)
     sites = sorted({site for a, b, _ in ordered for site in (a, b)})
     index = {site: i for i, site in enumerate(sites)}
-    pairs = [(index[a], index[b]) for a, b, _ in ordered]
+    points = np.array([site[1:] for site in sites]) * metric / 2
+    edges = [(index[a], index[b], shift) for a, b, shift in ordered]
+    return sites, cell * metric, points, edges, address
+
+
+def _periodic_pore_placement(geometry, pattern, kgm, node, spacer, kinds, grid, joins, metric):
+    """Fit the repeating molecular motif once, then crop it to the selected faces."""
+    sites, cell, points, edges, address = pore_lattice(pattern, kgm, node, spacer, metric)
+    index = {site: i for i, site in enumerate(sites)}
+    pairs = [(a, b) for a, b, _ in edges]
     sides = []
     degree = Counter()
     for a, b in pairs:
         sides.append((degree[a], degree[b]))
         degree.update((a, b))
-    points = np.array([site[1:] for site in sites]) * metric / 2
-    shifts = np.array([shift for _, _, shift in ordered])
+    shifts = np.array([shift for _, _, shift in edges])
     positions, angles, ports = _fit(geometry, [s[0] for s in sites], points, pairs, sides,
-                                    images=shifts, cell=cell * metric)
+                                    images=shifts, cell=cell)
     addresses = [address(kind, point) for kind, point in zip(kinds, grid)]
     tile = positions[-2:]
     translations = np.array([positions[index[site]] + offset @ tile for site, offset in addresses])
-    lookup = dict(zip(ordered, ports))
+    lookup = dict(zip(edges, ports))
     slots = []
     for a, b in joins:
         source, start = addresses[a]
         target, end = addresses[b]
-        slots.append(lookup[source, target, tuple(end - start)])
+        slots.append(lookup[index[source], index[target], tuple(end - start)])
     return translations, np.array([angles[index[site]] for site, _ in addresses]), slots
 
 

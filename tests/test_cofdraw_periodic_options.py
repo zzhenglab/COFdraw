@@ -6,11 +6,45 @@ from pathlib import Path
 import json
 import shutil
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from cof_vision.cofdraw_chemistry import prepare_template, design_signature
 from cof_vision.cofdraw_core import MONOMERS
 from cof_vision.cofdraw_periodic_options import periodic_options
+
+
+def test_azo_stereo_survives_periodic_cif_coordinates(tmp_path):
+    from cof_vision.cofdraw_desktop import create_desktop_app
+    from cof_vision.cofdraw_science import import_cif
+    from cof_vision.cofdraw_network import inspect_periodic_network
+    catalog = Path(__file__).resolve().parents[1] / 'data/framework-drawing/catalog/current.json'
+    rows = {r['id']: r['smiles'] for r in json.loads(catalog.read_bytes())['monomer_presets']}
+    with TestClient(create_desktop_app(tmp_path)) as client:
+        drawing = client.post('/api/drawing/prepare', json=dict(monomer_a=rows['tfppy'], monomer_b=rows['azoda'],
+                              linkage='imine', template_id='sql_4_2')).json()['recipe']
+        result = client.post('/api/drawing/science/build-periodic', json={'recipe': drawing}).json()
+        assert result['available'], result
+        cif = import_cif(client.get(result['downloads']['cif']).text)
+    network = inspect_periodic_network(cif)
+    assert network['dimensions'] == [2] and network['short_contact_count'] == 0
+    fractional = np.array([atom['fractional'] for atom in cif['atoms']])
+    elements = [atom['element'] for atom in cif['atoms']]
+    neighbors = [[] for atom in elements]
+    azo_pairs = []
+    for e in network['edges']:
+        i, j = e['a'], e['b']
+        vector = (fractional[j] + e['translation'] - fractional[i]) @ cif['cell']
+        neighbors[i].append((j, vector))
+        neighbors[j].append((i, -vector))
+        if elements[i] == elements[j] == 'N':
+            azo_pairs.append((i, j, vector))
+    assert len(azo_pairs) == result['cell_validation']['specified_double_bonds_verified'] == 2
+    for i, j, axis in azo_pairs:
+        left, = (v for k, v in neighbors[i] if elements[k] == 'C')
+        right, = (v for k, v in neighbors[j] if elements[k] == 'C')
+        p, q = np.cross(axis, left), np.cross(axis, right)
+        assert p @ q / (np.linalg.norm(p) * np.linalg.norm(q)) < -.9
 
 
 def recipe():
@@ -167,6 +201,8 @@ def test_exact_reported_ribbon_crystal_matches_the_pair_and_linkage(tmp_path):
     ('tp','pa','beta_ketoenamine','hcb_3_2',{'C':36,'N':6,'O':6,'H':24},6),
     ('tp','pa_so3h','beta_ketoenamine','hcb_3_2',{'C':36,'N':6,'O':15,'H':24,'S':3},6),
     ('ta','tapp','imine','sql_4_2',{'C':60,'N':8,'H':38},4),
+    ('terphenyl_cooh2_cho2','tape','imine','kgm_4_2',{'C':210,'H':132,'N':12,'O':24},12),
+    ('tfppy','benzidine','imine','kgm_4_2',{'C':204,'H':126,'N':12},12),
 ])
 def test_builds_an_unbundled_current_cell_with_real_bonds_and_cif(tmp_path,a,b,linkage,template,formula,joins):
     from cof_vision.cofdraw_desktop import create_desktop_app
@@ -175,7 +211,10 @@ def test_builds_an_unbundled_current_cell_with_real_bonds_and_cif(tmp_path,a,b,l
     catalog=Path(__file__).resolve().parents[1]/'data/framework-drawing/catalog/current.json'
     rows={row['id']:row['smiles'] for row in json.loads(catalog.read_text('utf8'))['monomer_presets']}
     with TestClient(create_desktop_app(tmp_path)) as client:
-        prepared=client.post('/api/drawing/prepare',json=dict(monomer_a=rows[a],monomer_b=rows[b],linkage=linkage,template_id=template))
+        inputs=dict(monomer_a=rows[a],monomer_b=rows[b],linkage=linkage,template_id=template)
+        if template=='kgm_4_2':
+            inputs['instances']=30  # The editable seven-face star used in Studio.
+        prepared=client.post('/api/drawing/prepare',json=inputs)
         assert prepared.status_code==200,prepared.text
         drawing=prepared.json()['recipe']
         response=client.post('/api/drawing/science/build-periodic',json={'recipe':drawing})
@@ -193,6 +232,13 @@ def test_builds_an_unbundled_current_cell_with_real_bonds_and_cif(tmp_path,a,b,l
         assert not network['short_contacts'] and not network['isolated_atom_indices']
         assert network['edge_count']==result['cell_validation']['expected_atom_edges_verified']
         assert len(drawing['connections'])>joins
+        if template=='kgm_4_2':
+            bonds=result['cell_validation']['periodic_bonds']
+            atoms=result['structure']['atoms']
+            junctions=[e for e in bonds if atoms[e['a']]['component']!=atoms[e['b']]['component']]
+            assert len(junctions)==joins and all(e['order']==2 for e in junctions)
+            assert result['structure']['provenance']['interlayer_vdw_fraction']==.90
+            assert not network['threshold_sensitivity']['classification_changed']
         if template=='sql_4_2':
             assert result['structure']['provenance']['tilted_phenyl_ring_count']==4
             shifted=client.post('/api/drawing/science/stacking',json={

@@ -63,6 +63,7 @@ STYLES=[
     {"id":"sphere_cutaway","label":"Spheres and bonds","description":"Shaded atoms fade into a fully readable chemical drawing.","category":"layered",
      "flat_foreground":True,"design_reference":"https://doi.org/10.1021/jacs.5c01990"},
     {"id":"pore_perspective","label":"Through the pore","description":"Look into a channel of translucent, shaded atoms beneath the chemical drawing.","category":"layered","flat_foreground":True},
+    {"id":"channel_perspective","label":"Perspective + depth fade","description":"Look down a stack of molecular layers through the selected pores. Distant layers shrink and fade behind the white-edged skeletal drawing.","category":"layered","flat_foreground":True,"max_layers":20},
     {"id":"half_space_stack","label":"Half-space-filling layers","description":"A sharp chemical drawing over translucent layers of shaded atoms at half van der Waals radius.","category":"layered","flat_foreground":True},
 ]
 for row in STYLES:
@@ -109,7 +110,7 @@ RANDOM_STYLES = (
 STYLE_FAMILIES = {
     **dict.fromkeys(('standard', 'hetero_colors', 'red_blue', 'serif', 'bold_color',
                      'mono_dashed', 'compact_labels', 'element_compact'), 'lines'),
-    **dict.fromkeys(('gradient_stack', 'half_space_stack', 'pore_perspective', 'stacked_eclipsed', 'stacked_slipped'), 'layers'),
+    **dict.fromkeys(('gradient_stack', 'half_space_stack', 'pore_perspective', 'channel_perspective', 'stacked_eclipsed', 'stacked_slipped'), 'layers'),
     **dict.fromkeys(('node_highlight', 'pastel_blocks', 'cartoon_overlay'), 'block regions'),
     **dict.fromkeys(('molecular_spheres', 'sphere_cutaway'), 'spheres'),
 }
@@ -118,7 +119,7 @@ STYLE_FAMILIES = {
 def style_configuration(style_id, seed=None, options=None, recent_styles=()):
     options=dict(options or {})
     allowed={"palette","font_family","font_scale","bond_scale","layer_count","layer_opacity","fill_opacity","edge_style","transparent_background","abbreviation_mode",
-             "sphere_finish", "sphere_coloring", "carbon_tone", "element_scheme", "hydrogen_labels", "custom_palette", "highlight_width", "glow_strength", "layer_spacing", "projection_tilt", "sphere_scale", "boundary_cut"}
+             "sphere_finish", "sphere_coloring", "carbon_tone", "element_scheme", "hydrogen_labels", "custom_palette", "highlight_width", "glow_strength", "layer_spacing", "projection_tilt", "depth_fade", "sphere_scale", "boundary_cut"}
     if set(options)-allowed: raise ValueError("Unknown style options: "+", ".join(sorted(set(options)-allowed)))
     if style_id=="random":
         seed=random.SystemRandom().randrange(2**31) if seed is None else seed
@@ -140,7 +141,7 @@ def style_configuration(style_id, seed=None, options=None, recent_styles=()):
               "layer_count":3,"layer_opacity":.24,"fill_opacity":.18,"edge_style":"dashed" if style_id=="mono_dashed" else "crossbar" if style_id=="serif" else "wavy_cross",
               "transparent_background":False,"abbreviation_mode":"condensed" if style_id=="compact_labels" else "explicit"}
     defaults.update(sphere_coloring='style_default', sphere_finish='studio', carbon_tone='style_default', element_scheme="style_default", hydrogen_labels="show", boundary_cut="linkage", custom_palette=None, highlight_width=1., glow_strength=.55,
-                    layer_spacing=.04, projection_tilt=35., sphere_scale=1.)
+                    layer_spacing=.04, projection_tilt=35., depth_fade=.8, sphere_scale=1.)
     if style_id in ('pastel_blocks', 'cartoon_overlay'):
         defaults['palette'] = 'lavender_mint'
     elif style_id == 'glow_outline':
@@ -153,6 +154,9 @@ def style_configuration(style_id, seed=None, options=None, recent_styles=()):
     elif style_id == 'pore_perspective':
         defaults.update(palette='cobalt_citrus', layer_count=5, layer_spacing=.04, layer_opacity=.64,
                         projection_tilt=12., transparent_background=True)
+    elif style_id == 'channel_perspective':
+        defaults.update(palette='colorblind', layer_count=12, layer_spacing=.05,
+                        layer_opacity=.67, projection_tilt=5., sphere_scale=.85)
     elif style_id == 'element_compact':
         defaults.update(sphere_finish='studio', carbon_tone='style_default', element_scheme='jewel',hydrogen_labels='compact')
     elif style_id == 'sphere_cutaway':
@@ -179,11 +183,13 @@ def style_configuration(style_id, seed=None, options=None, recent_styles=()):
         raise ValueError('custom_palette must contain 2–8 hexadecimal #RRGGBB colors')
     for key,lo,hi in (("font_scale",.6,1.6),("bond_scale",.5,2.5),("layer_opacity",.05,.7),("fill_opacity",.05,.6),
                       ('highlight_width',.5,2.5),('glow_strength',0.,1.),('layer_spacing',.015,.09),
-                      ('projection_tilt',0.,65.),('sphere_scale',.5,1.6)):
+                      ('projection_tilt',0.,65.),('depth_fade',0.,1.),('sphere_scale',.5,1.6)):
         value=defaults[key]
         if isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(value) or not lo<=value<=hi:
             raise ValueError(f"{key} must be between {lo} and {hi}")
-    if type(defaults["layer_count"]) is not int or not 2<=defaults["layer_count"]<=5: raise ValueError("Choose 2–5 illustrative layers")
+    max_layers = next(s.get('max_layers', 5) for s in STYLES if s['id'] == style_id)
+    if type(defaults["layer_count"]) is not int or not 2 <= defaults["layer_count"] <= max_layers:
+        raise ValueError(f"Choose 2–{max_layers} illustrative layers")
     if type(defaults["transparent_background"]) is not bool: raise ValueError("Transparency must be true or false")
     return style_id,seed,defaults
 
@@ -215,6 +221,27 @@ def _segments(mol, xy, *, real_only=False):
 def _mix(first, second, fraction):
     channels = [round((1-fraction)*int(first[i:i+2],16)+fraction*int(second[i:i+2],16)) for i in (1,3,5)]
     return '#'+''.join(f'{value:02x}' for value in channels)
+
+
+def _chemical_keyline(tag, chemical, bond, bond_scale):
+    """Outline the actual double bonds, label glyphs, wedges and continuation marks."""
+    edge = max(1., min(4., bond * .11)) * bond_scale
+    strokes = {}
+    for path in chemical.findall(tag('path')):
+        d = path.get('d')
+        if not d:
+            continue
+        css = dict(part.split(':', 1) for part in path.get('style', '').split(';') if ':' in part)
+        fill = css.get('fill', path.get('fill', 'black'))
+        width = css.get('stroke-width', path.get('stroke-width', '0')).removesuffix('px')
+        total = float(width) + 2 * edge
+        strokes.setdefault((fill != 'none', round(total, 3)), []).append(d)
+    halo = ET.Element(tag('g'), {'data-layer':'chemical-keyline', 'stroke':'white',
+                               'stroke-linejoin':'round', 'stroke-linecap':'round'})
+    for (filled, width), paths in strokes.items():
+        ET.SubElement(halo, tag('path'), {'d':' '.join(paths), 'stroke-width':str(width),
+                                         'fill':'white' if filled else 'none'})
+    return halo
 
 
 def _gradient_layers(tag, defs, root, mol, xy, palette, bond, size, options, sphere_sheet=None):
@@ -359,7 +386,7 @@ def decorate_svg(svg,mol,audit,recipe,xy,style_id,options,size):
             sheet.set('id',sheet_id)
             defs.append(sheet)
         _gradient_layers(tag,defs,root,mol,xy,palette,bond_length,size,options,sheet_id)
-    if style_id == 'pore_perspective':
+    if style_id in ('pore_perspective', 'channel_perspective'):
         sheet = _sphere_layer(tag, defs, mol, xy, colors, audit, bond_length, options,
                               half_space=True, component_carbon=True)
         sheet.set('id', 'perspective-atoms')
@@ -369,11 +396,21 @@ def decorate_svg(svg,mol,audit,recipe,xy,style_id,options,size):
         center = (xy.min(0)+xy.max(0))/2
         tilt = math.radians(options['projection_tilt'])
         focus = center + size*math.sin(tilt)*np.array([.24, -.16])
-        stack = ET.SubElement(root, tag('g'), {'data-layer':'pore-perspective'})
+        channel = style_id == 'channel_perspective'
+        stack = ET.SubElement(root, tag('g'), {'data-layer':'channel-perspective' if channel else 'pore-perspective'})
         count = options['layer_count']
+        # The skeletal overlay lies near the front of this illustrative stack.
+        # Keeping it at the focal plane lets exterior walls flare outward and
+        # the more distant atoms converge into each connected pore opening.
         for depth in reversed(range(count)):
-            factor = 1/(1+depth*options['layer_spacing']*2.8)
-            opacity = options['layer_opacity']*(1-.55*depth/(count-1)) if depth else .23
+            if channel:
+                t = depth/(count-1)
+                span = 9.5 * options['layer_spacing']
+                factor = 1/(1 + span*t - min(.10, .24*span))
+                opacity = options['layer_opacity'] * (1 - options['depth_fade']*t)
+            else:
+                factor = 1/(1+depth*options['layer_spacing']*2.8)
+                opacity = options['layer_opacity']*(1-.55*depth/(count-1)) if depth else .23
             ET.SubElement(stack, tag('use'), {
                 '{http://www.w3.org/1999/xlink}href':'#perspective-atoms',
                 'data-illustrative-layer':str(depth), 'opacity':str(opacity),
@@ -455,9 +492,10 @@ def decorate_svg(svg,mol,audit,recipe,xy,style_id,options,size):
     elif style_id in ('molecular_spheres','sphere_cutaway'):
         cutaway=style_id=='sphere_cutaway'
         full.append(_sphere_layer(tag,defs,mol,xy,colors,audit,bond_length,options,cutaway=cutaway))
-        if cutaway:
-            full.append(chemical)
-    else:full.append(chemical)
+    if style_id not in ('cartoon_nodes', 'molecular_spheres'):
+        if style_id in ('half_space_stack', 'pore_perspective', 'channel_perspective', 'sphere_cutaway'):
+            full.append(_chemical_keyline(tag, chemical, bond_length, options['bond_scale']))
+        full.append(chemical)
     if style_id in ('stacked_eclipsed','stacked_slipped','perspective'):
         count=options['layer_count'] if style_id!='perspective' else 1
         tilt=math.radians(options['projection_tilt']);vertical=max(.34,math.cos(tilt))

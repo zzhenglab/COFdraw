@@ -21,6 +21,16 @@ def library():
         return result.json()
 
 
+@pytest.mark.parametrize('name,linker', [('Azo-COF', 'azoda'), ('Tp-COF (Wang 2022)', 'cv_5141c71c7cba5e76')])
+def test_wang_pyrene_framework_names_resolve_to_the_square_design(library, name, linker):
+    result = describe_cof('Draw ' + name, library)
+    assert result['status'] == 'ready', result['unresolved']
+    selected = result['selection']
+    assert [selected[k] for k in ('monomer_a_id', 'monomer_b_id', 'linkage', 'template_id')] == [
+        'tfppy', linker, 'imine', 'sql_4_2']
+    assert any('10.1007/s12274-022-4078-z' in note for note in result['assumptions'])
+
+
 def test_catalog_is_an_id_allowlist_without_smiles_and_keeps_qualifications(library):
     result = describe_catalog(library)
     for kind in ["sources", "monomers", "linkages", "templates", "styles", "palettes"]:

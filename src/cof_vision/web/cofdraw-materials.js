@@ -18,9 +18,9 @@
     $('viewer-preset').querySelector('[value=projection]').disabled=!periodic;
     for(const id of ['inspect-model-state','pxrd-model-state','porosity-model-state']){
       const root=$(id);root.replaceChildren();root.append(text('span',periodic?'Current view: periodic atomic model with a unit cell.':available?'Current view: finite atoms from the drawing. Checks and finite-cluster scattering are available without a CIF. Density, PLD and periodic Bragg peaks require a periodic cell.':'Generate your drawing in 3D, or select a periodic model.'));
-      if(C.origin==='spatial-net')root.firstChild.textContent='The current view is a building-block net. Import an atomic CIF for diffraction or pore calculations.';
+      if(C.origin==='spatial-net')root.firstChild.textContent=C.canBuildCurrentCell()?'The current view is a building-block net. Build its periodic atomic model for diffraction or pore calculations.':'The current view is a building-block net. Import an atomic CIF for diffraction or pore calculations.';
       if(!periodic){const b=text('button','Choose a periodic model','button outline');b.addEventListener('click',()=>{C.tab('model');$('structure-source').value='periodic';$('structure-source').dispatchEvent(new Event('change'));});root.append(b);}
-      if(!periodic&&C.drawingReady()&&C.origin!=='spatial-net'){
+      if(!periodic&&C.canBuildCurrentCell()){
         const generate=text('button','Build CIF from current drawing','button outline');
         generate.classList.add('build-cif-from-drawing');
         generate.addEventListener('click',C.openCurrentCell);

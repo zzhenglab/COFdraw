@@ -29,6 +29,8 @@ NAMED_DESIGNS = {
     "COF-790": ("TTFB + TAPE imine fjh", "10.1021/jacs.0c11064"),
     "4PE-1P": ("TA + TAPE imine kgm_4_2", "10.1021/ja5092936"),
     "COF-616": ("3P-COOH + TAPE imine kgm_4_2", "10.1002/anie.201912579"),
+    "Azo-COF (Wang 2022)": ("TFPPy + p-AA imine sql_4_2", "10.1007/s12274-022-4078-z"),
+    "Tp-COF (Wang 2022)": ("TFPPy + DATP imine sql_4_2", "10.1007/s12274-022-4078-z"),
     "Py-Azine": ("TFPPy + hydrazine azine", "10.1021/ja4103293"),
     "H2Por-DETH-COF": ("Por-CHO + DETH acylhydrazone", "10.1038/s41467-021-21527-3"),
     "Biph-COF": ("Por-CHO + benzidine imine", "10.1002/anie.202506462"),
@@ -47,6 +49,8 @@ NAMED_PAIRS = {
     "COF-790": ("ttfb_mes","tape","imine","fjh_4_3"),
     "4PE-1P": ("ta","tape","imine","kgm_4_2"),
     "COF-616": ("terphenyl_cooh2_cho2", "tape", "imine", "kgm_4_2"),
+    "Azo-COF (Wang 2022)": ("tfppy", "azoda", "imine", "sql_4_2"),
+    "Tp-COF (Wang 2022)": ("tfppy", "cv_5141c71c7cba5e76", "imine", "sql_4_2"),
     "Py-Azine": ("tfppy","hydrazine","azine","sql_4_2"),
     "H2Por-DETH-COF": ("por_cho","deth","acylhydrazone","sql_4_2"),
     "Biph-COF": ("por_cho","benzidine","imine","sql_4_2"),
@@ -56,6 +60,8 @@ NAMED_PAIRS = {
     "TP-BDDA": ("tp","feed_5b0d17a771ee","beta_ketoenamine","hcb_3_2"),
 }
 CORE_NAMES = {
+    "azoda": ["p-AA"],
+    "cv_5141c71c7cba5e76": ["DATP"],
     "tapp": ["porphyrin tetraamine", "aminophenyl porphyrin", "porphyrin node"],
     "por_cho": ["porphyrin tetraaldehyde", "formylphenyl porphyrin", "porphyrin node"],
     "pytta": ["pyrene tetraamine", "aminophenyl pyrene", "pyrene node"],
@@ -65,7 +71,12 @@ CORE_NAMES = {
 def expand_material_names(text):
     notes = []
     for name, (building_blocks, doi) in NAMED_DESIGNS.items():
-        pattern = r"(?<![\w-])" + re.escape(name).replace(r"\-", r"[- ]?") + r"(?![\w-])"
+        if name.endswith(" (Wang 2022)"):
+            # The hyphen distinguishes the material name from prose such as "a Tp COF with Pa".
+            material = re.escape(name.removesuffix(" (Wang 2022)"))
+            pattern = rf"(?<![\w-]){material}(?:\s*\(Wang 2022\))?(?![\w-])"
+        else:
+            pattern = r"(?<![\w-])" + re.escape(name).replace(r"\-", r"[- ]?") + r"(?![\w-])"
         text, count = re.subn(pattern, building_blocks, text, flags=re.I)
         if count:
             notes.append(f"{name} uses the published precursors ({building_blocks}). This is a proposed finite drawing. DOI {doi}.")
@@ -95,6 +106,7 @@ LINKAGE_ALIASES = {
 STYLE_ALIASES = {
     "gradient_stack": ["gradient layers", "fading layers", "stacked gradient"],
     "pore_perspective": ["through the pore", "pore perspective", "look down the channel"],
+    "channel_perspective": ["perspective + depth fade", "perspective and depth fade", "fading pore channels", "perspective with fading layers"],
     "half_space_stack": ["half space filling", "half-space-filling layers", "half-space filling"],
     "element_compact": ["compact hydrogen labels", "compact heteroatom labels"],
     "sphere_cutaway": ["space filling cutaway", "space-filling cutaway", "spheres over skeletal"],

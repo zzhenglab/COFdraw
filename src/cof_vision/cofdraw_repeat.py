@@ -13,7 +13,7 @@ from rdkit.Chem.Draw import rdMolDraw2D
 
 from .cofdraw_chemistry import design_signature
 from .cofdraw_depiction import SYMMETRIC_PORT_LINKAGES, compute_2d_coords, normalize_linkage_ports
-from .cofdraw_periodic_build import SUPPORTED_TEMPLATES, _fit_blocks, _net, _rotate
+from .cofdraw_periodic_build import SINGLE_FACE_SHEET_TEMPLATES, _fit_blocks, _net, _rotate
 from .cofdraw_periodic_options import validated_design
 from .depiction_rings import symmetric_depiction_rings
 from .framework_drawing import _double_bond_geometry_audit, _ports, build_patch
@@ -23,7 +23,7 @@ from .cofdraw_planar import LOCAL_FACES, PLANAR
 
 BRANCHED=('branched_4_3',*SPATIAL,*PLANAR,*LOCAL_FACES)
 MAX_ATOMS = 2400
-SHEET_TEMPLATES = (*SUPPORTED_TEMPLATES, 'hxl_6_2')
+SHEET_TEMPLATES = (*SINGLE_FACE_SHEET_TEMPLATES, 'hxl_6_2')
 SHEET_FACE_SCOPE = 'One face of the fitted 2D sheet. Neighboring pores use the same block poses and attachment sites.'
 # Selector passed to the mtf face builder, number of bounded faces, and picker label.
 MTF_VIEWS = {
