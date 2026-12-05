@@ -1,0 +1,9 @@
+{
+  "monomer_a": "OB(O)c1ccc(B(O)O)cc1",
+  "monomer_b": "Oc1cc2c3cc(O)c(O)cc3c3cc(O)c(O)cc3c2cc1O",
+  "label_a": "BDBA",
+  "label_b": "HHTP",
+  "linkage": "boronate_ester",
+  "template_id": "hcb_3_2",
+  "instances": 12
+}

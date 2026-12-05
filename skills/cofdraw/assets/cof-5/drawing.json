@@ -1,0 +1,5031 @@
+{
+  "recipe": {
+    "components": {
+      "A": {
+        "monomer_smiles": "OB(O)c1ccc(B(O)O)cc1",
+        "fragment_smiles": "c1cc([*:2])ccc1[*:1]",
+        "linkage": "boronate_ester",
+        "role": "aryl_boronic_acid",
+        "reactive_sites": [
+          {
+            "port": 1,
+            "monomer_atom_index": 3,
+            "join_bond_order": 1
+          },
+          {
+            "port": 2,
+            "monomer_atom_index": 6,
+            "join_bond_order": 1
+          }
+        ],
+        "connectivity": 2,
+        "library_version": "cof-chemical-patch-1",
+        "label": "BDBA"
+      },
+      "B": {
+        "monomer_smiles": "Oc1cc2c3cc(O)c(O)cc3c3cc(O)c(O)cc3c2cc1O",
+        "fragment_smiles": "c1c2c(cc3c1c1cc4c(cc1c1cc5c(cc31)OB([*:3])O5)OB([*:2])O4)OB([*:1])O2",
+        "linkage": "boronate_ester",
+        "role": "aryl_vicinal_diol",
+        "reactive_sites": [
+          {
+            "port": 1,
+            "join_bond_order": 1,
+            "monomer_oxygen_indices": [
+              0,
+              23
+            ]
+          },
+          {
+            "port": 2,
+            "join_bond_order": 1,
+            "monomer_oxygen_indices": [
+              7,
+              9
+            ]
+          },
+          {
+            "port": 3,
+            "join_bond_order": 1,
+            "monomer_oxygen_indices": [
+              15,
+              17
+            ]
+          }
+        ],
+        "connectivity": 3,
+        "library_version": "cof-chemical-patch-1",
+        "label": "HHTP"
+      }
+    },
+    "instances": [
+      {
+        "id": "B1",
+        "component": "B",
+        "incoming_port": 2,
+        "outgoing_port": 3,
+        "layout_position": [
+          1.5308084989341915e-15,
+          25.0
+        ]
+      },
+      {
+        "id": "A2",
+        "component": "A",
+        "incoming_port": 1,
+        "outgoing_port": 2,
+        "layout_position": [
+          -10.825317547305481,
+          18.750000000000004
+        ]
+      },
+      {
+        "id": "B3",
+        "component": "B",
+        "incoming_port": 2,
+        "outgoing_port": 3,
+        "layout_position": [
+          -21.650635094610962,
+          12.500000000000009
+        ]
+      },
+      {
+        "id": "A4",
+        "component": "A",
+        "incoming_port": 1,
+        "outgoing_port": 2,
+        "layout_position": [
+          -21.650635094610966,
+          7.993605777301127e-15
+        ]
+      },
+      {
+        "id": "B5",
+        "component": "B",
+        "incoming_port": 2,
+        "outgoing_port": 3,
+        "layout_position": [
+          -21.65063509461097,
+          -12.499999999999993
+        ]
+      },
+      {
+        "id": "A6",
+        "component": "A",
+        "incoming_port": 1,
+        "outgoing_port": 2,
+        "layout_position": [
+          -10.825317547305486,
+          -18.749999999999996
+        ]
+      },
+      {
+        "id": "B7",
+        "component": "B",
+        "incoming_port": 2,
+        "outgoing_port": 3,
+        "layout_position": [
+          -4.592425496802574e-15,
+          -25.0
+        ]
+      },
+      {
+        "id": "A8",
+        "component": "A",
+        "incoming_port": 1,
+        "outgoing_port": 2,
+        "layout_position": [
+          10.825317547305477,
+          -18.750000000000007
+        ]
+      },
+      {
+        "id": "B9",
+        "component": "B",
+        "incoming_port": 2,
+        "outgoing_port": 3,
+        "layout_position": [
+          21.65063509461096,
+          -12.50000000000001
+        ]
+      },
+      {
+        "id": "A10",
+        "component": "A",
+        "incoming_port": 1,
+        "outgoing_port": 2,
+        "layout_position": [
+          21.650635094610962,
+          -5.329070518200751e-15
+        ]
+      },
+      {
+        "id": "B11",
+        "component": "B",
+        "incoming_port": 2,
+        "outgoing_port": 3,
+        "layout_position": [
+          21.650635094610966,
+          12.5
+        ]
+      },
+      {
+        "id": "A12",
+        "component": "A",
+        "incoming_port": 1,
+        "outgoing_port": 2,
+        "layout_position": [
+          10.825317547305483,
+          18.75
+        ]
+      }
+    ],
+    "connections": [
+      {
+        "a": {
+          "instance": "B1",
+          "port": 3
+        },
+        "b": {
+          "instance": "A2",
+          "port": 1
+        },
+        "bond_order": 1
+      },
+      {
+        "a": {
+          "instance": "A2",
+          "port": 2
+        },
+        "b": {
+          "instance": "B3",
+          "port": 2
+        },
+        "bond_order": 1
+      },
+      {
+        "a": {
+          "instance": "B3",
+          "port": 3
+        },
+        "b": {
+          "instance": "A4",
+          "port": 1
+        },
+        "bond_order": 1
+      },
+      {
+        "a": {
+          "instance": "A4",
+          "port": 2
+        },
+        "b": {
+          "instance": "B5",
+          "port": 2
+        },
+        "bond_order": 1
+      },
+      {
+        "a": {
+          "instance": "B5",
+          "port": 3
+        },
+        "b": {
+          "instance": "A6",
+          "port": 1
+        },
+        "bond_order": 1
+      },
+      {
+        "a": {
+          "instance": "A6",
+          "port": 2
+        },
+        "b": {
+          "instance": "B7",
+          "port": 2
+        },
+        "bond_order": 1
+      },
+      {
+        "a": {
+          "instance": "B7",
+          "port": 3
+        },
+        "b": {
+          "instance": "A8",
+          "port": 1
+        },
+        "bond_order": 1
+      },
+      {
+        "a": {
+          "instance": "A8",
+          "port": 2
+        },
+        "b": {
+          "instance": "B9",
+          "port": 2
+        },
+        "bond_order": 1
+      },
+      {
+        "a": {
+          "instance": "B9",
+          "port": 3
+        },
+        "b": {
+          "instance": "A10",
+          "port": 1
+        },
+        "bond_order": 1
+      },
+      {
+        "a": {
+          "instance": "A10",
+          "port": 2
+        },
+        "b": {
+          "instance": "B11",
+          "port": 2
+        },
+        "bond_order": 1
+      },
+      {
+        "a": {
+          "instance": "B11",
+          "port": 3
+        },
+        "b": {
+          "instance": "A12",
+          "port": 1
+        },
+        "bond_order": 1
+      },
+      {
+        "a": {
+          "instance": "A12",
+          "port": 2
+        },
+        "b": {
+          "instance": "B1",
+          "port": 2
+        },
+        "bond_order": 1
+      }
+    ],
+    "linkage": "boronate_ester",
+    "layout_kind": "closed_pore",
+    "selected_template": {
+      "id": "hcb_3_2",
+      "label": "Hexagonal · 3c + 2c",
+      "instances": 12,
+      "allow_pairs": [
+        [
+          3,
+          2
+        ],
+        [
+          2,
+          3
+        ]
+      ],
+      "topology_label": "hcb",
+      "description": "Trigonal nodes at six corners; linear linkers on the six edges.",
+      "linkages": [
+        "imine",
+        "beta_ketoenamine",
+        "boronate_ester",
+        "imide",
+        "cyano_vinylene_sp2_carbon",
+        "vinylene_methyltriazine",
+        "amide",
+        "nitrone",
+        "acylhydrazone",
+        "keto_hydrazide",
+        "azine",
+        "secondary_amine",
+        "alkyl_imine",
+        "reduced_alkyl_imine",
+        "alkyl_ketoenamine"
+      ],
+      "periodic_topology_inferred": false,
+      "required_functionalities": {
+        "allow_pairs": [
+          [
+            3,
+            2
+          ],
+          [
+            2,
+            3
+          ]
+        ]
+      }
+    },
+    "design_topology": "hcb",
+    "design_cofex_notation": "OB(O)c1ccc(B(O)O)cc1.Oc1cc2c3cc(O)c(O)cc3c3cc(O)c(O)cc3c2cc1O COFex.hcb.cat0;BDBA-HHTP",
+    "design_catenation": "cat0",
+    "design_identity_qualification": "Proposed design notation. Net is the chosen unchanged template, cat0 is assumed; neither is a literature identity or a CIF.",
+    "compatibility": {
+      "reactive_site_counts": [
+        2,
+        3
+      ],
+      "roles": [
+        "aryl_boronic_acid",
+        "aryl_vicinal_diol"
+      ],
+      "port_selection": [
+        {
+          "instance": "B1",
+          "target_angle": 120.0,
+          "depicted_site_angle": 119.99999999999997,
+          "absolute_angle_difference": 2.842170943040401e-14,
+          "basis": "Closest pair in a monomer 2D drawing; inspect incidence before assigning source identity."
+        },
+        {
+          "instance": "A2",
+          "target_angle": 180,
+          "depicted_site_angle": 180.0,
+          "absolute_angle_difference": 0.0,
+          "basis": "Closest pair in a monomer 2D drawing; inspect incidence before assigning source identity."
+        },
+        {
+          "instance": "B3",
+          "target_angle": 120.0,
+          "depicted_site_angle": 119.99999999999997,
+          "absolute_angle_difference": 2.842170943040401e-14,
+          "basis": "Closest pair in a monomer 2D drawing; inspect incidence before assigning source identity."
+        },
+        {
+          "instance": "A4",
+          "target_angle": 180,
+          "depicted_site_angle": 180.0,
+          "absolute_angle_difference": 0.0,
+          "basis": "Closest pair in a monomer 2D drawing; inspect incidence before assigning source identity."
+        },
+        {
+          "instance": "B5",
+          "target_angle": 120.0,
+          "depicted_site_angle": 119.99999999999997,
+          "absolute_angle_difference": 2.842170943040401e-14,
+          "basis": "Closest pair in a monomer 2D drawing; inspect incidence before assigning source identity."
+        },
+        {
+          "instance": "A6",
+          "target_angle": 180,
+          "depicted_site_angle": 180.0,
+          "absolute_angle_difference": 0.0,
+          "basis": "Closest pair in a monomer 2D drawing; inspect incidence before assigning source identity."
+        },
+        {
+          "instance": "B7",
+          "target_angle": 120.0,
+          "depicted_site_angle": 119.99999999999997,
+          "absolute_angle_difference": 2.842170943040401e-14,
+          "basis": "Closest pair in a monomer 2D drawing; inspect incidence before assigning source identity."
+        },
+        {
+          "instance": "A8",
+          "target_angle": 180,
+          "depicted_site_angle": 180.0,
+          "absolute_angle_difference": 0.0,
+          "basis": "Closest pair in a monomer 2D drawing; inspect incidence before assigning source identity."
+        },
+        {
+          "instance": "B9",
+          "target_angle": 120.0,
+          "depicted_site_angle": 119.99999999999997,
+          "absolute_angle_difference": 2.842170943040401e-14,
+          "basis": "Closest pair in a monomer 2D drawing; inspect incidence before assigning source identity."
+        },
+        {
+          "instance": "A10",
+          "target_angle": 180,
+          "depicted_site_angle": 180.0,
+          "absolute_angle_difference": 0.0,
+          "basis": "Closest pair in a monomer 2D drawing; inspect incidence before assigning source identity."
+        },
+        {
+          "instance": "B11",
+          "target_angle": 120.0,
+          "depicted_site_angle": 119.99999999999997,
+          "absolute_angle_difference": 2.842170943040401e-14,
+          "basis": "Closest pair in a monomer 2D drawing; inspect incidence before assigning source identity."
+        },
+        {
+          "instance": "A12",
+          "target_angle": 180,
+          "depicted_site_angle": 180.0,
+          "absolute_angle_difference": 0.0,
+          "basis": "Closest pair in a monomer 2D drawing; inspect incidence before assigning source identity."
+        }
+      ],
+      "monomers": [
+        {
+          "attachment_directions": {},
+          "site_shapes": {
+            "aryl_boronic_acid": "linear"
+          },
+          "functionality": [
+            {
+              "kind": "boronic_acid",
+              "label": "Boronic Acid",
+              "count": 2
+            },
+            {
+              "kind": "aryl_boronic_acid",
+              "label": "Arylboronic acid",
+              "count": 2
+            }
+          ],
+          "reactive_groups": [
+            {
+              "kind": "boronic_acid",
+              "label": "Boronic Acid",
+              "count": 2
+            },
+            {
+              "kind": "aryl_boronic_acid",
+              "label": "Arylboronic acid",
+              "count": 2
+            }
+          ],
+          "compatible_roles": [
+            {
+              "linkage": "boronate_ester",
+              "role": "aryl_boronic_acid",
+              "reactive_sites": 2,
+              "compatible": true,
+              "reason": "Recognized functional group; crystallization and reaction conditions are not predicted."
+            }
+          ],
+          "kagome_roles": {},
+          "kgm_etta": false,
+          "kgm_dialdehyde": false,
+          "geometry_hint": "unspecified",
+          "geometry_note": null
+        },
+        {
+          "attachment_directions": {},
+          "site_shapes": {
+            "aryl_vicinal_diol": "triangular"
+          },
+          "functionality": [
+            {
+              "kind": "aryl_vicinal_diol",
+              "label": "Aromatic ortho-diol pair",
+              "count": 3
+            }
+          ],
+          "reactive_groups": [
+            {
+              "kind": "aryl_vicinal_diol",
+              "label": "Aromatic ortho-diol pair",
+              "count": 3
+            }
+          ],
+          "compatible_roles": [
+            {
+              "linkage": "boronate_ester",
+              "role": "aryl_vicinal_diol",
+              "reactive_sites": 3,
+              "compatible": true,
+              "reason": "Recognized functional group; crystallization and reaction conditions are not predicted."
+            }
+          ],
+          "kagome_roles": {},
+          "kgm_etta": false,
+          "kgm_dialdehyde": false,
+          "geometry_hint": "unspecified",
+          "geometry_note": null
+        }
+      ]
+    },
+    "schema_version": "cof-chemical-patch-1",
+    "recipe_id": "drawing",
+    "designed_variant": true,
+    "ground_truth": false,
+    "review_status": "user_design",
+    "topology": null,
+    "topology_basis": "explicit_user_chosen_template_not_experimental",
+    "layout_refinement": "bond_angle_pose_v2",
+    "design_template_signature": "11000811c7574fd0ed9a99549556388026c432f8bc2b431c4398a150b59009f5"
+  },
+  "audit": {
+    "schema_version": "cof-chemical-patch-1",
+    "cofex_id": null,
+    "recipe_sha256": "31050ff62aa9a92714ce58fff4f0ad81f292062d057caef733bcacbc60d6389c",
+    "recipe_id": "drawing",
+    "graph_scope": "finite_designed_pore_patch_with_continuation_ports",
+    "whole_cof_smiles": null,
+    "fragment_smiles": "c1c2c(cc3c1c1cc4c5cc1c1cc6c(cc31)OB(O6)c1ccc(cc1)B1Oc3c(cc6c7cc8c(cc7c7c(c6c3)cc3c(c7)OB(O3)c3ccc(cc3)B3Oc6c(cc7c9cc%10c(cc9c9c(c7c6)cc6c(c9)OB(O6)c6ccc(cc6)B6Oc7c(cc9c%11cc%12c(cc%11c%11c(c9c7)cc7c(c%11)OB(O7)c7ccc(cc7)B7Oc9c(cc%11c%13cc%14c(cc%13c%13c(c%11c9)cc9c(c%13)OB(O9)c9ccc(cc9)B9Oc%11c(cc%13c%15cc%16c(cc%15c%15c(c%13c%11)cc%11c(c%15)OB(O%11)c%11ccc(cc%11)B(O5)O4)OB(*)O%16)O9)OB(*)O%14)O7)OB(*)O%12)O6)OB(*)O%10)O3)OB(*)O8)O1)OB(*)O2",
+    "fragment_smiles_canonical": false,
+    "fragment_serialization_sha256": "0acbbcd2500eee53f2ff192654cb1a5d83833887df0fa8e7387dce56ecab280e",
+    "atoms": 204,
+    "bonds": 252,
+    "building_block_instances": 12,
+    "connections": 12,
+    "continuation_ports": [
+      {
+        "atom_index": 26,
+        "component_port": 1,
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 28
+      },
+      {
+        "atom_index": 60,
+        "component_port": 1,
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 28
+      },
+      {
+        "atom_index": 94,
+        "component_port": 1,
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 28
+      },
+      {
+        "atom_index": 128,
+        "component_port": 1,
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 28
+      },
+      {
+        "atom_index": 162,
+        "component_port": 1,
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 28
+      },
+      {
+        "atom_index": 196,
+        "component_port": 1,
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 28
+      }
+    ],
+    "atom_origin": [
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 0
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 1
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 2
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 3
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 4
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 5
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 6
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 7
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 8
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 9
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 10
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 11
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 12
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 13
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 14
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 15
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 16
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 17
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 18
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 19
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 21
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 22
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 23
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 25
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 26
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 27
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 28
+      },
+      {
+        "instance": "B1",
+        "component": "B",
+        "fragment_atom_index": 29
+      },
+      {
+        "instance": "A2",
+        "component": "A",
+        "fragment_atom_index": 0
+      },
+      {
+        "instance": "A2",
+        "component": "A",
+        "fragment_atom_index": 1
+      },
+      {
+        "instance": "A2",
+        "component": "A",
+        "fragment_atom_index": 2
+      },
+      {
+        "instance": "A2",
+        "component": "A",
+        "fragment_atom_index": 4
+      },
+      {
+        "instance": "A2",
+        "component": "A",
+        "fragment_atom_index": 5
+      },
+      {
+        "instance": "A2",
+        "component": "A",
+        "fragment_atom_index": 6
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 0
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 1
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 2
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 3
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 4
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 5
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 6
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 7
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 8
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 9
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 10
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 11
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 12
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 13
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 14
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 15
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 16
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 17
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 18
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 19
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 21
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 22
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 23
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 25
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 26
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 27
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 28
+      },
+      {
+        "instance": "B3",
+        "component": "B",
+        "fragment_atom_index": 29
+      },
+      {
+        "instance": "A4",
+        "component": "A",
+        "fragment_atom_index": 0
+      },
+      {
+        "instance": "A4",
+        "component": "A",
+        "fragment_atom_index": 1
+      },
+      {
+        "instance": "A4",
+        "component": "A",
+        "fragment_atom_index": 2
+      },
+      {
+        "instance": "A4",
+        "component": "A",
+        "fragment_atom_index": 4
+      },
+      {
+        "instance": "A4",
+        "component": "A",
+        "fragment_atom_index": 5
+      },
+      {
+        "instance": "A4",
+        "component": "A",
+        "fragment_atom_index": 6
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 0
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 1
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 2
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 3
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 4
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 5
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 6
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 7
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 8
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 9
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 10
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 11
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 12
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 13
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 14
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 15
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 16
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 17
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 18
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 19
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 21
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 22
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 23
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 25
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 26
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 27
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 28
+      },
+      {
+        "instance": "B5",
+        "component": "B",
+        "fragment_atom_index": 29
+      },
+      {
+        "instance": "A6",
+        "component": "A",
+        "fragment_atom_index": 0
+      },
+      {
+        "instance": "A6",
+        "component": "A",
+        "fragment_atom_index": 1
+      },
+      {
+        "instance": "A6",
+        "component": "A",
+        "fragment_atom_index": 2
+      },
+      {
+        "instance": "A6",
+        "component": "A",
+        "fragment_atom_index": 4
+      },
+      {
+        "instance": "A6",
+        "component": "A",
+        "fragment_atom_index": 5
+      },
+      {
+        "instance": "A6",
+        "component": "A",
+        "fragment_atom_index": 6
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 0
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 1
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 2
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 3
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 4
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 5
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 6
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 7
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 8
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 9
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 10
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 11
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 12
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 13
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 14
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 15
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 16
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 17
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 18
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 19
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 21
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 22
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 23
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 25
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 26
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 27
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 28
+      },
+      {
+        "instance": "B7",
+        "component": "B",
+        "fragment_atom_index": 29
+      },
+      {
+        "instance": "A8",
+        "component": "A",
+        "fragment_atom_index": 0
+      },
+      {
+        "instance": "A8",
+        "component": "A",
+        "fragment_atom_index": 1
+      },
+      {
+        "instance": "A8",
+        "component": "A",
+        "fragment_atom_index": 2
+      },
+      {
+        "instance": "A8",
+        "component": "A",
+        "fragment_atom_index": 4
+      },
+      {
+        "instance": "A8",
+        "component": "A",
+        "fragment_atom_index": 5
+      },
+      {
+        "instance": "A8",
+        "component": "A",
+        "fragment_atom_index": 6
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 0
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 1
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 2
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 3
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 4
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 5
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 6
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 7
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 8
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 9
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 10
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 11
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 12
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 13
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 14
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 15
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 16
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 17
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 18
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 19
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 21
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 22
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 23
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 25
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 26
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 27
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 28
+      },
+      {
+        "instance": "B9",
+        "component": "B",
+        "fragment_atom_index": 29
+      },
+      {
+        "instance": "A10",
+        "component": "A",
+        "fragment_atom_index": 0
+      },
+      {
+        "instance": "A10",
+        "component": "A",
+        "fragment_atom_index": 1
+      },
+      {
+        "instance": "A10",
+        "component": "A",
+        "fragment_atom_index": 2
+      },
+      {
+        "instance": "A10",
+        "component": "A",
+        "fragment_atom_index": 4
+      },
+      {
+        "instance": "A10",
+        "component": "A",
+        "fragment_atom_index": 5
+      },
+      {
+        "instance": "A10",
+        "component": "A",
+        "fragment_atom_index": 6
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 0
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 1
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 2
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 3
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 4
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 5
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 6
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 7
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 8
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 9
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 10
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 11
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 12
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 13
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 14
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 15
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 16
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 17
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 18
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 19
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 21
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 22
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 23
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 25
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 26
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 27
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 28
+      },
+      {
+        "instance": "B11",
+        "component": "B",
+        "fragment_atom_index": 29
+      },
+      {
+        "instance": "A12",
+        "component": "A",
+        "fragment_atom_index": 0
+      },
+      {
+        "instance": "A12",
+        "component": "A",
+        "fragment_atom_index": 1
+      },
+      {
+        "instance": "A12",
+        "component": "A",
+        "fragment_atom_index": 2
+      },
+      {
+        "instance": "A12",
+        "component": "A",
+        "fragment_atom_index": 4
+      },
+      {
+        "instance": "A12",
+        "component": "A",
+        "fragment_atom_index": 5
+      },
+      {
+        "instance": "A12",
+        "component": "A",
+        "fragment_atom_index": 6
+      }
+    ],
+    "topology": null,
+    "depiction_geometry": {
+      "median_bond_length": 1.5,
+      "minimum_bond_length": 1.499999999999979,
+      "maximum_bond_length": 1.5000000000000193,
+      "max_to_median_ratio": 1.0000000000000129,
+      "bond_length_outliers_35percent": 0,
+      "interpretation": "2D drawing spacing diagnostics, not physical strain energies."
+    },
+    "layout_refinement": {
+      "method": "bond_angle_pose_v2",
+      "applied": true,
+      "interpretation": "Rigid-block 2D depiction with unspecified connection-side choices; no energy or E/Z prediction.",
+      "target_bond_length": 1.5,
+      "angle_fit_applied": false,
+      "initial_max_junction_angle_deviation_degrees": 6.00000000000054,
+      "final_max_junction_angle_deviation_degrees": 6.00000000000054,
+      "final_mean_junction_angle_deviation_degrees": 3.0000000000000724,
+      "max_join_length_fraction_error": 1.4099832412739488e-14,
+      "candidates": [
+        {
+          "pattern": 0,
+          "accepted": false,
+          "max_angle_deviation_degrees": 6.00000000000054,
+          "mean_angle_deviation_degrees": 3.0000000000000724,
+          "max_join_length_fraction_error": 1.4099832412739488e-14,
+          "solver_applied": false,
+          "solver_reason": "layout_already_satisfies_constraints"
+        }
+      ],
+      "quality": "regular",
+      "rigid_intrablock_geometry_preserved": true
+    },
+    "topology_evidence": null,
+    "reference": null,
+    "source": null,
+    "review_status": "user_design",
+    "ground_truth": false,
+    "model_prediction": false,
+    "synthetic_training_admitted": false,
+    "aromaticity_scope": "Source component aromatic rings retained; no new global macrocycle aromaticity assignment. Symmetric rings use the per-molecule legacy SSSR basis; all other sanitizers passed.",
+    "stereochemistry": "Only explicit source stereochemistry in fragments retained; consumed dummy selectors rebound to connected atoms. Drawing coordinates are not E/Z assignments.",
+    "double_bond_stereo_selector_remapping": {
+      "defined_bonds": 0,
+      "consumed_selectors_rebound": 0
+    },
+    "defined_double_bond_geometry": {
+      "checked": 0,
+      "valid": true,
+      "violations": [],
+      "scope": "Defined double bonds only; no new stereochemistry inferred from coordinates."
+    },
+    "boundary": "Stars denote outgoing continuation/crop ports, not terminal atoms or isolated molecules.",
+    "layout_diagnostics": {
+      "coordinate_scope": "2D depiction; not a strain or physical energy calculation",
+      "finite_coordinates": true,
+      "median_bond_length": 1.5,
+      "bond_length_outliers_35percent": 0,
+      "junction_bond_ratios": [
+        1.0000000000000002,
+        1.000000000000005,
+        0.9999999999999983,
+        1.0000000000000016,
+        0.9999999999999974,
+        1.0000000000000129,
+        0.9999999999999859,
+        1.0000000000000004,
+        1.0000000000000024,
+        0.9999999999999986,
+        1.0000000000000018,
+        1.0000000000000007
+      ],
+      "junction_angles": [
+        {
+          "atom": 19,
+          "internal_neighbor": 18,
+          "external_neighbor": 33,
+          "angle_degrees": 126.00000000000006,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 6.000000000000057
+        },
+        {
+          "atom": 19,
+          "internal_neighbor": 20,
+          "external_neighbor": 33,
+          "angle_degrees": 125.9999999999999,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 5.9999999999999005
+        },
+        {
+          "atom": 33,
+          "internal_neighbor": 32,
+          "external_neighbor": 19,
+          "angle_degrees": 120.00000000000007,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 7.105427357601002e-14
+        },
+        {
+          "atom": 33,
+          "internal_neighbor": 28,
+          "external_neighbor": 19,
+          "angle_degrees": 119.99999999999991,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 8.526512829121202e-14
+        },
+        {
+          "atom": 30,
+          "internal_neighbor": 29,
+          "external_neighbor": 56,
+          "angle_degrees": 120.00000000000037,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 3.694822225952521e-13
+        },
+        {
+          "atom": 30,
+          "internal_neighbor": 31,
+          "external_neighbor": 56,
+          "angle_degrees": 119.99999999999963,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 3.694822225952521e-13
+        },
+        {
+          "atom": 56,
+          "internal_neighbor": 55,
+          "external_neighbor": 30,
+          "angle_degrees": 126.00000000000051,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 6.000000000000512
+        },
+        {
+          "atom": 56,
+          "internal_neighbor": 57,
+          "external_neighbor": 30,
+          "angle_degrees": 125.99999999999959,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 5.999999999999588
+        },
+        {
+          "atom": 53,
+          "internal_neighbor": 52,
+          "external_neighbor": 67,
+          "angle_degrees": 126.00000000000006,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 6.000000000000057
+        },
+        {
+          "atom": 53,
+          "internal_neighbor": 54,
+          "external_neighbor": 67,
+          "angle_degrees": 125.99999999999994,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 5.999999999999943
+        },
+        {
+          "atom": 67,
+          "internal_neighbor": 66,
+          "external_neighbor": 53,
+          "angle_degrees": 119.99999999999999,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 1.4210854715202004e-14
+        },
+        {
+          "atom": 67,
+          "internal_neighbor": 62,
+          "external_neighbor": 53,
+          "angle_degrees": 120.00000000000004,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 4.263256414560601e-14
+        },
+        {
+          "atom": 64,
+          "internal_neighbor": 63,
+          "external_neighbor": 90,
+          "angle_degrees": 119.99999999999997,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 2.842170943040401e-14
+        },
+        {
+          "atom": 64,
+          "internal_neighbor": 65,
+          "external_neighbor": 90,
+          "angle_degrees": 120.00000000000007,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 7.105427357601002e-14
+        },
+        {
+          "atom": 90,
+          "internal_neighbor": 89,
+          "external_neighbor": 64,
+          "angle_degrees": 126.0,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 6.0
+        },
+        {
+          "atom": 90,
+          "internal_neighbor": 91,
+          "external_neighbor": 64,
+          "angle_degrees": 125.99999999999994,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 5.999999999999943
+        },
+        {
+          "atom": 87,
+          "internal_neighbor": 86,
+          "external_neighbor": 101,
+          "angle_degrees": 126.00000000000006,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 6.000000000000057
+        },
+        {
+          "atom": 87,
+          "internal_neighbor": 88,
+          "external_neighbor": 101,
+          "angle_degrees": 126.0,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 6.0
+        },
+        {
+          "atom": 101,
+          "internal_neighbor": 100,
+          "external_neighbor": 87,
+          "angle_degrees": 119.99999999999999,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 1.4210854715202004e-14
+        },
+        {
+          "atom": 101,
+          "internal_neighbor": 96,
+          "external_neighbor": 87,
+          "angle_degrees": 120.00000000000001,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 1.4210854715202004e-14
+        },
+        {
+          "atom": 98,
+          "internal_neighbor": 97,
+          "external_neighbor": 124,
+          "angle_degrees": 120.00000000000043,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 4.263256414560601e-13
+        },
+        {
+          "atom": 98,
+          "internal_neighbor": 99,
+          "external_neighbor": 124,
+          "angle_degrees": 119.99999999999959,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 4.121147867408581e-13
+        },
+        {
+          "atom": 124,
+          "internal_neighbor": 123,
+          "external_neighbor": 98,
+          "angle_degrees": 126.00000000000054,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 6.00000000000054
+        },
+        {
+          "atom": 124,
+          "internal_neighbor": 125,
+          "external_neighbor": 98,
+          "angle_degrees": 125.99999999999949,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 5.999999999999488
+        },
+        {
+          "atom": 121,
+          "internal_neighbor": 120,
+          "external_neighbor": 135,
+          "angle_degrees": 126.0000000000003,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 6.000000000000298
+        },
+        {
+          "atom": 121,
+          "internal_neighbor": 122,
+          "external_neighbor": 135,
+          "angle_degrees": 125.99999999999967,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 5.999999999999673
+        },
+        {
+          "atom": 135,
+          "internal_neighbor": 134,
+          "external_neighbor": 121,
+          "angle_degrees": 120.00000000000033,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 3.268496584496461e-13
+        },
+        {
+          "atom": 135,
+          "internal_neighbor": 130,
+          "external_neighbor": 121,
+          "angle_degrees": 119.99999999999972,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 2.8421709430404007e-13
+        },
+        {
+          "atom": 132,
+          "internal_neighbor": 131,
+          "external_neighbor": 158,
+          "angle_degrees": 119.99999999999991,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 8.526512829121202e-14
+        },
+        {
+          "atom": 132,
+          "internal_neighbor": 133,
+          "external_neighbor": 158,
+          "angle_degrees": 120.0000000000001,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 9.947598300641403e-14
+        },
+        {
+          "atom": 158,
+          "internal_neighbor": 157,
+          "external_neighbor": 132,
+          "angle_degrees": 126.00000000000006,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 6.000000000000057
+        },
+        {
+          "atom": 158,
+          "internal_neighbor": 159,
+          "external_neighbor": 132,
+          "angle_degrees": 125.9999999999999,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 5.9999999999999005
+        },
+        {
+          "atom": 155,
+          "internal_neighbor": 154,
+          "external_neighbor": 169,
+          "angle_degrees": 126.0,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 6.0
+        },
+        {
+          "atom": 155,
+          "internal_neighbor": 156,
+          "external_neighbor": 169,
+          "angle_degrees": 126.00000000000003,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 6.000000000000028
+        },
+        {
+          "atom": 169,
+          "internal_neighbor": 168,
+          "external_neighbor": 155,
+          "angle_degrees": 119.99999999999991,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 8.526512829121202e-14
+        },
+        {
+          "atom": 169,
+          "internal_neighbor": 164,
+          "external_neighbor": 155,
+          "angle_degrees": 120.00000000000011,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 1.1368683772161603e-13
+        },
+        {
+          "atom": 166,
+          "internal_neighbor": 165,
+          "external_neighbor": 192,
+          "angle_degrees": 119.99999999999997,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 2.842170943040401e-14
+        },
+        {
+          "atom": 166,
+          "internal_neighbor": 167,
+          "external_neighbor": 192,
+          "angle_degrees": 120.0000000000001,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 9.947598300641403e-14
+        },
+        {
+          "atom": 192,
+          "internal_neighbor": 191,
+          "external_neighbor": 166,
+          "angle_degrees": 126.00000000000006,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 6.000000000000057
+        },
+        {
+          "atom": 192,
+          "internal_neighbor": 193,
+          "external_neighbor": 166,
+          "angle_degrees": 125.99999999999997,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 5.999999999999972
+        },
+        {
+          "atom": 189,
+          "internal_neighbor": 188,
+          "external_neighbor": 203,
+          "angle_degrees": 125.99999999999974,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 5.999999999999744
+        },
+        {
+          "atom": 189,
+          "internal_neighbor": 190,
+          "external_neighbor": 203,
+          "angle_degrees": 126.0,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 6.0
+        },
+        {
+          "atom": 203,
+          "internal_neighbor": 202,
+          "external_neighbor": 189,
+          "angle_degrees": 119.99999999999982,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 1.8474111129762605e-13
+        },
+        {
+          "atom": 203,
+          "internal_neighbor": 198,
+          "external_neighbor": 189,
+          "angle_degrees": 120.00000000000017,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 1.7053025658242404e-13
+        },
+        {
+          "atom": 200,
+          "internal_neighbor": 199,
+          "external_neighbor": 22,
+          "angle_degrees": 119.99999999999986,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 1.4210854715202004e-13
+        },
+        {
+          "atom": 200,
+          "internal_neighbor": 201,
+          "external_neighbor": 22,
+          "angle_degrees": 120.00000000000011,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 1.1368683772161603e-13
+        },
+        {
+          "atom": 22,
+          "internal_neighbor": 21,
+          "external_neighbor": 200,
+          "angle_degrees": 125.99999999999994,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 5.999999999999943
+        },
+        {
+          "atom": 22,
+          "internal_neighbor": 23,
+          "external_neighbor": 200,
+          "angle_degrees": 126.00000000000006,
+          "reference_degrees": 120.0,
+          "deviation_degrees": 6.000000000000057
+        }
+      ],
+      "nonbonded_overlap_pairs": [],
+      "nonincident_bond_crossings": [],
+      "overlap_threshold_bond_fraction": 0.35,
+      "rigid_blocks": 12
+    },
+    "artifacts": {
+      "svg": "drawing.svg",
+      "mol": "drawing.mol",
+      "sdf": "drawing.sdf",
+      "cdxml": "drawing.cdxml",
+      "png": "drawing.png"
+    },
+    "drawing_style": {
+      "id": "ring_fill",
+      "seed": 42,
+      "rules": {
+        "font_family": "Arial",
+        "atom_font_size": 14.129198589001671,
+        "bond_width": 1.5,
+        "double_offset": 1.8367958165702174,
+        "ring_double_offset": 4.521343548480535,
+        "font_weight": "normal",
+        "port_style": "wavy_cross",
+        "component_colors": {
+          "B": "#171717",
+          "A": "#171717"
+        }
+      },
+      "options": {
+        "palette": "classic",
+        "font_family": "Arial",
+        "font_scale": 1.0,
+        "bond_scale": 1.0,
+        "layer_count": 3,
+        "layer_opacity": 0.24,
+        "fill_opacity": 0.18,
+        "edge_style": "wavy_cross",
+        "transparent_background": false,
+        "abbreviation_mode": "explicit",
+        "sphere_coloring": "style_default",
+        "sphere_finish": "studio",
+        "carbon_tone": "style_default",
+        "element_scheme": "style_default",
+        "hydrogen_labels": "show",
+        "boundary_cut": "linkage",
+        "custom_palette": null,
+        "highlight_width": 1.0,
+        "glow_strength": 0.55,
+        "layer_spacing": 0.04,
+        "projection_tilt": 35.0,
+        "depth_fade": 0.8,
+        "sphere_scale": 1.0
+      },
+      "category": "chemical",
+      "representation_scope": "Chemical depiction; presentation does not change connectivity.",
+      "source_registered": false,
+      "chemistry_changed": false,
+      "graph_exports": "Underlying single finite chemical graph; visual layers and cartoon symbols are presentation only.",
+      "boundary": {
+        "mode": "linkage",
+        "shortened_sites": 0,
+        "figure_atoms": 204,
+        "model_atoms": 204,
+        "note": ""
+      },
+      "renderer": "shared-rdkit-chemical-svg",
+      "layout": {
+        "canvas_size": [
+          1200,
+          1200
+        ],
+        "atom_keys": [
+          "B1:0",
+          "B1:1",
+          "B1:2",
+          "B1:3",
+          "B1:4",
+          "B1:5",
+          "B1:6",
+          "B1:7",
+          "B1:8",
+          "B1:9",
+          "B1:10",
+          "B1:11",
+          "B1:12",
+          "B1:13",
+          "B1:14",
+          "B1:15",
+          "B1:16",
+          "B1:17",
+          "B1:18",
+          "B1:19",
+          "B1:21",
+          "B1:22",
+          "B1:23",
+          "B1:25",
+          "B1:26",
+          "B1:27",
+          "B1:28",
+          "B1:29",
+          "A2:0",
+          "A2:1",
+          "A2:2",
+          "A2:4",
+          "A2:5",
+          "A2:6",
+          "B3:0",
+          "B3:1",
+          "B3:2",
+          "B3:3",
+          "B3:4",
+          "B3:5",
+          "B3:6",
+          "B3:7",
+          "B3:8",
+          "B3:9",
+          "B3:10",
+          "B3:11",
+          "B3:12",
+          "B3:13",
+          "B3:14",
+          "B3:15",
+          "B3:16",
+          "B3:17",
+          "B3:18",
+          "B3:19",
+          "B3:21",
+          "B3:22",
+          "B3:23",
+          "B3:25",
+          "B3:26",
+          "B3:27",
+          "B3:28",
+          "B3:29",
+          "A4:0",
+          "A4:1",
+          "A4:2",
+          "A4:4",
+          "A4:5",
+          "A4:6",
+          "B5:0",
+          "B5:1",
+          "B5:2",
+          "B5:3",
+          "B5:4",
+          "B5:5",
+          "B5:6",
+          "B5:7",
+          "B5:8",
+          "B5:9",
+          "B5:10",
+          "B5:11",
+          "B5:12",
+          "B5:13",
+          "B5:14",
+          "B5:15",
+          "B5:16",
+          "B5:17",
+          "B5:18",
+          "B5:19",
+          "B5:21",
+          "B5:22",
+          "B5:23",
+          "B5:25",
+          "B5:26",
+          "B5:27",
+          "B5:28",
+          "B5:29",
+          "A6:0",
+          "A6:1",
+          "A6:2",
+          "A6:4",
+          "A6:5",
+          "A6:6",
+          "B7:0",
+          "B7:1",
+          "B7:2",
+          "B7:3",
+          "B7:4",
+          "B7:5",
+          "B7:6",
+          "B7:7",
+          "B7:8",
+          "B7:9",
+          "B7:10",
+          "B7:11",
+          "B7:12",
+          "B7:13",
+          "B7:14",
+          "B7:15",
+          "B7:16",
+          "B7:17",
+          "B7:18",
+          "B7:19",
+          "B7:21",
+          "B7:22",
+          "B7:23",
+          "B7:25",
+          "B7:26",
+          "B7:27",
+          "B7:28",
+          "B7:29",
+          "A8:0",
+          "A8:1",
+          "A8:2",
+          "A8:4",
+          "A8:5",
+          "A8:6",
+          "B9:0",
+          "B9:1",
+          "B9:2",
+          "B9:3",
+          "B9:4",
+          "B9:5",
+          "B9:6",
+          "B9:7",
+          "B9:8",
+          "B9:9",
+          "B9:10",
+          "B9:11",
+          "B9:12",
+          "B9:13",
+          "B9:14",
+          "B9:15",
+          "B9:16",
+          "B9:17",
+          "B9:18",
+          "B9:19",
+          "B9:21",
+          "B9:22",
+          "B9:23",
+          "B9:25",
+          "B9:26",
+          "B9:27",
+          "B9:28",
+          "B9:29",
+          "A10:0",
+          "A10:1",
+          "A10:2",
+          "A10:4",
+          "A10:5",
+          "A10:6",
+          "B11:0",
+          "B11:1",
+          "B11:2",
+          "B11:3",
+          "B11:4",
+          "B11:5",
+          "B11:6",
+          "B11:7",
+          "B11:8",
+          "B11:9",
+          "B11:10",
+          "B11:11",
+          "B11:12",
+          "B11:13",
+          "B11:14",
+          "B11:15",
+          "B11:16",
+          "B11:17",
+          "B11:18",
+          "B11:19",
+          "B11:21",
+          "B11:22",
+          "B11:23",
+          "B11:25",
+          "B11:26",
+          "B11:27",
+          "B11:28",
+          "B11:29",
+          "A12:0",
+          "A12:1",
+          "A12:2",
+          "A12:4",
+          "A12:5",
+          "A12:6"
+        ],
+        "atom_coordinates": [
+          [
+            1.5000000000000016,
+            21.008830151176163
+          ],
+          [
+            0.7499999999999996,
+            22.307868256852814
+          ],
+          [
+            -0.7500000000000002,
+            22.307868256852814
+          ],
+          [
+            -1.499999999999999,
+            21.008830151176156
+          ],
+          [
+            -0.7499999999999968,
+            19.709792045499498
+          ],
+          [
+            0.750000000000003,
+            19.709792045499498
+          ],
+          [
+            1.5000000000000038,
+            18.41075393982284
+          ],
+          [
+            3.000000000000004,
+            18.41075393982284
+          ],
+          [
+            3.7500000000000027,
+            17.11171583414618
+          ],
+          [
+            3.0000000000000018,
+            15.812677728469522
+          ],
+          [
+            1.5000000000000024,
+            15.812677728469522
+          ],
+          [
+            0.7500000000000038,
+            17.11171583414618
+          ],
+          [
+            -0.749999999999996,
+            17.11171583414618
+          ],
+          [
+            -1.4999999999999956,
+            15.812677728469522
+          ],
+          [
+            -2.999999999999996,
+            15.812677728469522
+          ],
+          [
+            -3.7499999999999964,
+            17.11171583414618
+          ],
+          [
+            -2.999999999999998,
+            18.41075393982284
+          ],
+          [
+            -1.4999999999999971,
+            18.41075393982284
+          ],
+          [
+            -5.217221401100706,
+            16.79984829791954
+          ],
+          [
+            -5.374014096002186,
+            15.308065454867128
+          ],
+          [
+            -4.003695909538285,
+            14.697960490253427
+          ],
+          [
+            4.003695909538289,
+            14.69796049025343
+          ],
+          [
+            5.374014096002189,
+            15.308065454867128
+          ],
+          [
+            5.217221401100711,
+            16.79984829791954
+          ],
+          [
+            -1.2135254915624238,
+            23.734453031295544
+          ],
+          [
+            -4.525944558320667e-15,
+            24.616130909734252
+          ],
+          [
+            -7.65135916752515e-15,
+            26.11613090973426
+          ],
+          [
+            1.2135254915624183,
+            23.73445303129555
+          ],
+          [
+            -7.972090307355501,
+            15.308065454867126
+          ],
+          [
+            -9.271128413032159,
+            14.558065454867126
+          ],
+          [
+            -9.271128413032159,
+            13.058065454867126
+          ],
+          [
+            -7.972090307355501,
+            12.308065454867126
+          ],
+          [
+            -6.673052201678843,
+            13.058065454867126
+          ],
+          [
+            -6.673052201678843,
+            14.558065454867126
+          ],
+          [
+            -17.444180614711016,
+            11.80345318126473
+          ],
+          [
+            -18.944180614711016,
+            11.803453181264729
+          ],
+          [
+            -19.69418061471101,
+            10.50441507558807
+          ],
+          [
+            -18.94418061471101,
+            9.205376969911413
+          ],
+          [
+            -17.44418061471101,
+            9.205376969911415
+          ],
+          [
+            -16.694180614711016,
+            10.504415075588073
+          ],
+          [
+            -15.19418061471101,
+            10.50441507558807
+          ],
+          [
+            -14.44418061471101,
+            11.803453181264729
+          ],
+          [
+            -12.94418061471101,
+            11.803453181264725
+          ],
+          [
+            -12.19418061471101,
+            10.504415075588067
+          ],
+          [
+            -12.94418061471101,
+            9.205376969911411
+          ],
+          [
+            -14.44418061471101,
+            9.205376969911413
+          ],
+          [
+            -15.19418061471101,
+            7.906338864234755
+          ],
+          [
+            -14.44418061471101,
+            6.607300758558097
+          ],
+          [
+            -15.19418061471101,
+            5.308262652881439
+          ],
+          [
+            -16.69418061471101,
+            5.308262652881439
+          ],
+          [
+            -17.44418061471101,
+            6.607300758558097
+          ],
+          [
+            -16.69418061471101,
+            7.906338864234755
+          ],
+          [
+            -17.15770610627343,
+            3.8816778784387065
+          ],
+          [
+            -15.94418061471101,
+            2.9999999999999964
+          ],
+          [
+            -14.730655123148589,
+            3.8816778784387047
+          ],
+          [
+            -10.726959213610302,
+            10.816282611814705
+          ],
+          [
+            -10.570166518708819,
+            12.308065454867114
+          ],
+          [
+            -11.940484705172723,
+            12.918170419480816
+          ],
+          [
+            -21.161402015811717,
+            10.816282611814707
+          ],
+          [
+            -21.3181947107132,
+            12.308065454867117
+          ],
+          [
+            -22.61723281638986,
+            13.058065454867116
+          ],
+          [
+            -19.947876524249303,
+            12.91817041948082
+          ],
+          [
+            -17.243218720387667,
+            0.7499999999999984
+          ],
+          [
+            -17.243218720387667,
+            -0.7500000000000014
+          ],
+          [
+            -15.94418061471101,
+            -1.5000000000000013
+          ],
+          [
+            -14.645142509034352,
+            -0.750000000000001
+          ],
+          [
+            -14.645142509034352,
+            0.749999999999999
+          ],
+          [
+            -15.94418061471101,
+            1.499999999999999
+          ],
+          [
+            -18.944180614711023,
+            -9.20537696991142
+          ],
+          [
+            -19.69418061471102,
+            -10.504415075588078
+          ],
+          [
+            -18.944180614711016,
+            -11.803453181264732
+          ],
+          [
+            -17.444180614711016,
+            -11.803453181264732
+          ],
+          [
+            -16.69418061471102,
+            -10.504415075588074
+          ],
+          [
+            -17.44418061471102,
+            -9.205376969911416
+          ],
+          [
+            -16.69418061471102,
+            -7.906338864234757
+          ],
+          [
+            -17.444180614711016,
+            -6.607300758558099
+          ],
+          [
+            -16.694180614711016,
+            -5.308262652881441
+          ],
+          [
+            -15.194180614711016,
+            -5.308262652881443
+          ],
+          [
+            -14.444180614711016,
+            -6.607300758558099
+          ],
+          [
+            -15.19418061471102,
+            -7.906338864234757
+          ],
+          [
+            -14.444180614711016,
+            -9.205376969911413
+          ],
+          [
+            -12.944180614711016,
+            -9.205376969911413
+          ],
+          [
+            -12.194180614711016,
+            -10.50441507558807
+          ],
+          [
+            -12.944180614711016,
+            -11.803453181264729
+          ],
+          [
+            -14.444180614711016,
+            -11.803453181264729
+          ],
+          [
+            -15.194180614711016,
+            -10.50441507558807
+          ],
+          [
+            -11.940484705172729,
+            -12.91817041948082
+          ],
+          [
+            -10.570166518708824,
+            -12.30806545486712
+          ],
+          [
+            -10.726959213610304,
+            -10.81628261181471
+          ],
+          [
+            -14.730655123148594,
+            -3.8816778784387136
+          ],
+          [
+            -15.944180614711012,
+            -3.0000000000000036
+          ],
+          [
+            -17.157706106273437,
+            -3.881677878438712
+          ],
+          [
+            -19.947876524249303,
+            -12.918170419480827
+          ],
+          [
+            -21.318194710713204,
+            -12.30806545486713
+          ],
+          [
+            -22.617232816389862,
+            -13.058065454867133
+          ],
+          [
+            -21.161402015811728,
+            -10.816282611814717
+          ],
+          [
+            -9.27112841303217,
+            -14.558065454867117
+          ],
+          [
+            -7.972090307355511,
+            -15.308065454867117
+          ],
+          [
+            -6.673052201678853,
+            -14.558065454867117
+          ],
+          [
+            -6.673052201678853,
+            -13.058065454867117
+          ],
+          [
+            -7.972090307355511,
+            -12.308065454867117
+          ],
+          [
+            -9.27112841303217,
+            -13.058065454867117
+          ],
+          [
+            -1.4999999999999858,
+            -21.00883015117615
+          ],
+          [
+            -0.7499999999999836,
+            -22.307868256852807
+          ],
+          [
+            0.7500000000000162,
+            -22.3078682568528
+          ],
+          [
+            1.5000000000000147,
+            -21.00883015117614
+          ],
+          [
+            0.7500000000000128,
+            -19.70979204549949
+          ],
+          [
+            -0.749999999999987,
+            -19.70979204549949
+          ],
+          [
+            -1.499999999999988,
+            -18.410753939822833
+          ],
+          [
+            -2.999999999999988,
+            -18.410753939822825
+          ],
+          [
+            -3.7499999999999867,
+            -17.111715834146167
+          ],
+          [
+            -2.999999999999986,
+            -15.812677728469511
+          ],
+          [
+            -1.4999999999999867,
+            -15.812677728469511
+          ],
+          [
+            -0.7499999999999878,
+            -17.111715834146167
+          ],
+          [
+            0.750000000000012,
+            -17.111715834146167
+          ],
+          [
+            1.5000000000000113,
+            -15.812677728469511
+          ],
+          [
+            3.000000000000012,
+            -15.812677728469511
+          ],
+          [
+            3.7500000000000124,
+            -17.111715834146167
+          ],
+          [
+            3.0000000000000138,
+            -18.410753939822825
+          ],
+          [
+            1.5000000000000129,
+            -18.410753939822825
+          ],
+          [
+            5.217221401100722,
+            -16.799848297919524
+          ],
+          [
+            5.374014096002202,
+            -15.308065454867117
+          ],
+          [
+            4.003695909538301,
+            -14.697960490253417
+          ],
+          [
+            -4.003695909538273,
+            -14.69796049025342
+          ],
+          [
+            -5.374014096002173,
+            -15.308065454867117
+          ],
+          [
+            -5.217221401100695,
+            -16.79984829791953
+          ],
+          [
+            1.2135254915624396,
+            -23.73445303129553
+          ],
+          [
+            2.0432064515074723e-14,
+            -24.616130909734245
+          ],
+          [
+            2.3557479124279206e-14,
+            -26.116130909734245
+          ],
+          [
+            -1.2135254915624025,
+            -23.734453031295537
+          ],
+          [
+            7.972090307355495,
+            -15.308065454867121
+          ],
+          [
+            9.271128413032153,
+            -14.558065454867121
+          ],
+          [
+            9.271128413032153,
+            -13.058065454867121
+          ],
+          [
+            7.972090307355495,
+            -12.308065454867121
+          ],
+          [
+            6.673052201678837,
+            -13.058065454867121
+          ],
+          [
+            6.673052201678837,
+            -14.558065454867121
+          ],
+          [
+            17.444180614711005,
+            -11.80345318126474
+          ],
+          [
+            18.944180614711005,
+            -11.803453181264738
+          ],
+          [
+            19.694180614711005,
+            -10.504415075588078
+          ],
+          [
+            18.944180614711,
+            -9.20537696991142
+          ],
+          [
+            17.444180614711,
+            -9.205376969911423
+          ],
+          [
+            16.694180614711005,
+            -10.504415075588081
+          ],
+          [
+            15.194180614711001,
+            -10.50441507558808
+          ],
+          [
+            14.444180614711001,
+            -11.803453181264738
+          ],
+          [
+            12.944180614711001,
+            -11.803453181264736
+          ],
+          [
+            12.194180614711001,
+            -10.504415075588078
+          ],
+          [
+            12.944180614711001,
+            -9.20537696991142
+          ],
+          [
+            14.444180614711001,
+            -9.205376969911422
+          ],
+          [
+            15.194180614711001,
+            -7.906338864234764
+          ],
+          [
+            14.444180614711001,
+            -6.607300758558106
+          ],
+          [
+            15.194180614711001,
+            -5.308262652881446
+          ],
+          [
+            16.694180614711,
+            -5.308262652881448
+          ],
+          [
+            17.444180614711,
+            -6.607300758558104
+          ],
+          [
+            16.694180614711,
+            -7.906338864234764
+          ],
+          [
+            17.15770610627342,
+            -3.8816778784387154
+          ],
+          [
+            15.944180614711001,
+            -3.0000000000000053
+          ],
+          [
+            14.73065512314858,
+            -3.8816778784387136
+          ],
+          [
+            10.726959213610296,
+            -10.816282611814716
+          ],
+          [
+            10.570166518708813,
+            -12.308065454867123
+          ],
+          [
+            11.940484705172711,
+            -12.918170419480827
+          ],
+          [
+            21.161402015811714,
+            -10.816282611814716
+          ],
+          [
+            21.318194710713193,
+            -12.308065454867124
+          ],
+          [
+            22.617232816389855,
+            -13.058065454867123
+          ],
+          [
+            19.947876524249295,
+            -12.918170419480827
+          ],
+          [
+            17.24321872038766,
+            -0.7500000000000012
+          ],
+          [
+            17.24321872038766,
+            0.7499999999999986
+          ],
+          [
+            15.944180614711003,
+            1.4999999999999987
+          ],
+          [
+            14.645142509034345,
+            0.7499999999999981
+          ],
+          [
+            14.645142509034345,
+            -0.7500000000000019
+          ],
+          [
+            15.944180614711003,
+            -1.5000000000000016
+          ],
+          [
+            18.944180614711012,
+            9.205376969911416
+          ],
+          [
+            19.694180614711012,
+            10.504415075588074
+          ],
+          [
+            18.94418061471101,
+            11.803453181264732
+          ],
+          [
+            17.44418061471101,
+            11.803453181264729
+          ],
+          [
+            16.694180614711012,
+            10.50441507558807
+          ],
+          [
+            17.444180614711012,
+            9.205376969911413
+          ],
+          [
+            16.694180614711012,
+            7.906338864234752
+          ],
+          [
+            17.444180614711012,
+            6.607300758558094
+          ],
+          [
+            16.69418061471101,
+            5.308262652881436
+          ],
+          [
+            15.194180614711009,
+            5.308262652881438
+          ],
+          [
+            14.444180614711009,
+            6.607300758558096
+          ],
+          [
+            15.194180614711012,
+            7.906338864234754
+          ],
+          [
+            14.444180614711012,
+            9.20537696991141
+          ],
+          [
+            12.944180614711009,
+            9.20537696991141
+          ],
+          [
+            12.194180614711009,
+            10.504415075588067
+          ],
+          [
+            12.944180614711009,
+            11.803453181264725
+          ],
+          [
+            14.444180614711009,
+            11.803453181264729
+          ],
+          [
+            15.194180614711009,
+            10.50441507558807
+          ],
+          [
+            11.940484705172718,
+            12.91817041948082
+          ],
+          [
+            10.57016651870882,
+            12.30806545486712
+          ],
+          [
+            10.726959213610296,
+            10.816282611814707
+          ],
+          [
+            14.730655123148587,
+            3.8816778784387074
+          ],
+          [
+            15.944180614711005,
+            2.9999999999999964
+          ],
+          [
+            17.15770610627343,
+            3.8816778784387056
+          ],
+          [
+            19.947876524249295,
+            12.918170419480827
+          ],
+          [
+            21.318194710713197,
+            12.308065454867126
+          ],
+          [
+            22.617232816389855,
+            13.05806545486713
+          ],
+          [
+            21.16140201581172,
+            10.816282611814717
+          ],
+          [
+            9.271128413032162,
+            14.558065454867124
+          ],
+          [
+            7.972090307355504,
+            15.308065454867124
+          ],
+          [
+            6.673052201678846,
+            14.558065454867124
+          ],
+          [
+            6.673052201678846,
+            13.058065454867124
+          ],
+          [
+            7.972090307355504,
+            12.308065454867124
+          ],
+          [
+            9.271128413032162,
+            13.058065454867124
+          ]
+        ],
+        "atom_pixels": [
+          [
+            627.5691679785399,
+            213.86935501974142
+          ],
+          [
+            613.78458398927,
+            189.99375518912555
+          ],
+          [
+            586.2154160107302,
+            189.99375518912555
+          ],
+          [
+            572.4308320214602,
+            213.86935501974153
+          ],
+          [
+            586.2154160107302,
+            237.74495485035752
+          ],
+          [
+            613.78458398927,
+            237.74495485035752
+          ],
+          [
+            627.56916797854,
+            261.6205546809735
+          ],
+          [
+            655.1383359570798,
+            261.6205546809735
+          ],
+          [
+            668.9229199463498,
+            285.49615451158945
+          ],
+          [
+            655.1383359570798,
+            309.37175434220546
+          ],
+          [
+            627.56916797854,
+            309.37175434220546
+          ],
+          [
+            613.78458398927,
+            285.49615451158945
+          ],
+          [
+            586.2154160107302,
+            285.49615451158945
+          ],
+          [
+            572.4308320214602,
+            309.37175434220546
+          ],
+          [
+            544.8616640429204,
+            309.37175434220546
+          ],
+          [
+            531.0770800536505,
+            285.49615451158945
+          ],
+          [
+            544.8616640429204,
+            261.6205546809735
+          ],
+          [
+            572.4308320214602,
+            261.6205546809735
+          ],
+          [
+            504.11036454121455,
+            291.22810684044657
+          ],
+          [
+            501.22860177884996,
+            318.64624803219033
+          ],
+          [
+            526.4142899566309,
+            329.8596388681745
+          ],
+          [
+            673.5857100433693,
+            329.85963886817444
+          ],
+          [
+            698.7713982211502,
+            318.64624803219033
+          ],
+          [
+            695.8896354587857,
+            291.22810684044657
+          ],
+          [
+            577.6960745845836,
+            163.77391833429954
+          ],
+          [
+            600.0,
+            147.56916797853998
+          ],
+          [
+            600.0,
+            120.0
+          ],
+          [
+            622.3039254154164,
+            163.77391833429942
+          ],
+          [
+            453.477402117618,
+            318.6462480321904
+          ],
+          [
+            429.60180228700204,
+            332.43083202146033
+          ],
+          [
+            429.60180228700204,
+            360.0000000000001
+          ],
+          [
+            453.477402117618,
+            373.78458398927006
+          ],
+          [
+            477.353001948234,
+            360.0000000000001
+          ],
+          [
+            477.353001948234,
+            332.43083202146033
+          ],
+          [
+            279.3856362566959,
+            383.059077679255
+          ],
+          [
+            251.81646827815604,
+            383.059077679255
+          ],
+          [
+            238.03188428888623,
+            406.934677509871
+          ],
+          [
+            251.81646827815615,
+            430.81027734048695
+          ],
+          [
+            279.385636256696,
+            430.81027734048695
+          ],
+          [
+            293.17022024596577,
+            406.93467750987094
+          ],
+          [
+            320.7393882245057,
+            406.934677509871
+          ],
+          [
+            334.52397221377566,
+            383.059077679255
+          ],
+          [
+            362.09314019231545,
+            383.05907767925504
+          ],
+          [
+            375.8777241815854,
+            406.93467750987105
+          ],
+          [
+            362.09314019231545,
+            430.81027734048695
+          ],
+          [
+            334.52397221377566,
+            430.81027734048695
+          ],
+          [
+            320.7393882245057,
+            454.68587717110296
+          ],
+          [
+            334.52397221377566,
+            478.5614770017189
+          ],
+          [
+            320.7393882245057,
+            502.43707683233487
+          ],
+          [
+            293.1702202459659,
+            502.43707683233487
+          ],
+          [
+            279.385636256696,
+            478.5614770017189
+          ],
+          [
+            293.1702202459659,
+            454.68587717110296
+          ],
+          [
+            284.65087881981947,
+            528.6569136871609
+          ],
+          [
+            306.95480423523577,
+            544.8616640429206
+          ],
+          [
+            329.2587296506522,
+            528.656913687161
+          ],
+          [
+            402.8444396940214,
+            401.20272518101405
+          ],
+          [
+            405.726202456386,
+            373.7845839892703
+          ],
+          [
+            380.54051427860503,
+            362.5711931532861
+          ],
+          [
+            211.06516877645024,
+            401.202725181014
+          ],
+          [
+            208.1834060140856,
+            373.78458398927023
+          ],
+          [
+            184.3078061834696,
+            360.00000000000034
+          ],
+          [
+            233.36909419186645,
+            362.57119315328606
+          ],
+          [
+            283.0792044046199,
+            586.2154160107302
+          ],
+          [
+            283.0792044046199,
+            613.78458398927
+          ],
+          [
+            306.95480423523577,
+            627.56916797854
+          ],
+          [
+            330.8304040658518,
+            613.78458398927
+          ],
+          [
+            330.8304040658518,
+            586.2154160107302
+          ],
+          [
+            306.95480423523577,
+            572.4308320214603
+          ],
+          [
+            251.81646827815587,
+            769.1897226595134
+          ],
+          [
+            238.03188428888603,
+            793.0653224901295
+          ],
+          [
+            251.81646827815604,
+            816.9409223207455
+          ],
+          [
+            279.3856362566959,
+            816.9409223207455
+          ],
+          [
+            293.1702202459657,
+            793.0653224901295
+          ],
+          [
+            279.38563625669576,
+            769.1897226595134
+          ],
+          [
+            293.1702202459657,
+            745.3141228288973
+          ],
+          [
+            279.3856362566959,
+            721.4385229982814
+          ],
+          [
+            293.17022024596577,
+            697.5629231676655
+          ],
+          [
+            320.7393882245056,
+            697.5629231676655
+          ],
+          [
+            334.52397221377555,
+            721.4385229982814
+          ],
+          [
+            320.73938822450555,
+            745.3141228288973
+          ],
+          [
+            334.52397221377555,
+            769.1897226595133
+          ],
+          [
+            362.09314019231533,
+            769.1897226595133
+          ],
+          [
+            375.8777241815853,
+            793.0653224901293
+          ],
+          [
+            362.09314019231533,
+            816.9409223207454
+          ],
+          [
+            334.52397221377555,
+            816.9409223207454
+          ],
+          [
+            320.7393882245056,
+            793.0653224901293
+          ],
+          [
+            380.540514278605,
+            837.4288068467143
+          ],
+          [
+            405.7262024563859,
+            826.2154160107301
+          ],
+          [
+            402.8444396940214,
+            798.7972748189864
+          ],
+          [
+            329.25872965065207,
+            671.3430863128395
+          ],
+          [
+            306.95480423523577,
+            655.1383359570799
+          ],
+          [
+            284.65087881981935,
+            671.3430863128394
+          ],
+          [
+            233.36909419186645,
+            837.4288068467143
+          ],
+          [
+            208.18340601408553,
+            826.2154160107302
+          ],
+          [
+            184.30780618346955,
+            840.0000000000003
+          ],
+          [
+            211.06516877645004,
+            798.7972748189866
+          ],
+          [
+            429.6018022870019,
+            867.5691679785399
+          ],
+          [
+            453.4774021176178,
+            881.3537519678098
+          ],
+          [
+            477.3530019482338,
+            867.5691679785399
+          ],
+          [
+            477.3530019482338,
+            840.0
+          ],
+          [
+            453.4774021176178,
+            826.2154160107301
+          ],
+          [
+            429.6018022870019,
+            840.0
+          ],
+          [
+            572.4308320214604,
+            986.1306449802587
+          ],
+          [
+            586.2154160107305,
+            1010.0062448108746
+          ],
+          [
+            613.7845839892702,
+            1010.0062448108745
+          ],
+          [
+            627.5691679785402,
+            986.1306449802585
+          ],
+          [
+            613.7845839892702,
+            962.2550451496427
+          ],
+          [
+            586.2154160107305,
+            962.2550451496427
+          ],
+          [
+            572.4308320214604,
+            938.3794453190267
+          ],
+          [
+            544.8616640429207,
+            938.3794453190266
+          ],
+          [
+            531.0770800536507,
+            914.5038454884105
+          ],
+          [
+            544.8616640429207,
+            890.6282456577947
+          ],
+          [
+            572.4308320214604,
+            890.6282456577947
+          ],
+          [
+            586.2154160107303,
+            914.5038454884105
+          ],
+          [
+            613.7845839892702,
+            914.5038454884105
+          ],
+          [
+            627.5691679785401,
+            890.6282456577947
+          ],
+          [
+            655.13833595708,
+            890.6282456577947
+          ],
+          [
+            668.9229199463498,
+            914.5038454884105
+          ],
+          [
+            655.13833595708,
+            938.3794453190266
+          ],
+          [
+            627.5691679785402,
+            938.3794453190266
+          ],
+          [
+            695.889635458786,
+            908.7718931595534
+          ],
+          [
+            698.7713982211504,
+            881.3537519678098
+          ],
+          [
+            673.5857100433695,
+            870.1403611318256
+          ],
+          [
+            526.4142899566311,
+            870.1403611318257
+          ],
+          [
+            501.2286017788502,
+            881.3537519678098
+          ],
+          [
+            504.1103645412147,
+            908.7718931595535
+          ],
+          [
+            622.3039254154168,
+            1036.2260816657003
+          ],
+          [
+            600.0000000000005,
+            1052.4308320214602
+          ],
+          [
+            600.0000000000005,
+            1080.0
+          ],
+          [
+            577.696074584584,
+            1036.2260816657006
+          ],
+          [
+            746.522597882382,
+            881.3537519678098
+          ],
+          [
+            770.398197712998,
+            867.5691679785399
+          ],
+          [
+            770.398197712998,
+            840.0
+          ],
+          [
+            746.522597882382,
+            826.2154160107301
+          ],
+          [
+            722.6469980517661,
+            840.0
+          ],
+          [
+            722.6469980517661,
+            867.5691679785399
+          ],
+          [
+            920.6143637433041,
+            816.9409223207455
+          ],
+          [
+            948.1835317218439,
+            816.9409223207455
+          ],
+          [
+            961.9681157111138,
+            793.0653224901295
+          ],
+          [
+            948.1835317218438,
+            769.1897226595134
+          ],
+          [
+            920.6143637433039,
+            769.1897226595134
+          ],
+          [
+            906.8297797540341,
+            793.0653224901295
+          ],
+          [
+            879.2606117754942,
+            793.0653224901295
+          ],
+          [
+            865.4760277862242,
+            816.9409223207455
+          ],
+          [
+            837.9068598076844,
+            816.9409223207455
+          ],
+          [
+            824.1222758184146,
+            793.0653224901295
+          ],
+          [
+            837.9068598076844,
+            769.1897226595134
+          ],
+          [
+            865.4760277862242,
+            769.1897226595134
+          ],
+          [
+            879.2606117754942,
+            745.3141228288976
+          ],
+          [
+            865.4760277862242,
+            721.4385229982815
+          ],
+          [
+            879.2606117754942,
+            697.5629231676655
+          ],
+          [
+            906.829779754034,
+            697.5629231676655
+          ],
+          [
+            920.6143637433039,
+            721.4385229982815
+          ],
+          [
+            906.829779754034,
+            745.3141228288976
+          ],
+          [
+            915.3491211801804,
+            671.3430863128395
+          ],
+          [
+            893.0451957647641,
+            655.13833595708
+          ],
+          [
+            870.7412703493478,
+            671.3430863128395
+          ],
+          [
+            797.1555603059786,
+            798.7972748189865
+          ],
+          [
+            794.273797543614,
+            826.2154160107302
+          ],
+          [
+            819.4594857213949,
+            837.4288068467143
+          ],
+          [
+            988.9348312235498,
+            798.7972748189865
+          ],
+          [
+            991.8165939859144,
+            826.2154160107302
+          ],
+          [
+            1015.6921938165304,
+            840.0000000000001
+          ],
+          [
+            966.6309058081335,
+            837.4288068467143
+          ],
+          [
+            916.9207955953801,
+            613.78458398927
+          ],
+          [
+            916.9207955953801,
+            586.2154160107302
+          ],
+          [
+            893.0451957647642,
+            572.4308320214603
+          ],
+          [
+            869.1695959341482,
+            586.2154160107302
+          ],
+          [
+            869.1695959341482,
+            613.7845839892701
+          ],
+          [
+            893.0451957647642,
+            627.56916797854
+          ],
+          [
+            948.183531721844,
+            430.8102773404869
+          ],
+          [
+            961.968115711114,
+            406.93467750987094
+          ],
+          [
+            948.183531721844,
+            383.0590776792549
+          ],
+          [
+            920.6143637433042,
+            383.059077679255
+          ],
+          [
+            906.8297797540343,
+            406.934677509871
+          ],
+          [
+            920.6143637433042,
+            430.81027734048695
+          ],
+          [
+            906.8297797540343,
+            454.685877171103
+          ],
+          [
+            920.6143637433042,
+            478.56147700171897
+          ],
+          [
+            906.8297797540343,
+            502.437076832335
+          ],
+          [
+            879.2606117754945,
+            502.43707683233487
+          ],
+          [
+            865.4760277862246,
+            478.5614770017189
+          ],
+          [
+            879.2606117754945,
+            454.68587717110296
+          ],
+          [
+            865.4760277862246,
+            430.810277340487
+          ],
+          [
+            837.9068598076847,
+            430.810277340487
+          ],
+          [
+            824.1222758184148,
+            406.93467750987105
+          ],
+          [
+            837.9068598076847,
+            383.05907767925504
+          ],
+          [
+            865.4760277862246,
+            383.059077679255
+          ],
+          [
+            879.2606117754945,
+            406.934677509871
+          ],
+          [
+            819.459485721395,
+            362.57119315328606
+          ],
+          [
+            794.2737975436141,
+            373.78458398927023
+          ],
+          [
+            797.1555603059786,
+            401.202725181014
+          ],
+          [
+            870.741270349348,
+            528.6569136871609
+          ],
+          [
+            893.0451957647642,
+            544.8616640429206
+          ],
+          [
+            915.3491211801808,
+            528.656913687161
+          ],
+          [
+            966.6309058081335,
+            362.5711931532859
+          ],
+          [
+            991.8165939859144,
+            373.78458398927006
+          ],
+          [
+            1015.6921938165304,
+            360.0000000000001
+          ],
+          [
+            988.93483122355,
+            401.2027251810138
+          ],
+          [
+            770.3981977129981,
+            332.43083202146033
+          ],
+          [
+            746.5225978823822,
+            318.64624803219044
+          ],
+          [
+            722.6469980517662,
+            332.43083202146033
+          ],
+          [
+            722.6469980517662,
+            360.00000000000017
+          ],
+          [
+            746.5225978823822,
+            373.7845839892701
+          ],
+          [
+            770.3981977129981,
+            360.00000000000017
+          ]
+        ],
+        "atom_normalized": [
+          [
+            0.5229743066487832,
+            0.1782244625164512
+          ],
+          [
+            0.5114871533243917,
+            0.1583281293242713
+          ],
+          [
+            0.4885128466756085,
+            0.1583281293242713
+          ],
+          [
+            0.47702569335121686,
+            0.17822446251645127
+          ],
+          [
+            0.4885128466756085,
+            0.19812079570863125
+          ],
+          [
+            0.5114871533243917,
+            0.19812079570863125
+          ],
+          [
+            0.5229743066487833,
+            0.21801712890081124
+          ],
+          [
+            0.5459486132975665,
+            0.21801712890081124
+          ],
+          [
+            0.5574357666219582,
+            0.23791346209299122
+          ],
+          [
+            0.5459486132975665,
+            0.25780979528517123
+          ],
+          [
+            0.5229743066487833,
+            0.25780979528517123
+          ],
+          [
+            0.5114871533243917,
+            0.23791346209299122
+          ],
+          [
+            0.4885128466756085,
+            0.23791346209299122
+          ],
+          [
+            0.47702569335121686,
+            0.25780979528517123
+          ],
+          [
+            0.4540513867024337,
+            0.25780979528517123
+          ],
+          [
+            0.4425642333780421,
+            0.23791346209299122
+          ],
+          [
+            0.4540513867024337,
+            0.21801712890081124
+          ],
+          [
+            0.47702569335121686,
+            0.21801712890081124
+          ],
+          [
+            0.42009197045101215,
+            0.24269008903370548
+          ],
+          [
+            0.41769050148237497,
+            0.26553854002682525
+          ],
+          [
+            0.4386785749638591,
+            0.27488303239014544
+          ],
+          [
+            0.5613214250361411,
+            0.2748830323901454
+          ],
+          [
+            0.5823094985176251,
+            0.26553854002682525
+          ],
+          [
+            0.5799080295489881,
+            0.24269008903370548
+          ],
+          [
+            0.481413395487153,
+            0.13647826527858295
+          ],
+          [
+            0.5,
+            0.12297430664878331
+          ],
+          [
+            0.5,
+            0.1
+          ],
+          [
+            0.518586604512847,
+            0.13647826527858287
+          ],
+          [
+            0.377897835098015,
+            0.2655385400268253
+          ],
+          [
+            0.358001501905835,
+            0.27702569335121696
+          ],
+          [
+            0.358001501905835,
+            0.3000000000000001
+          ],
+          [
+            0.377897835098015,
+            0.3114871533243917
+          ],
+          [
+            0.397794168290195,
+            0.3000000000000001
+          ],
+          [
+            0.397794168290195,
+            0.27702569335121696
+          ],
+          [
+            0.23282136354724656,
+            0.31921589806604583
+          ],
+          [
+            0.20984705689846336,
+            0.31921589806604583
+          ],
+          [
+            0.19835990357407185,
+            0.3391122312582258
+          ],
+          [
+            0.20984705689846345,
+            0.3590085644504058
+          ],
+          [
+            0.23282136354724667,
+            0.3590085644504058
+          ],
+          [
+            0.24430851687163813,
+            0.33911223125822576
+          ],
+          [
+            0.26728282352042143,
+            0.3391122312582258
+          ],
+          [
+            0.278769976844813,
+            0.31921589806604583
+          ],
+          [
+            0.3017442834935962,
+            0.3192158980660459
+          ],
+          [
+            0.3132314368179878,
+            0.33911223125822587
+          ],
+          [
+            0.3017442834935962,
+            0.3590085644504058
+          ],
+          [
+            0.278769976844813,
+            0.3590085644504058
+          ],
+          [
+            0.26728282352042143,
+            0.3789048976425858
+          ],
+          [
+            0.278769976844813,
+            0.39880123083476576
+          ],
+          [
+            0.26728282352042143,
+            0.41869756402694575
+          ],
+          [
+            0.24430851687163824,
+            0.41869756402694575
+          ],
+          [
+            0.23282136354724667,
+            0.39880123083476576
+          ],
+          [
+            0.24430851687163824,
+            0.3789048976425858
+          ],
+          [
+            0.2372090656831829,
+            0.4405474280726341
+          ],
+          [
+            0.25579567019602983,
+            0.4540513867024338
+          ],
+          [
+            0.2743822747088768,
+            0.4405474280726342
+          ],
+          [
+            0.33570369974501785,
+            0.3343356043175117
+          ],
+          [
+            0.338105168713655,
+            0.3114871533243919
+          ],
+          [
+            0.31711709523217085,
+            0.3021426609610718
+          ],
+          [
+            0.17588764064704188,
+            0.33433560431751164
+          ],
+          [
+            0.17348617167840466,
+            0.31148715332439186
+          ],
+          [
+            0.15358983848622468,
+            0.30000000000000027
+          ],
+          [
+            0.1944742451598887,
+            0.30214266096107173
+          ],
+          [
+            0.2358993370038499,
+            0.4885128466756085
+          ],
+          [
+            0.2358993370038499,
+            0.5114871533243917
+          ],
+          [
+            0.25579567019602983,
+            0.5229743066487833
+          ],
+          [
+            0.2756920033882098,
+            0.5114871533243917
+          ],
+          [
+            0.2756920033882098,
+            0.4885128466756085
+          ],
+          [
+            0.25579567019602983,
+            0.4770256933512169
+          ],
+          [
+            0.20984705689846322,
+            0.6409914355495946
+          ],
+          [
+            0.19835990357407168,
+            0.6608877687417746
+          ],
+          [
+            0.20984705689846336,
+            0.6807841019339546
+          ],
+          [
+            0.23282136354724656,
+            0.6807841019339546
+          ],
+          [
+            0.2443085168716381,
+            0.6608877687417746
+          ],
+          [
+            0.23282136354724647,
+            0.6409914355495946
+          ],
+          [
+            0.2443085168716381,
+            0.6210951023574144
+          ],
+          [
+            0.23282136354724656,
+            0.6011987691652345
+          ],
+          [
+            0.24430851687163813,
+            0.5813024359730546
+          ],
+          [
+            0.2672828235204213,
+            0.5813024359730546
+          ],
+          [
+            0.27876997684481297,
+            0.6011987691652345
+          ],
+          [
+            0.26728282352042126,
+            0.6210951023574144
+          ],
+          [
+            0.27876997684481297,
+            0.6409914355495945
+          ],
+          [
+            0.3017442834935961,
+            0.6409914355495945
+          ],
+          [
+            0.3132314368179877,
+            0.6608877687417745
+          ],
+          [
+            0.3017442834935961,
+            0.6807841019339544
+          ],
+          [
+            0.27876997684481297,
+            0.6807841019339544
+          ],
+          [
+            0.2672828235204213,
+            0.6608877687417745
+          ],
+          [
+            0.3171170952321708,
+            0.6978573390389287
+          ],
+          [
+            0.3381051687136549,
+            0.6885128466756084
+          ],
+          [
+            0.33570369974501785,
+            0.6656643956824886
+          ],
+          [
+            0.2743822747088767,
+            0.5594525719273663
+          ],
+          [
+            0.25579567019602983,
+            0.5459486132975666
+          ],
+          [
+            0.23720906568318278,
+            0.5594525719273662
+          ],
+          [
+            0.1944742451598887,
+            0.6978573390389287
+          ],
+          [
+            0.1734861716784046,
+            0.6885128466756085
+          ],
+          [
+            0.15358983848622462,
+            0.7000000000000003
+          ],
+          [
+            0.1758876406470417,
+            0.6656643956824888
+          ],
+          [
+            0.3580015019058349,
+            0.7229743066487833
+          ],
+          [
+            0.37789783509801483,
+            0.7344614599731748
+          ],
+          [
+            0.3977941682901948,
+            0.7229743066487833
+          ],
+          [
+            0.3977941682901948,
+            0.7
+          ],
+          [
+            0.37789783509801483,
+            0.6885128466756084
+          ],
+          [
+            0.3580015019058349,
+            0.7
+          ],
+          [
+            0.47702569335121703,
+            0.8217755374835489
+          ],
+          [
+            0.48851284667560874,
+            0.8416718706757288
+          ],
+          [
+            0.5114871533243919,
+            0.8416718706757287
+          ],
+          [
+            0.5229743066487835,
+            0.8217755374835487
+          ],
+          [
+            0.5114871533243919,
+            0.8018792042913689
+          ],
+          [
+            0.48851284667560874,
+            0.8018792042913689
+          ],
+          [
+            0.47702569335121703,
+            0.7819828710991888
+          ],
+          [
+            0.4540513867024339,
+            0.7819828710991888
+          ],
+          [
+            0.44256423337804224,
+            0.7620865379070088
+          ],
+          [
+            0.4540513867024339,
+            0.7421902047148289
+          ],
+          [
+            0.47702569335121703,
+            0.7421902047148289
+          ],
+          [
+            0.4885128466756086,
+            0.7620865379070088
+          ],
+          [
+            0.5114871533243919,
+            0.7620865379070088
+          ],
+          [
+            0.5229743066487834,
+            0.7421902047148289
+          ],
+          [
+            0.5459486132975667,
+            0.7421902047148289
+          ],
+          [
+            0.5574357666219582,
+            0.7620865379070088
+          ],
+          [
+            0.5459486132975667,
+            0.7819828710991888
+          ],
+          [
+            0.5229743066487835,
+            0.7819828710991888
+          ],
+          [
+            0.5799080295489883,
+            0.7573099109662945
+          ],
+          [
+            0.5823094985176254,
+            0.7344614599731748
+          ],
+          [
+            0.5613214250361412,
+            0.7251169676098547
+          ],
+          [
+            0.43867857496385926,
+            0.7251169676098548
+          ],
+          [
+            0.41769050148237513,
+            0.7344614599731748
+          ],
+          [
+            0.42009197045101226,
+            0.7573099109662946
+          ],
+          [
+            0.5185866045128473,
+            0.8635217347214169
+          ],
+          [
+            0.5000000000000003,
+            0.8770256933512168
+          ],
+          [
+            0.5000000000000003,
+            0.9
+          ],
+          [
+            0.48141339548715334,
+            0.8635217347214171
+          ],
+          [
+            0.622102164901985,
+            0.7344614599731748
+          ],
+          [
+            0.641998498094165,
+            0.7229743066487833
+          ],
+          [
+            0.641998498094165,
+            0.7
+          ],
+          [
+            0.622102164901985,
+            0.6885128466756084
+          ],
+          [
+            0.6022058317098051,
+            0.7
+          ],
+          [
+            0.6022058317098051,
+            0.7229743066487833
+          ],
+          [
+            0.7671786364527534,
+            0.6807841019339546
+          ],
+          [
+            0.7901529431015366,
+            0.6807841019339546
+          ],
+          [
+            0.8016400964259282,
+            0.6608877687417746
+          ],
+          [
+            0.7901529431015365,
+            0.6409914355495946
+          ],
+          [
+            0.7671786364527532,
+            0.6409914355495946
+          ],
+          [
+            0.7556914831283618,
+            0.6608877687417746
+          ],
+          [
+            0.7327171764795786,
+            0.6608877687417746
+          ],
+          [
+            0.7212300231551868,
+            0.6807841019339546
+          ],
+          [
+            0.6982557165064037,
+            0.6807841019339546
+          ],
+          [
+            0.6867685631820121,
+            0.6608877687417746
+          ],
+          [
+            0.6982557165064037,
+            0.6409914355495946
+          ],
+          [
+            0.7212300231551868,
+            0.6409914355495946
+          ],
+          [
+            0.7327171764795786,
+            0.6210951023574146
+          ],
+          [
+            0.7212300231551868,
+            0.6011987691652346
+          ],
+          [
+            0.7327171764795786,
+            0.5813024359730546
+          ],
+          [
+            0.7556914831283617,
+            0.5813024359730546
+          ],
+          [
+            0.7671786364527532,
+            0.6011987691652346
+          ],
+          [
+            0.7556914831283617,
+            0.6210951023574146
+          ],
+          [
+            0.762790934316817,
+            0.5594525719273663
+          ],
+          [
+            0.7442043298039701,
+            0.5459486132975667
+          ],
+          [
+            0.7256177252911232,
+            0.5594525719273663
+          ],
+          [
+            0.6642963002549822,
+            0.6656643956824887
+          ],
+          [
+            0.661894831286345,
+            0.6885128466756085
+          ],
+          [
+            0.6828829047678291,
+            0.6978573390389287
+          ],
+          [
+            0.8241123593529582,
+            0.6656643956824887
+          ],
+          [
+            0.8265138283215954,
+            0.6885128466756085
+          ],
+          [
+            0.8464101615137753,
+            0.7000000000000001
+          ],
+          [
+            0.8055257548401112,
+            0.6978573390389287
+          ],
+          [
+            0.7641006629961501,
+            0.5114871533243917
+          ],
+          [
+            0.7641006629961501,
+            0.4885128466756085
+          ],
+          [
+            0.7442043298039702,
+            0.4770256933512169
+          ],
+          [
+            0.7243079966117901,
+            0.4885128466756085
+          ],
+          [
+            0.7243079966117901,
+            0.5114871533243918
+          ],
+          [
+            0.7442043298039702,
+            0.5229743066487833
+          ],
+          [
+            0.7901529431015367,
+            0.35900856445040574
+          ],
+          [
+            0.8016400964259284,
+            0.33911223125822576
+          ],
+          [
+            0.7901529431015367,
+            0.3192158980660458
+          ],
+          [
+            0.7671786364527535,
+            0.31921589806604583
+          ],
+          [
+            0.755691483128362,
+            0.3391122312582258
+          ],
+          [
+            0.7671786364527535,
+            0.3590085644504058
+          ],
+          [
+            0.755691483128362,
+            0.37890489764258584
+          ],
+          [
+            0.7671786364527535,
+            0.3988012308347658
+          ],
+          [
+            0.755691483128362,
+            0.4186975640269458
+          ],
+          [
+            0.7327171764795787,
+            0.41869756402694575
+          ],
+          [
+            0.7212300231551871,
+            0.39880123083476576
+          ],
+          [
+            0.7327171764795787,
+            0.3789048976425858
+          ],
+          [
+            0.7212300231551871,
+            0.35900856445040585
+          ],
+          [
+            0.698255716506404,
+            0.35900856445040585
+          ],
+          [
+            0.6867685631820123,
+            0.33911223125822587
+          ],
+          [
+            0.698255716506404,
+            0.3192158980660459
+          ],
+          [
+            0.7212300231551871,
+            0.31921589806604583
+          ],
+          [
+            0.7327171764795787,
+            0.3391122312582258
+          ],
+          [
+            0.6828829047678292,
+            0.30214266096107173
+          ],
+          [
+            0.6618948312863451,
+            0.31148715332439186
+          ],
+          [
+            0.6642963002549822,
+            0.33433560431751164
+          ],
+          [
+            0.7256177252911233,
+            0.4405474280726341
+          ],
+          [
+            0.7442043298039702,
+            0.4540513867024338
+          ],
+          [
+            0.7627909343168173,
+            0.4405474280726342
+          ],
+          [
+            0.8055257548401112,
+            0.30214266096107156
+          ],
+          [
+            0.8265138283215954,
+            0.3114871533243917
+          ],
+          [
+            0.8464101615137753,
+            0.3000000000000001
+          ],
+          [
+            0.8241123593529583,
+            0.3343356043175115
+          ],
+          [
+            0.6419984980941651,
+            0.27702569335121696
+          ],
+          [
+            0.6221021649019852,
+            0.26553854002682536
+          ],
+          [
+            0.6022058317098051,
+            0.27702569335121696
+          ],
+          [
+            0.6022058317098051,
+            0.30000000000000016
+          ],
+          [
+            0.6221021649019852,
+            0.31148715332439175
+          ],
+          [
+            0.6419984980941651,
+            0.30000000000000016
+          ]
+        ],
+        "instance_centers_pixels": {
+          "B1": [
+            600.0000000000001,
+            256.5626777280815
+          ],
+          "A2": [
+            453.47740211761806,
+            346.2154160107302
+          ],
+          "B3": [
+            302.5745543048156,
+            428.2813388640411
+          ],
+          "A4": [
+            306.9548042352358,
+            600.0000000000001
+          ],
+          "B5": [
+            302.5745543048155,
+            771.7186611359592
+          ],
+          "A6": [
+            453.4774021176178,
+            853.7845839892699
+          ],
+          "B7": [
+            600.0000000000002,
+            943.4373222719183
+          ],
+          "A8": [
+            746.522597882382,
+            853.7845839892699
+          ],
+          "B9": [
+            897.4254456951843,
+            771.7186611359595
+          ],
+          "A10": [
+            893.0451957647641,
+            600.0000000000001
+          ],
+          "B11": [
+            897.4254456951845,
+            428.28133886404106
+          ],
+          "A12": [
+            746.5225978823822,
+            346.2154160107302
+          ]
+        },
+        "instance_centers_normalized": {
+          "B1": [
+            0.5000000000000001,
+            0.2138022314400679
+          ],
+          "A2": [
+            0.37789783509801506,
+            0.2885128466756085
+          ],
+          "B3": [
+            0.25214546192067966,
+            0.35690111572003425
+          ],
+          "A4": [
+            0.25579567019602983,
+            0.5000000000000001
+          ],
+          "B5": [
+            0.25214546192067955,
+            0.643098884279966
+          ],
+          "A6": [
+            0.37789783509801483,
+            0.7114871533243916
+          ],
+          "B7": [
+            0.5000000000000002,
+            0.786197768559932
+          ],
+          "A8": [
+            0.622102164901985,
+            0.7114871533243916
+          ],
+          "B9": [
+            0.7478545380793202,
+            0.6430988842799662
+          ],
+          "A10": [
+            0.7442043298039701,
+            0.5000000000000001
+          ],
+          "B11": [
+            0.7478545380793205,
+            0.3569011157200342
+          ],
+          "A12": [
+            0.6221021649019852,
+            0.2885128466756085
+          ]
+        },
+        "pixels_per_unit": 18.37944531902656,
+        "coordinate_system": "cartesian_y_up",
+        "display_projection": false,
+        "editing_scope": "Atom pixels describe the unprojected chemical layer; use flat chemical styles for coordinate editing."
+      }
+    },
+    "chemical_exports": {
+      "mol_sha256": "b9adbf62e10d60b6fce818b21639f10cda7d683b52c109b0627f7591fa35530d",
+      "cdxml": "validated_native_writer_explicit_XML_tables",
+      "validation_scope": "Direct CDXML chemical atom/bond/coordinate records, explicit external-connection points and local wedge stereo; no native CDXML reparse, global macrocycle aromaticity or canonical ranking.",
+      "ChemDraw_desktop_import_tested": false,
+      "style_scope": "Chemical graph/layout only; SVG presentation styles are not transferred.",
+      "molecule_input": "verified_source_mol_fast_path",
+      "source_mol_serialization_matches_stored_MOL": true,
+      "boundary_representation": "ExternalConnectionPoint/Wavy; no Element=0 or invented C/H cap",
+      "boundary_connection_points": [
+        {
+          "atom_index": 26,
+          "cdxml_node_id": "30",
+          "neighbor_atom_index": 25,
+          "bond_order": 1.0
+        },
+        {
+          "atom_index": 60,
+          "cdxml_node_id": "64",
+          "neighbor_atom_index": 59,
+          "bond_order": 1.0
+        },
+        {
+          "atom_index": 94,
+          "cdxml_node_id": "98",
+          "neighbor_atom_index": 93,
+          "bond_order": 1.0
+        },
+        {
+          "atom_index": 128,
+          "cdxml_node_id": "132",
+          "neighbor_atom_index": 127,
+          "bond_order": 1.0
+        },
+        {
+          "atom_index": 162,
+          "cdxml_node_id": "166",
+          "neighbor_atom_index": 161,
+          "bond_order": 1.0
+        },
+        {
+          "atom_index": 196,
+          "cdxml_node_id": "200",
+          "neighbor_atom_index": 195,
+          "bond_order": 1.0
+        }
+      ],
+      "page_geometry": {
+        "paper": "US Letter portrait",
+        "paper_size_points": [
+          612,
+          792
+        ],
+        "print_margins_points": [
+          36,
+          36,
+          36,
+          36
+        ],
+        "drawing_page_points": [
+          540,
+          720
+        ],
+        "width_pages": 1,
+        "height_pages": 1,
+        "uniform_scale": 0.5000033155229472,
+        "translation_points": [
+          270.0,
+          360.0
+        ],
+        "node_bounds_points": [
+          52.87356023416018,
+          109.28333749732857,
+          487.1264397658398,
+          610.7166625026714
+        ],
+        "fragment_bounds_points": [
+          40.87356023416018,
+          97.28333749732857,
+          499.1264397658398,
+          622.7166625026714
+        ],
+        "label_size_points": 10.0,
+        "scope": "Single-page placement with positive coordinates; original MOL/SDF geometry is unchanged.",
+        "writer_input_normalization": {
+          "uniform_scale": 1.000000000000001,
+          "subtracted_center": [
+            1.6370347343492503e-15,
+            -9.230089459628753e-16
+          ]
+        }
+      },
+      "ChemDraw_desktop_regression": "Release cases passed hidden native ChemDraw graph/stereo and single-page bounds checks; see benchmarks/cofdraw-chemdraw-page-fit.json. This particular generated file has not been independently opened in ChemDraw."
+    },
+    "scope": "Finite designed pore with continuation sites. The template is a design choice."
+  },
+  "software": {
+    "COFdraw": "0.10.7",
+    "RDKit": "2026.09.2"
+  }
+}

@@ -1,0 +1,69 @@
+name: Portable drawing skill
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'skills/cofdraw/**'
+      - 'src/cof_vision/**'
+      - 'data/**'
+      - 'docs/third-party-licenses/**'
+      - 'scripts/package_cofdraw_skill.py'
+      - 'scripts/launch_cofdraw.py'
+      - 'pyproject.toml'
+      - 'LICENSE'
+      - '.github/workflows/agent-skill.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portable-drawing-skill
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build and exercise the extracted ZIP
+        run: |
+          python scripts/package_cofdraw_skill.py --output dist/cofdraw-skill.zip
+          python -m zipfile -e dist/cofdraw-skill.zip "$RUNNER_TEMP/skill-upload"
+          python -m pip install "rdkit>=2024.3" "numpy>=1.26" "resvg-py>=0.5"
+          cd "$RUNNER_TEMP/skill-upload/cofdraw"
+          python -I scripts/draw.py --output cof5
+          python -I scripts/draw.py --pair references/tfb-pa.json --output imine
+          python -c "import json; from pathlib import Path; assert all((Path(p)/'drawing.png').read_bytes().startswith(b'\x89PNG') for p in ('cof5','imine')); assert json.loads(Path('cof5/drawing.json').read_bytes())['audit']['atoms'] == 204"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cofdraw-agent-skill
+          path: dist/cofdraw-skill.zip
+          retention-days: 3
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cofdraw-agent-skill
+      - name: Publish the agent download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view agent-skill >/dev/null 2>&1; then
+            gh release upload agent-skill cofdraw-skill.zip --clobber
+          else
+            gh release create agent-skill cofdraw-skill.zip --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "COFdraw skill for online and local agents" \
+              --notes "Upload cofdraw-skill.zip to a Python-enabled chat, or use its included COF-5 graphics and CIF directly. The package records its source commit in cofdraw/runtime/REVISION."
+          fi

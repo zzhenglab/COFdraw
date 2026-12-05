@@ -1,11 +1,17 @@
+---
+name: cofdraw
+description: Draw covalent organic frameworks, retrieve published figures and crystal files, or use precursor SMILES to generate new chemical drawings.
+---
+
 # COFdraw for agents
 
-Read the [portable drawing skill](skills/cofdraw/SKILL.md) for a tested path from this repository to an SVG, PNG, editable chemical files and provenance. If your client reads plain text, open the [raw skill instructions](https://raw.githubusercontent.com/zzhenglab/COFdraw/main/skills/cofdraw/SKILL.md). Resolve relative paths in those instructions from the checkout or skill folder as indicated.
+For a drawing request with no material specified, COF-5 is a working example. Return the graphic itself or its direct image link. These files open using ordinary HTTPS and can be shared in a browsing chat.
 
-A request you can paste into an agent with local execution:
+| COF-5 artifact | Download |
+| --- | --- |
+| Finite boronate-ester pore drawn from BDBA and HHTP | [PNG](https://raw.githubusercontent.com/zzhenglab/COFdraw/main/skills/cofdraw/assets/cof-5/drawing.png) · [SVG](https://raw.githubusercontent.com/zzhenglab/COFdraw/main/skills/cofdraw/assets/cof-5/drawing.svg) · [ChemDraw CDXML](https://raw.githubusercontent.com/zzhenglab/COFdraw/main/skills/cofdraw/assets/cof-5/drawing.cdxml) |
+| Periodic crystal model from CURATED-COFs, entry 05001N2 | [Crystal view](https://raw.githubusercontent.com/zzhenglab/COFdraw/main/skills/cofdraw/assets/cof-5/crystal.png) · [CIF](https://raw.githubusercontent.com/zzhenglab/COFdraw/main/skills/cofdraw/assets/cof-5/model.cif) · [Provenance](https://raw.githubusercontent.com/zzhenglab/COFdraw/main/skills/cofdraw/assets/cof-5/provenance.json) |
 
-> Use https://github.com/zzhenglab/COFdraw to draw the reviewed TpPa pore. Give me an editable ChemDraw CDXML with its wavy continuation points, a matching SVG, and the recipe and audit JSON.
+For a fresh drawing, open the [plain-text skill](https://raw.githubusercontent.com/zzhenglab/COFdraw/main/skills/cofdraw/SKILL.md) directly. With a GitHub contents tool, read `skills/cofdraw/SKILL.md` on `main` by path. The [uploadable skill ZIP](https://github.com/zzhenglab/COFdraw/releases/download/agent-skill/cofdraw-skill.zip) includes the Python engine and examples. Inside the extracted `cofdraw` directory, run `python scripts/draw.py --output result` to construct COF-5, or add `--pair references/tfb-pa.json` for a different framework. Attach the resulting graphic to the answer.
 
-For ChemDraw requests, the [CDXML workflow](skills/cofdraw/references/chemdraw.md) covers export, verification and how to retain boundary atoms during editing.
-
-The same skill handles custom monomer pairs, COFex, connected pores and periodic models. Hosts that support installing repository skills can select `zzhenglab/COFdraw`, directory `skills/cofdraw`. A one-off drawing can use the checkout directly.
+For other COFs, the [full drawing workflow](skills/cofdraw/SKILL.md) handles source recipes, custom precursors, COFex, connected pores, ChemDraw exports and periodic models. Skill installers can select `zzhenglab/COFdraw`, directory `skills/cofdraw`.

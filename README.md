@@ -6,7 +6,9 @@ Draw covalent organic frameworks from their building blocks, explore periodic cr
 
 **[Download for Windows](https://github.com/zzhenglab/COFdraw/releases/download/v0.10.7-faststart.1/COFdraw-Windows.zip)** · **[Download for Mac (beta)](https://github.com/zzhenglab/COFdraw/releases/tag/v0.10.7-mac-beta.21)** · **[Download the screening dataset](https://github.com/zzhenglab/COFdraw/releases/tag/screening-2026-11-30-final)**
 
-**409 monomers · 38 topology entries · 24,760 hypothetical periodic CIFs.** For an agent, paste this repository URL and ask it to read [SKILL.md](SKILL.md). For a paper, pin the software version and dataset snapshot under [Citing COFdraw](#citing-cofdraw).
+**409 monomers · 38 topology entries · 24,760 hypothetical periodic CIFs.** For a paper, pin the software version and dataset snapshot under [Citing COFdraw](#citing-cofdraw).
+
+**Draw in an online chat.** Paste this repository URL and ask for a COF graphic. A chat with browsing can show the published COF-5 drawing immediately. To make a new drawing, a Python-enabled chat can use the uploadable skill ZIP. [COF-5 PNG](https://raw.githubusercontent.com/zzhenglab/COFdraw/main/skills/cofdraw/assets/cof-5/drawing.png) · [Periodic CIF](https://raw.githubusercontent.com/zzhenglab/COFdraw/main/skills/cofdraw/assets/cof-5/model.cif) · [Download the skill ZIP](https://github.com/zzhenglab/COFdraw/releases/download/agent-skill/cofdraw-skill.zip) · [Read the skill as plain text](https://raw.githubusercontent.com/zzhenglab/COFdraw/main/skills/cofdraw/SKILL.md)
 
 ![COFdraw 0.10.7 with the COF-953 precursor in the left editor and a kagome patch on the canvas. The central hexagonal pore is purple and its six triangular neighbors are green.](docs/assets/cofdraw-workspace-v0107.png)
 
@@ -190,7 +192,15 @@ The 1,133-model follow-up adds seven-pressure methane isotherms and three-seed e
 
 ## Use with an AI agent
 
-Paste this request into an agent with access to GitHub and local tools.
+Try this in a browsing chat.
+
+> Use https://github.com/zzhenglab/COFdraw to show me COF-5. Return its 2D pore drawing, crystal view and downloadable CIF. Use the published example if you only have browsing.
+
+COFdraw assembles the finite drawing from benzene-1,4-diboronic acid and hexahydroxytriphenylene. The crystal view uses the separate CURATED-COFs model 05001N2. [2D PNG](https://raw.githubusercontent.com/zzhenglab/COFdraw/main/skills/cofdraw/assets/cof-5/drawing.png) · [Vector SVG](https://raw.githubusercontent.com/zzhenglab/COFdraw/main/skills/cofdraw/assets/cof-5/drawing.svg) · [Crystal view](https://raw.githubusercontent.com/zzhenglab/COFdraw/main/skills/cofdraw/assets/cof-5/crystal.png) · [CIF](https://raw.githubusercontent.com/zzhenglab/COFdraw/main/skills/cofdraw/assets/cof-5/model.cif) · [Provenance](skills/cofdraw/assets/cof-5/provenance.json)
+
+For a custom pair, give the chat the ZIP and your monomers. It contains the drawing engine, catalog, example inputs and ready-to-open graphics. The quick drawing command runs inside Python. For public inputs, its optional hosted mode works with the Python standard library. [Download the agent skill](https://github.com/zzhenglab/COFdraw/releases/download/agent-skill/cofdraw-skill.zip) · [Drawing commands](skills/cofdraw/SKILL.md)
+
+For a reviewed source drawing, try this with a local execution tool.
 
 > Use https://github.com/zzhenglab/COFdraw to draw the reviewed TpPa pore in Standard style. Return the SVG, PNG, editable chemical files and provenance JSON.
 
@@ -212,7 +222,7 @@ python skills/cofdraw/scripts/cofdraw_client.py --repo . --output outputs/librar
 python skills/cofdraw/scripts/cofdraw_client.py --repo . --output outputs/tppa source tppa-pore-v1 --style standard --size 1200
 ```
 
-On Windows the helper also accepts `--exe` with the path to the extracted desktop application. Agent hosts that install skills can load the entire `skills/cofdraw` directory. A browser-only agent can inspect the documentation, and a host with local execution can produce the files. [Installable skill](skills/cofdraw/SKILL.md) · [Agent workflows](skills/cofdraw/references/agent-workflows.md) · [Drawing API](skills/cofdraw/references/local-api.md) · [Science API](skills/cofdraw/references/science-api.md)
+On Windows the helper also accepts `--exe` with the path to the extracted desktop application. Agent hosts that install skills can load the entire `skills/cofdraw` directory. [Installable skill](skills/cofdraw/SKILL.md) · [Agent workflows](skills/cofdraw/references/agent-workflows.md) · [Drawing API](skills/cofdraw/references/local-api.md) · [Science API](skills/cofdraw/references/science-api.md)
 
 ## Citing COFdraw
 

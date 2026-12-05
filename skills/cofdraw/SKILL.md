@@ -5,9 +5,30 @@ description: Draw covalent organic frameworks from a name, COFex record, precurs
 
 # Draw with COFdraw
 
+## Start in an online chat
+
+For a generic example or a request for **COF-5**, a browsing chat can return the ready-made [pore PNG](https://raw.githubusercontent.com/zzhenglab/COFdraw/main/skills/cofdraw/assets/cof-5/drawing.png), [SVG](https://raw.githubusercontent.com/zzhenglab/COFdraw/main/skills/cofdraw/assets/cof-5/drawing.svg), [crystal view](https://raw.githubusercontent.com/zzhenglab/COFdraw/main/skills/cofdraw/assets/cof-5/crystal.png) and [CIF](https://raw.githubusercontent.com/zzhenglab/COFdraw/main/skills/cofdraw/assets/cof-5/model.cif) directly. Embed the PNG when the client displays remote images, and include an ordinary download link. Describe an existing export as a published example. The pore is a finite COFdraw construction from BDBA and HHTP. The CIF and its view use the CURATED-COFs periodic model 05001N2. [Inputs and provenance](https://raw.githubusercontent.com/zzhenglab/COFdraw/main/skills/cofdraw/assets/cof-5/provenance.json)
+
+For a **new drawing**, download and extract the [portable skill ZIP](https://github.com/zzhenglab/COFdraw/releases/download/agent-skill/cofdraw-skill.zip) if the session can fetch files. If only uploads reach the execution environment, the same link supplies the file to attach. The ZIP contains `cofdraw/SKILL.md`, the engine, its catalog and the COF-5 artifacts. It works without Git or GitHub code search.
+
+From the extracted `cofdraw` directory, run either command with Python 3.11+, RDKit and NumPy.
+
+```sh
+python scripts/draw.py --output result
+python scripts/draw.py --pair references/tfb-pa.json --style standard --output imine-result
+```
+
+The first command rebuilds COF-5 from the supplied precursor SMILES. For a custom pair, edit a copy of the input JSON, select an appropriate linkage and template, and run the second command with that file. Each run writes to a new directory. Return `drawing.svg`, the requested chemical files in `artifacts.json` and `drawing.png` when available. Local PNG export uses resvg-py or CairoSVG. The included COF-5 PNG opens without either dependency.
+
+For **public precursor inputs** in a session with outbound HTTPS, only two small files are needed. Fetch the [standalone client](https://raw.githubusercontent.com/zzhenglab/COFdraw/main/skills/cofdraw/scripts/draw.py) and [COF-5 precursor JSON](https://raw.githubusercontent.com/zzhenglab/COFdraw/main/skills/cofdraw/assets/cof-5/precursors.json), then run `python draw.py --hosted --pair precursors.json --output hosted-result`. Substitute another pair JSON for a different design. This uses Python's standard library and sends the pair to the public COFdraw Studio. It keeps an in-memory session cookie through the export downloads. Attach the downloaded files to the conversation. Other clients receive a 404 for session-specific export URLs. Keep unpublished inputs in the local workflow unless the user chooses the hosted service.
+
+For a requested material outside the published examples, use the matching precursors or a registered source recipe. If a chat can only browse, it can share an existing matching figure or the input needed for a fresh run. A finite pore drawing and a periodic CIF have separate provenance. Attach a CIF only for a corresponding model.
+
 For **editing in ChemDraw**, deliver the molecular drawing as CDXML. For **publication artwork**, deliver the SVG or PNG of the same drawing and extent. COFdraw generates these files headlessly. For the export checks, continuation points and a runnable example, see [Editable drawings for ChemDraw](references/chemdraw.md).
 
-## First drawing from a repository link
+## Use the full engine
+
+In the skill ZIP, `runtime/` is the source tree for the full helper. From the extracted `cofdraw` directory, install its dependencies with `python -m pip install ./runtime` and run `python scripts/cofdraw_client.py --repo runtime --output tppa-result source tppa-pore-v1 --style standard`. The other examples below use paths from a full repository checkout.
 
 Use an existing checkout of [zzhenglab/COFdraw](https://github.com/zzhenglab/COFdraw), or start in an empty working directory and run these commands.
 
@@ -69,4 +90,4 @@ python skills/cofdraw/scripts/cofdraw_client.py --repo . --output outputs/three-
 
 Return the generated SVG or PNG, the requested editable formats listed in `artifacts.json`, and the JSON recording the recipe and audit. Inspect the rendered image when possible. Report geometry warnings, continuation points and any omitted export the caller requested. For a custom pair, describe the net as a design choice. Preserve the recorded DOI and coordinate qualifications for a source drawing. For exchange, use the returned compact COFex and retain the full record when the construction or linkage matters.
 
-For style controls, geometry editing, COFex ambiguity, spatial projections and source reconstruction, use the [drawing decisions](references/drawing-decisions.md) and [local API](references/local-api.md). For information queries, conversation context or an explicitly requested provider-assisted plan, use [agent workflows](references/agent-workflows.md). A host with read-only web access can return the exact local command and its inputs for an execution-capable agent.
+For style controls, geometry editing, COFex ambiguity, spatial projections and source reconstruction, use the [drawing decisions](references/drawing-decisions.md) and [local API](references/local-api.md). For information queries, conversation context or an explicitly requested provider-assisted plan, use [agent workflows](references/agent-workflows.md).

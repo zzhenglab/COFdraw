@@ -12,5 +12,7 @@ data/raspa/* -text
 # Preserve hash-bound crystallographic data, including source CIF formatting.
 data/crystal-models/**/*.cif -text -whitespace
 data/crystal-models/*.cif -text -whitespace
+# Preserve the downloadable example and its cross-platform provenance hashes.
+skills/cofdraw/assets/cof-5/* -text -whitespace
 *.png binary
 *.ico binary

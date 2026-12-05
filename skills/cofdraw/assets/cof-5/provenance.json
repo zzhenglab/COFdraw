@@ -1,0 +1,81 @@
+{
+  "material": "COF-5",
+  "publication": {
+    "authors": "A. P. Côté et al.",
+    "title": "Porous, Crystalline, Covalent Organic Frameworks",
+    "doi": "https://doi.org/10.1126/science.1120411"
+  },
+  "drawing": {
+    "input": "precursors.json",
+    "method": "COFdraw assembled alternating BDBA and HHTP fragments with cyclic boronate ester junctions in the hcb_3_2 template. Each wavy bond marks continuation beyond the finite drawing.",
+    "style": "ring_fill",
+    "seed": 42,
+    "size_px": 1200,
+    "atoms_including_continuation_sites": 204,
+    "bonds": 252,
+    "continuation_sites": 6,
+    "recipe_and_audit": "drawing.json",
+    "engine_revision": "bceadd089f22dc1855f0627823427af12b99bf87",
+    "software_version": "0.10.7",
+    "rebuild": "python scripts/draw.py --pair assets/cof-5/precursors.json --output result"
+  },
+  "crystal": {
+    "file": "model.cif",
+    "source": "CURATED-COFs",
+    "id": "05001N2",
+    "source_file": "https://raw.githubusercontent.com/danieleongari/CURATED-COFs/b3908d629b01f227fe564e67430c29f12243b750/cifs/05001N2.cif",
+    "source_index": "https://github.com/danieleongari/CURATED-COFs/blob/master/cof-frameworks.csv",
+    "database_publication": "https://doi.org/10.1021/acscentsci.9b00619",
+    "upstream_history": "CURATED-COFs lists Tong v2 entry 053 and replication twice along c.",
+    "scope": "Unmodified published database coordinate model of COF-5 in an explicit P1 cell. The original paper reports an eclipsed layered structure. The periodic coordinates are sourced independently of the drawn finite pore.",
+    "license": "CIF-LICENSE.txt",
+    "cell_lengths_angstrom": [
+      29.701,
+      29.701,
+      6.9204
+    ],
+    "cell_angles_degrees": [
+      90,
+      90,
+      120
+    ],
+    "sites_per_supplied_cell": {
+      "B": 12,
+      "C": 108,
+      "H": 48,
+      "O": 24
+    }
+  },
+  "crystal_view": {
+    "file": "crystal.png",
+    "renderer": "COFdraw Studio",
+    "representation": "space filling",
+    "color_treatment": "boron_oxygen",
+    "finish": "studio",
+    "repeats": [
+      2,
+      2,
+      2
+    ],
+    "displayed_sites": 1536,
+    "perspective": 35,
+    "depth_fading": 27,
+    "theta_radians": -0.12,
+    "phi_radians": 0.63,
+    "zoom": 1.03,
+    "hydrogens": true,
+    "guides": false
+  },
+  "sha256": {
+    "CIF-LICENSE.txt": "4d92cd8247a2e7a6148f95474bc0f1ab7ab1d363233882d40d7ee31f22aac187",
+    "crystal.png": "c7a66230f3941a4e3a67514456f113979f131c5c799e10555508b330dcfbf538",
+    "drawing.cdxml": "5e36e0cf28ca128e60fd78e32ca5ab1a6c51cf87a1cf12eaf69abc9069b26a4f",
+    "drawing.json": "23ff09271ee413f9b1e807cc3bb891396faa5a7678f0a4b9bbad13ff1443ae78",
+    "drawing.mol": "b9adbf62e10d60b6fce818b21639f10cda7d683b52c109b0627f7591fa35530d",
+    "drawing.png": "87ee10f5f7d3abe9a2855c965efe62b00307241cb2002a5d6579180c458a51bd",
+    "drawing.sdf": "fb9d9a83c8aed8c4bbf035c5d3df63c24b31fb01ce1afa4e68d79b1209f52e59",
+    "drawing.svg": "05da6c0e8363beb20804da3086d291a9bb7ed482564621946550b5c28d66a633",
+    "model.cif": "09413dae70e1afbfea561cd68ca95e05bca403bd2e58affa3d2005573e2e7cce",
+    "precursors.json": "7ce923094ef3cfb8c0b04774585f77e6601c2bee46f7c03ff1f8748f445a4caf"
+  }
+}
