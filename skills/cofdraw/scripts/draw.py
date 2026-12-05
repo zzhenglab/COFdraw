@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import sys
 import tempfile
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.request import build_opener, HTTPCookieProcessor, Request
 
 
@@ -66,7 +66,7 @@ def draw_locally(pair, output, style, size, seed):
     return [*formats, "json"]
 
 
-def draw_hosted(pair, output, style, size, seed):
+def hosted_session():
     # Exports on the public Studio belong to the requesting browser session.
     client = build_opener(HTTPCookieProcessor(CookieJar()))
 
@@ -78,6 +78,11 @@ def draw_hosted(pair, output, style, size, seed):
             return response.read()
 
     fetch("/")
+    return fetch
+
+
+def draw_hosted(pair, output, style, size, seed, *, fetch=None):
+    fetch = fetch or hosted_session()
     prepared = json.loads(fetch("/api/drawing/prepare", pair))
     result = json.loads(fetch("/api/drawing/render", dict(recipe=prepared["recipe"], style_id=style,
                                                            style_seed=seed, size=size)))
@@ -94,6 +99,50 @@ def draw_hosted(pair, output, style, size, seed):
     return list(downloads)
 
 
+def save_periodic(fetch, recipe, output):
+    """Use the Studio's model-selection rules and preserve its actual coordinate source."""
+    result = json.loads(fetch("/api/drawing/science/build-periodic", {"recipe": recipe}))
+    if result.get("available") is False:
+        write_json(output / "periodic.json", {"available": False, "reason": result["reason"]})
+        return False
+    report_id = result["report_id"]
+    path = result["downloads"]["cif"]
+    if len(report_id) != 32 or any(c not in "0123456789abcdef" for c in report_id) or path != f"/api/drawing/exports/{report_id}/cif":
+        raise ValueError("Unexpected periodic CIF export.")
+    cif = fetch(path)
+    if not cif.lstrip().startswith(b"data_") or b"_atom_site_fract_x" not in cif:
+        raise ValueError("The periodic export did not contain fractional coordinates.")
+    (output / "periodic.cif").write_bytes(cif)
+    structure = result["structure"]
+    write_json(output / "periodic.json", {
+        "available": True, "engine_version": result["engine_version"], "scope": result["scope"],
+        "coordinate_source": structure["provenance"], "cell_vectors_angstrom": structure["cell"],
+        "atom_count": len(structure["atoms"]), "cell_validation": result.get("cell_validation"),
+        "warnings": result.get("warnings", []), "sha256": hashlib.sha256(cif).hexdigest(),
+    })
+    return True
+
+
+def local_periodic(recipe, output):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from cof_vision.drawing_api import create_drawing_router
+
+    data = SKILL / "runtime" / "data"
+    if not data.is_dir():
+        data = SKILL.parent.parent / "data"
+    with tempfile.TemporaryDirectory() as reports:
+        app = FastAPI()
+        app.include_router(create_drawing_router(data, output_root=Path(reports)))
+        with TestClient(app) as studio:
+            def fetch(path, body=None):
+                reply = studio.get(path) if body is None else studio.post(path, json=body)
+                if reply.is_error:
+                    raise ValueError(f"Periodic model request returned HTTP {reply.status_code}: {reply.text[:400]}")
+                return reply.content
+            return save_periodic(fetch, recipe, output)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pair", type=Path, default=EXAMPLE, help="Precursor request JSON (default: COF-5)")
@@ -102,6 +151,7 @@ def main():
     parser.add_argument("--size", type=int, default=1200, metavar="500..2400")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--hosted", action="store_true", help="Send this precursor request to the public COFdraw Studio")
+    parser.add_argument("--periodic", action="store_true", help="Also export a corresponding periodic CIF and its model assumptions")
     args = parser.parse_args()
     if not 500 <= args.size <= 2400 or not 0 <= args.seed <= 2147483647:
         parser.error("Use a size of 500–2400 and a nonnegative 32-bit seed.")
@@ -121,24 +171,40 @@ def main():
         with tempfile.TemporaryDirectory(dir=args.output.parent) as tmp:
             stage = Path(tmp) / "figure"
             stage.mkdir()
-            draw = draw_hosted if args.hosted else draw_locally
-            formats = draw(pair, stage, args.style, args.size, args.seed)
+            session = hosted_session() if args.hosted else None
+            formats = (draw_hosted(pair, stage, args.style, args.size, args.seed, fetch=session) if args.hosted
+                       else draw_locally(pair, stage, args.style, args.size, args.seed))
+            files = [stage / f"drawing.{ext}" for ext in formats]
+            cell_ready = True
+            if args.periodic:
+                recipe = json.loads((stage / "drawing.json").read_bytes())["recipe"]
+                try:
+                    cell_ready = (save_periodic(session, recipe, stage) if args.hosted else local_periodic(recipe, stage))
+                except (OSError, ImportError, ValueError, KeyError, RuntimeError) as error:
+                    cell_ready = False
+                    write_json(stage / "periodic.json", {"available": False, "reason": str(error)})
+                files.append(stage / "periodic.json")
+                if cell_ready:
+                    files.append(stage / "periodic.cif")
+                else:
+                    (stage / "periodic.cif").unlink(missing_ok=True)
+                    print("Periodic model unavailable: " + json.loads((stage / "periodic.json").read_bytes())["reason"], file=sys.stderr)
             records = []
-            for ext in formats:
-                path = stage / f"drawing.{ext}"
+            for path in files:
                 data = path.read_bytes()
                 records.append(dict(file=path.name, bytes=len(data), sha256=hashlib.sha256(data).hexdigest()))
             write_json(stage / "artifacts.json", records)
             stage.rename(args.output)
         print("Saved " + ", ".join(row["file"] for row in records) + " to " + str(args.output))
+        return 0 if cell_ready else 2
     except HTTPError as error:
         parser.exit(1, f"Public Studio returned HTTP {error.code}: {error.read(400).decode('utf-8', 'replace')}\n")
     except ModuleNotFoundError as error:
         parser.exit(1, f"Missing local module {error.name}. Use the portable ZIP with RDKit and NumPy, "
                     "open the supplied COF-5 files, or select --hosted for public inputs.\n")
-    except (OSError, ValueError, TypeError, KeyError, RuntimeError, URLError) as error:
+    except (OSError, ValueError, TypeError, KeyError, RuntimeError) as error:
         parser.exit(1, f"Drawing could not be completed: {error}\n")
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

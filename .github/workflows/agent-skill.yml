@@ -35,11 +35,12 @@ jobs:
         run: |
           python scripts/package_cofdraw_skill.py --output dist/cofdraw-skill.zip
           python -m zipfile -e dist/cofdraw-skill.zip "$RUNNER_TEMP/skill-upload"
-          python -m pip install "rdkit>=2024.3" "numpy>=1.26" "resvg-py>=0.5"
+          python -m pip install "rdkit>=2024.3" "numpy>=1.26" "resvg-py>=0.5" "fastapi>=0.115" "pydantic>=2.9" "httpx>=0.27"
           cd "$RUNNER_TEMP/skill-upload/cofdraw"
-          python -I scripts/draw.py --output cof5
+          python -I scripts/draw.py --periodic --output cof5
           python -I scripts/draw.py --pair references/tfb-pa.json --output imine
           python -c "import json; from pathlib import Path; assert all((Path(p)/'drawing.png').read_bytes().startswith(b'\x89PNG') for p in ('cof5','imine')); assert json.loads(Path('cof5/drawing.json').read_bytes())['audit']['atoms'] == 204"
+          python -c "import json; from pathlib import Path; r=json.loads(Path('cof5/periodic.json').read_bytes()); assert r['available'] and r['atom_count'] == 96 and r['cell_validation']['short_contacts'] == 0"
       - uses: actions/upload-artifact@v4
         with:
           name: cofdraw-agent-skill

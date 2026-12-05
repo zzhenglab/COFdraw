@@ -4,6 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import importlib.util
 import json
 from pathlib import Path
+import sys
 import threading
 
 import pytest
@@ -20,6 +21,7 @@ spec.loader.exec_module(draw)
 
 def test_published_cof5_matches_its_inputs_and_the_independent_crystal(tmp_path):
     provenance = json.loads((EXAMPLE / "provenance.json").read_bytes())
+    assert set(provenance["sha256"]) == {f.name for f in EXAMPLE.iterdir() if f.name != "provenance.json"}
     for name, digest in provenance["sha256"].items():
         assert hashlib.sha256((EXAMPLE / name).read_bytes()).hexdigest() == digest
     cif = import_cif((EXAMPLE / "model.cif").read_text(encoding="utf-8"))
@@ -36,6 +38,33 @@ def test_published_cof5_matches_its_inputs_and_the_independent_crystal(tmp_path)
             if atom.GetSymbol() == "B":
                 assert sum(a.GetSymbol() == "O" for a in atom.GetNeighbors()) == 2
         assert (folder / "drawing.png").read_bytes().startswith(b"\x89PNG")
+    recipe = json.loads((tmp_path / "drawing.json").read_bytes())["recipe"]
+    assert draw.local_periodic(recipe, tmp_path)
+    for cell, report_name in ((EXAMPLE / "built-aa.cif", "built-aa.json"), (tmp_path / "periodic.cif", "periodic.json")):
+        data = cell.read_bytes()
+        report = json.loads((cell.parent / report_name).read_bytes())
+        assert hashlib.sha256(data).hexdigest() == report["sha256"]
+        generated_atoms = [site["element"] for site in import_cif(data.decode())["atoms"]]
+        assert {el: generated_atoms.count(el) for el in set(generated_atoms)} == {"B": 6, "C": 54, "H": 24, "O": 12}
+        assert report["coordinate_source"]["kind"] == "cofdraw_periodic_starting_model"
+        assert report["coordinate_source"]["spacing_angstrom"] == pytest.approx(3.4)
+        checks = report["cell_validation"]
+        assert (checks["periodic_rank"], checks["expected_atom_edges_verified"], checks["short_contacts"]) == (2, 114, 0)
+
+
+def test_finite_only_design_keeps_its_graph_and_explains_missing_cif(tmp_path, monkeypatch):
+    pair = json.loads((SKILL / "references" / "tfb-pa.json").read_bytes())
+    pair.update(template_id="alternating_hexagon", instances=6)
+    request, output = tmp_path / "pair.json", tmp_path / "result"
+    draw.write_json(request, pair)
+    monkeypatch.setattr(sys, "argv", ["draw.py", "--pair", str(request), "--periodic", "--output", str(output)])
+    assert draw.main() == 2
+    assert (output / "drawing.png").read_bytes().startswith(b"\x89PNG")
+    assert not (output / "periodic.cif").exists()
+    report = json.loads((output / "periodic.json").read_bytes())
+    assert report["available"] is False and "periodic cell" in report["reason"]
+    files = {item["file"] for item in json.loads((output / "artifacts.json").read_bytes())}
+    assert "periodic.json" in files and "periodic.cif" not in files
 
 
 def test_an_incompatible_pair_never_returns_the_saved_example(tmp_path):

@@ -66,7 +66,46 @@
     "hydrogens": true,
     "guides": false
   },
+  "generated_crystal": {
+    "file": "built-aa.cif",
+    "model_and_bond_checks": "built-aa.json",
+    "input": "precursors.json",
+    "method": "COFdraw fitted the reacted BDBA and HHTP fragments to a periodic honeycomb net and verified the intended bonds.",
+    "scope": "Unrelaxed periodic starting model of the selected precursor chemistry and planar connectivity. AA layer spacing is a model parameter.",
+    "stacking": "AA",
+    "chosen_layer_spacing_angstrom": 3.4,
+    "computed_sites_per_cell": 96,
+    "periodic_rank": 2,
+    "verified_bonds": 114,
+    "short_contacts": 0,
+    "software_version": "0.10.7",
+    "rebuild": "python scripts/draw.py --periodic --output result"
+  },
+  "generated_crystal_view": {
+    "file": "built-aa.png",
+    "coordinate_file": "built-aa.cif",
+    "renderer": "COFdraw Studio",
+    "representation": "ball and stick",
+    "color_treatment": "boron_oxygen",
+    "finish": "studio",
+    "repeats": [
+      2,
+      2,
+      4
+    ],
+    "sites_in_repeated_cells": 1536,
+    "hydrogens": false,
+    "guides": false,
+    "perspective": 35,
+    "depth_fading": 41,
+    "theta_radians": 0.1,
+    "phi_radians": -0.43,
+    "zoom": 1.04
+  },
   "sha256": {
+    "built-aa.cif": "773258a40853e97a641367fd1f0d44f116aadc9152540b3fc2ef9aba736a0d83",
+    "built-aa.json": "28122533aacc81e0f5114945aba566a9b59972b97fe6e5df1d62de8a0596a9d7",
+    "built-aa.png": "f1eccfd26cb6fbf27cff0004b784b2c31ee62301a9c0de443c0361fdeb34f313",
     "CIF-LICENSE.txt": "4d92cd8247a2e7a6148f95474bc0f1ab7ab1d363233882d40d7ee31f22aac187",
     "crystal.png": "c7a66230f3941a4e3a67514456f113979f131c5c799e10555508b330dcfbf538",
     "drawing.cdxml": "5e36e0cf28ca128e60fd78e32ca5ab1a6c51cf87a1cf12eaf69abc9069b26a4f",

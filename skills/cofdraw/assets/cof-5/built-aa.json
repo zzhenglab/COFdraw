@@ -1,0 +1,1202 @@
+{
+  "available": true,
+  "engine_version": "0.10.7",
+  "scope": "Unrelaxed periodic starting model of the selected precursor chemistry and planar connectivity. AA layer spacing is a model parameter.",
+  "coordinate_source": {
+    "kind": "cofdraw_periodic_starting_model",
+    "template": "hcb_3_2",
+    "linkage": "boronate_ester",
+    "network_dimension": 2,
+    "precursors": [
+      "OB(O)c1ccc(B(O)O)cc1",
+      "Oc1cc2c3cc(O)c(O)cc3c3cc(O)c(O)cc3c2cc1O"
+    ],
+    "geometry_method": "Reacted fragments fitted to the chosen periodic connection graph",
+    "fragment_geometry": "rigid",
+    "corrugated_layer": false,
+    "preserves_drawing_coordinates": false,
+    "stacking": "AA",
+    "spacing_angstrom": 3.4,
+    "phenyl_tilt_degrees": null,
+    "tilted_phenyl_ring_count": 0,
+    "qualification": "Unrelaxed periodic starting model with explicit hydrogens and chosen layer spacing."
+  },
+  "cell_vectors_angstrom": [
+    [
+      25.835055515751982,
+      14.915876256548339,
+      0.0
+    ],
+    [
+      1.858383611753419e-14,
+      29.83175251309663,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      3.4
+    ]
+  ],
+  "atom_count": 96,
+  "cell_validation": {
+    "periodic_bonds": [
+      {
+        "a": 0,
+        "b": 1,
+        "translation": [
+          -1,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 1,
+        "b": 2,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 2,
+        "b": 3,
+        "translation": [
+          0,
+          1,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 3,
+        "b": 4,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 4,
+        "b": 5,
+        "translation": [
+          1,
+          -1,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 5,
+        "b": 6,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 6,
+        "b": 7,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 7,
+        "b": 8,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 8,
+        "b": 9,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 9,
+        "b": 10,
+        "translation": [
+          0,
+          1,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 10,
+        "b": 11,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 11,
+        "b": 12,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 12,
+        "b": 13,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 13,
+        "b": 14,
+        "translation": [
+          -1,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 14,
+        "b": 15,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 15,
+        "b": 16,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 16,
+        "b": 17,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 15,
+        "b": 18,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 18,
+        "b": 19,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 19,
+        "b": 20,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 9,
+        "b": 21,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 21,
+        "b": 22,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 22,
+        "b": 23,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 2,
+        "b": 24,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 24,
+        "b": 25,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 25,
+        "b": 26,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 5,
+        "b": 0,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 11,
+        "b": 6,
+        "translation": [
+          0,
+          -1,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 17,
+        "b": 12,
+        "translation": [
+          1,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 26,
+        "b": 1,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 17,
+        "b": 4,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 23,
+        "b": 8,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 20,
+        "b": 14,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 0,
+        "b": 27,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 3,
+        "b": 28,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 7,
+        "b": 29,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 10,
+        "b": 30,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 13,
+        "b": 31,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 16,
+        "b": 32,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 33,
+        "b": 34,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 34,
+        "b": 35,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 35,
+        "b": 36,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 36,
+        "b": 37,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 37,
+        "b": 38,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 38,
+        "b": 39,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 39,
+        "b": 40,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 40,
+        "b": 41,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 41,
+        "b": 42,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 42,
+        "b": 43,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 43,
+        "b": 44,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 44,
+        "b": 45,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 45,
+        "b": 46,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 46,
+        "b": 47,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 47,
+        "b": 48,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 48,
+        "b": 49,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 49,
+        "b": 50,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 48,
+        "b": 51,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 51,
+        "b": 52,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 52,
+        "b": 53,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 42,
+        "b": 54,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 54,
+        "b": 55,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 55,
+        "b": 56,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 35,
+        "b": 57,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 57,
+        "b": 58,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 58,
+        "b": 59,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 38,
+        "b": 33,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 44,
+        "b": 39,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 50,
+        "b": 45,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 59,
+        "b": 34,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 50,
+        "b": 37,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 56,
+        "b": 41,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 53,
+        "b": 47,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 33,
+        "b": 60,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 36,
+        "b": 61,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 40,
+        "b": 62,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 43,
+        "b": 63,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 46,
+        "b": 64,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 49,
+        "b": 65,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 66,
+        "b": 67,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 67,
+        "b": 68,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 68,
+        "b": 69,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 69,
+        "b": 70,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 70,
+        "b": 71,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 71,
+        "b": 66,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 66,
+        "b": 72,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 67,
+        "b": 73,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 69,
+        "b": 74,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 70,
+        "b": 75,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 76,
+        "b": 77,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 77,
+        "b": 78,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 78,
+        "b": 79,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 79,
+        "b": 80,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 80,
+        "b": 81,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 81,
+        "b": 76,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 76,
+        "b": 82,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 77,
+        "b": 83,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 79,
+        "b": 84,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 80,
+        "b": 85,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 86,
+        "b": 87,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 87,
+        "b": 88,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 88,
+        "b": 89,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 89,
+        "b": 90,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 90,
+        "b": 91,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 91,
+        "b": 86,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.5
+      },
+      {
+        "a": 86,
+        "b": 92,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 87,
+        "b": 93,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 89,
+        "b": 94,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 90,
+        "b": 95,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1.0
+      },
+      {
+        "a": 22,
+        "b": 68,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1
+      },
+      {
+        "a": 25,
+        "b": 78,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1
+      },
+      {
+        "a": 19,
+        "b": 91,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1
+      },
+      {
+        "a": 71,
+        "b": 58,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1
+      },
+      {
+        "a": 81,
+        "b": 55,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1
+      },
+      {
+        "a": 88,
+        "b": 52,
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "order": 1
+      }
+    ],
+    "formal_charges": [],
+    "periodic_rank": 2,
+    "expected_atom_edges_verified": 114,
+    "short_contacts": 0,
+    "specified_double_bonds_verified": 0,
+    "junction_length_range_angstrom": [
+      1.4199999999999957,
+      1.4200000000000053
+    ],
+    "maximum_port_direction_error_degrees": 8.537736462515939e-07
+  },
+  "warnings": [
+    "Imported/proposed coordinates are not automatically relaxed or experimentally validated.",
+    "CIF/extended XYZ retain the lattice; plain XYZ readers may ignore the extended lattice header.",
+    "PDB is a coordinate interchange preview and does not encode framework bond orders."
+  ],
+  "sha256": "773258a40853e97a641367fd1f0d44f116aadc9152540b3fc2ef9aba736a0d83"
+}
