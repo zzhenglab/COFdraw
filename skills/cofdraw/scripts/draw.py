@@ -99,9 +99,8 @@ def draw_hosted(pair, output, style, size, seed, *, fetch=None):
     return list(downloads)
 
 
-def save_periodic(fetch, recipe, output):
+def save_periodic(result, read_cif, output):
     """Use the Studio's model-selection rules and preserve its actual coordinate source."""
-    result = json.loads(fetch("/api/drawing/science/build-periodic", {"recipe": recipe}))
     if result.get("available") is False:
         write_json(output / "periodic.json", {"available": False, "reason": result["reason"]})
         return False
@@ -109,7 +108,7 @@ def save_periodic(fetch, recipe, output):
     path = result["downloads"]["cif"]
     if len(report_id) != 32 or any(c not in "0123456789abcdef" for c in report_id) or path != f"/api/drawing/exports/{report_id}/cif":
         raise ValueError("Unexpected periodic CIF export.")
-    cif = fetch(path)
+    cif = read_cif(path)
     if not cif.lstrip().startswith(b"data_") or b"_atom_site_fract_x" not in cif:
         raise ValueError("The periodic export did not contain fractional coordinates.")
     (output / "periodic.cif").write_bytes(cif)
@@ -124,23 +123,29 @@ def save_periodic(fetch, recipe, output):
 
 
 def local_periodic(recipe, output):
-    from fastapi import FastAPI
-    from fastapi.testclient import TestClient
-    from cof_vision.drawing_api import create_drawing_router
+    from fastapi import HTTPException
+    from cof_vision.drawing_api import PeriodicFromDrawing, create_drawing_router
 
     data = SKILL / "runtime" / "data"
     if not data.is_dir():
         data = SKILL.parent.parent / "data"
     with tempfile.TemporaryDirectory() as reports:
-        app = FastAPI()
-        app.include_router(create_drawing_router(data, output_root=Path(reports)))
-        with TestClient(app) as studio:
-            def fetch(path, body=None):
-                reply = studio.get(path) if body is None else studio.post(path, json=body)
-                if reply.is_error:
-                    raise ValueError(f"Periodic model request returned HTTP {reply.status_code}: {reply.text[:400]}")
-                return reply.content
-            return save_periodic(fetch, recipe, output)
+        # Invoke the actual synchronous Studio handlers. Even loopback sockets can
+        # be disabled inside a chat's execution environment.
+        router = create_drawing_router(data, output_root=Path(reports))
+        handlers = {route.name: route.endpoint for route in router.routes
+                    if getattr(route, "name", None) in {"build_periodic", "artifact"}}
+
+        def read_cif(path):
+            _, report_id, extension = path.rsplit("/", 2)
+            return Path(handlers["artifact"](report_id, extension).path).read_bytes()
+
+        try:
+            reply = handlers["build_periodic"](PeriodicFromDrawing(recipe=recipe))
+            result = reply if isinstance(reply, dict) else json.loads(reply.body)
+            return save_periodic(result, read_cif, output)
+        except HTTPException as error:
+            raise ValueError(str(error.detail)) from error
 
 
 def main():
@@ -179,7 +184,11 @@ def main():
             if args.periodic:
                 recipe = json.loads((stage / "drawing.json").read_bytes())["recipe"]
                 try:
-                    cell_ready = (save_periodic(session, recipe, stage) if args.hosted else local_periodic(recipe, stage))
+                    if args.hosted:
+                        result = json.loads(session("/api/drawing/science/build-periodic", {"recipe": recipe}))
+                        cell_ready = save_periodic(result, session, stage)
+                    else:
+                        cell_ready = local_periodic(recipe, stage)
                 except (OSError, ImportError, ValueError, KeyError, RuntimeError) as error:
                     cell_ready = False
                     write_json(stage / "periodic.json", {"available": False, "reason": str(error)})

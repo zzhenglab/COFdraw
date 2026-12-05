@@ -35,7 +35,7 @@ jobs:
         run: |
           python scripts/package_cofdraw_skill.py --output dist/cofdraw-skill.zip
           python -m zipfile -e dist/cofdraw-skill.zip "$RUNNER_TEMP/skill-upload"
-          python -m pip install "rdkit>=2024.3" "numpy>=1.26" "resvg-py>=0.5" "fastapi>=0.115" "pydantic>=2.9" "httpx>=0.27"
+          python -m pip install "rdkit>=2024.3" "numpy>=1.26" "resvg-py>=0.5" "fastapi>=0.115" "pydantic>=2.9"
           cd "$RUNNER_TEMP/skill-upload/cofdraw"
           python -I scripts/draw.py --periodic --output cof5
           python -I scripts/draw.py --pair references/tfb-pa.json --output imine

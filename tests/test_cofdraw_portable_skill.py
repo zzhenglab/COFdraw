@@ -4,6 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import importlib.util
 import json
 from pathlib import Path
+import socket
 import sys
 import threading
 
@@ -19,7 +20,7 @@ draw = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(draw)
 
 
-def test_published_cof5_matches_its_inputs_and_the_independent_crystal(tmp_path):
+def test_published_cof5_matches_its_inputs_and_the_independent_crystal(tmp_path, monkeypatch):
     provenance = json.loads((EXAMPLE / "provenance.json").read_bytes())
     assert set(provenance["sha256"]) == {f.name for f in EXAMPLE.iterdir() if f.name != "provenance.json"}
     for name, digest in provenance["sha256"].items():
@@ -39,7 +40,13 @@ def test_published_cof5_matches_its_inputs_and_the_independent_crystal(tmp_path)
                 assert sum(a.GetSymbol() == "O" for a in atom.GetNeighbors()) == 2
         assert (folder / "drawing.png").read_bytes().startswith(b"\x89PNG")
     recipe = json.loads((tmp_path / "drawing.json").read_bytes())["recipe"]
-    assert draw.local_periodic(recipe, tmp_path)
+    def network_disabled(*args, **kwargs):
+        pytest.fail("The offline crystal builder attempted to use the network.")
+    with monkeypatch.context() as sealed:
+        sealed.setattr(socket, "getaddrinfo", network_disabled)
+        sealed.setattr(socket.socket, "connect", network_disabled)
+        sealed.setattr(socket.socket, "bind", network_disabled)
+        assert draw.local_periodic(recipe, tmp_path)
     for cell, report_name in ((EXAMPLE / "built-aa.cif", "built-aa.json"), (tmp_path / "periodic.cif", "periodic.json")):
         data = cell.read_bytes()
         report = json.loads((cell.parent / report_name).read_bytes())
