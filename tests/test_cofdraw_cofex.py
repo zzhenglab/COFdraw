@@ -125,6 +125,14 @@ def test_reference_precursor_colors_follow_record_order_and_group_composition(cl
         return {el.get('data-block') for el in ET.fromstring(svg).iter() if el.get('data-block')}
     base=post(client,endpoint,{})
     assert ownership(base['scheme_svg'])==ownership(base['projection_svg'])=={'A','B'}
+    partner = report['partner_junction']
+    assert (partner['label'], partner['degree']) == ('Quadrangular junction', 4)
+    assert ownership(partner['svg']) == {'A', 'B'}
+    assert partner['svg'] != report['chemical_junction_svg']
+    segment = report['framework_segment']
+    assert segment['window_sizes'] == [4] and 'pyrene' in segment['caption']
+    assert ownership(segment['svg']) == {'A','B'}
+    assert segment['svg'] not in (partner['svg'], report['chemical_junction_svg'])
     tilted=post(client,endpoint,{'tilt':15})
     assert tilted['scheme_svg']!=base['scheme_svg'] and ownership(tilted['scheme_svg'])=={'A','B'}
     graph=[[] for atom in structure['atoms']]

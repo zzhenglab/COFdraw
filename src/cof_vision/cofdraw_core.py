@@ -97,6 +97,45 @@ def _number(value, limit=10000):
     return float(value)
 
 
+def _check_monomer(mol):
+    if mol is None:
+        raise ValueError("This structure could not be read; check atom valences and bond orders")
+    if mol.GetNumAtoms() > 400 or len(Chem.GetMolFrags(mol)) != 1:
+        raise ValueError("A monomer must be one connected structure with at most 400 atoms")
+
+
+@lru_cache(maxsize=128)
+def precursor_depiction(smiles: str) -> dict:
+    """Size a scheme precursor by its bonded atom centers, including labeled atoms."""
+    mol = Chem.MolFromSmiles(smiles)
+    _check_monomer(mol)
+    compute_2d_coords(mol)
+    drawer = rdMolDraw2D.MolDraw2DSVG(-1, -1)
+    options = drawer.drawOptions()
+    options.useBWAtomPalette()
+    options.includeMetadata = False
+    options.scalingFactor = 16
+    # This compact precursor canvas needs a finer pen than the full-size framework SVG.
+    options.bondLineWidth = 1.1
+    # Preserve compact lettering where two printed atom symbols nearly coincide in 2D.
+    labeled = [atom.GetIdx() for atom in mol.GetAtoms()
+               if atom.GetAtomicNum() != 6 or atom.GetIsotope() or atom.GetFormalCharge()
+               or atom.GetAtomMapNum() or atom.GetNumRadicalElectrons()]
+    centers = mol.GetConformer().GetPositions()[labeled, :2]
+    i, j = np.triu_indices(len(centers), k=1)
+    if not len(i) or np.min(np.linalg.norm(centers[i] - centers[j], axis=1)) >= 0.35 * rdMolDraw2D.MeanBondLength(mol):
+        options.baseFontSize = 0.8
+    rdMolDraw2D.PrepareAndDrawMolecule(drawer, mol)
+    drawer.FinishDrawing()
+    lengths = [(drawer.GetDrawCoords(b.GetBeginAtomIdx()) - drawer.GetDrawCoords(b.GetEndAtomIdx())).Length()
+               for b in mol.GetBonds()]
+    # For a lone labeled atom use the nominal RDKit bond length at this pixel scale.
+    length = float(np.median(lengths)) if lengths else 1.5 * options.scalingFactor
+    if not math.isfinite(length) or min(drawer.Width(), drawer.Height(), length) <= 0:
+        raise ValueError("The precursor has no usable drawing dimensions")
+    return dict(svg=drawer.GetDrawingText(), width=drawer.Width(), height=drawer.Height(), bond_length=length)
+
+
 def normalize_monomer(*, smiles=None, molblock=None, graph=None, clean_layout=False) -> dict:
     if sum(x is not None for x in (smiles, molblock, graph)) != 1:
         raise ValueError("Supply one SMILES, MOL block or sketch graph")
@@ -152,10 +191,7 @@ def normalize_monomer(*, smiles=None, molblock=None, graph=None, clean_layout=Fa
             bond.SetStereo(Chem.BondStereo.values[int(row.get("stereo", 0))])
             bond.SetBondDir(Chem.BondDir.values[int(row.get("direction", 0))])
         Chem.SanitizeMol(mol)
-    if mol is None:
-        raise ValueError("This structure could not be read; check atom valences and bond orders")
-    if mol.GetNumAtoms() > 400 or len(Chem.GetMolFrags(mol)) != 1:
-        raise ValueError("A monomer must be one connected structure with at most 400 atoms")
+    _check_monomer(mol)
     if clean_layout or not mol.GetNumConformers():
         compute_2d_coords(mol)
     Chem.AssignStereochemistry(mol, cleanIt=False, force=True)

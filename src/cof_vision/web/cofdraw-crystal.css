@@ -8,7 +8,7 @@ body:has(.crystal-workspace:not([hidden])) { display:block; height:auto; overflo
 .crystal-workspace .dialog-header h2 { font:600 18px "Segoe UI",sans-serif }
 .crystal-workspace .science-workspace { display:grid; grid-template-columns:minmax(0,1fr) minmax(295px,30%); overflow:visible }
 .crystal-workspace .science-view { align-self:start; min-width:0; padding:14px 18px }
-.crystal-workspace .science-controls { border-left:1px solid #d3dfdb; max-height:calc(100dvh - 190px); overflow:auto; padding:12px 16px }
+.crystal-workspace .science-controls { border-left:1px solid #d3dfdb; max-height:none; overflow:auto; padding:12px 16px }
 .crystal-workspace #structure-canvas { height:clamp(320px,56vh,760px) }
 .crystal-workspace #render-panel { background:white; border:1px solid #d3dfdb; border-radius:7px; padding:10px 12px; margin-bottom:14px }
 #render-panel h3 { margin:0 0 8px; font-size:14px }
@@ -20,9 +20,17 @@ body:has(.crystal-workspace:not([hidden])) { display:block; height:auto; overflo
 .render-pore input[type=range] { width:100%; accent-color:#247b70 }
 #map-status,#render-panel details { grid-column:1/-1; font-size:11px; line-height:1.5; margin-top:5px }
 #map-status { color:#44645c }
+@media (min-width:761px) {
+  body:has(.crystal-workspace:not([hidden])) { display:flex; flex-direction:column; height:100dvh }
+  #science-dialog.crystal-workspace:not([hidden]) {
+    display:grid; flex:1; min-height:0; grid-template-rows:auto auto minmax(0,1fr);
+  }
+  .crystal-workspace .science-workspace { grid-template-rows:minmax(0,1fr) }
+  .crystal-workspace .science-view { align-self:stretch; overflow:auto }
+}
 @media(max-width:760px) {
   .crystal-workspace .science-workspace { grid-template-columns:minmax(0,1fr) }
-  .crystal-workspace .science-controls { max-height:none; border-left:0 }
+  .crystal-workspace .science-controls { overflow:visible; border-left:0 }
   .crystal-workspace #structure-canvas { height:330px }
 }
 

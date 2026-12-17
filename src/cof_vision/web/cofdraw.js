@@ -1225,7 +1225,7 @@ function hydrateSketch(result){
   sketchHydrating=true;try{sketcher.load(result.graph);}finally{sketchHydrating=false;}
   sketchResult=result;sketchTextPending=false;$("sketch-smiles").value=result.smiles;
   $("sketch-formula").textContent=result.formula;
-  sketchMessage(sketcher.hasStereo()?"Assigned stereo is retained. Move atoms here, or edit the stereospecific SMILES to change connectivity.":"Click an atom to extend a bond, or drag to connect atoms.");
+  sketchMessage(sketcher.hasStereo()?"Assigned stereo is retained. Move atoms here, or edit the stereospecific SMILES to change connectivity.":"Click to use the suggested angle. Drag to aim a bond or ring. Scroll to zoom.");
 }
 async function sketchRequest(payload){sketchBusy=true;sketchControls();try{const result=await api("monomer",payload);hydrateSketch(result);return result;}finally{sketchBusy=false;sketchControls();}}
 let sketchAssembly=false;
@@ -1239,7 +1239,7 @@ async function openSketch(block,libraryMonomer=null,assembly=false){
   $("sketch-use").textContent=libraryMonomer?`Use as building block ${block.toUpperCase()}`:"Use this building block";
   $("sketch-dialog").showModal();sketchResult=null;sketchTextPending=false;sketchHydrating=true;
   sketcher.clear();sketchHydrating=false;sketcher.setTool("bond","1");
-  sketchMessage("Draw a bond, import a MOL, or load SMILES.");
+  sketchMessage("Click to place a bond or ring. Drag to aim. Scroll to zoom.");
   $("sketch-smiles").value=libraryMonomer?libraryMonomer.smiles:$(`smiles-${block}`).value;
   $("sketch-formula").textContent="";
   try{if($("sketch-smiles").value.trim())await sketchRequest({smiles:$("sketch-smiles").value.trim()});}

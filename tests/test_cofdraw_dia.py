@@ -46,6 +46,27 @@ def assert_opposed_terephthalaldehyde_ends(structure, bonds, expected_linkers):
     assert count == expected_linkers
 
 
+def assert_connected_lon_segment(report):
+    from cof_vision.cofdraw_crystal_figures import circuit_viewer
+    from cof_vision.cofdraw_lon_figure import lon_cage_patch
+
+    assert 'two puckered six-junction rings' in report['framework_segment']['caption']
+    assert '<svg' in report['framework_segment']['svg']
+    patch = lon_cage_patch(report['structure'], report['crystal_details']['ring'])
+    assert len(set(patch['junctions'])) == 12 and len(set(patch['links'])) == 15
+    assert len({tuple(image) for _, image in patch['site_images']}) > 1
+    viewer = circuit_viewer(report['structure'], report['display_edges'], patch['site_images'])
+    graph = defaultdict(set)
+    for a, b in viewer['bonds']:
+        graph[a].add(b)
+        graph[b].add(a)
+    seen, frontier = {0}, {0}
+    while frontier:
+        frontier = {b for a in frontier for b in graph[a]} - seen
+        seen.update(frontier)
+    assert len(seen) == len(viewer['atoms'])
+
+
 @pytest.mark.parametrize("net,reverse,cells", [("dia", False, 1), ("lon", True, 2)])
 def test_two_distinct_tetrahedral_nodes_keep_si_formula_and_input_order(tmp_path, net, reverse, cells):
     silicon = TETRA_CHO.replace("ccc(C(", "ccc([Si](")
@@ -63,6 +84,9 @@ def test_two_distinct_tetrahedral_nodes_keep_si_formula_and_input_order(tmp_path
         assert Counter(a["element"] for a in structure["atoms"]) == {
             element: n*cells for element,n in {"C":53,"H":36,"N":4,"Si":1}.items()}
         assert model["cell_validation"]["cell_composition_verified"]
+        if net == 'lon':
+            assert_connected_lon_segment(model)
+            assert '>Si</text>' in model['framework_segment']['svg']
 
 
 @pytest.mark.parametrize("a,b,linkage,counts", [
@@ -140,4 +164,7 @@ def test_dia_and_lon_have_distinct_periodic_junction_graphs_for_same_custom_link
             assert imported["short_contact_count"]==0 and imported["dimensions"]==[3]
             assert _junction_sequence(imported["edges"],data["cell_validation"]["junction_sites"])==expected
             assert data["chemical_framework_svg"] and data["chemical_circuit_svg"]
+            if net == 'lon':
+                assert_connected_lon_segment(data)
+                assert '>F</text>' in data['framework_segment']['svg']
         assert structures["dia"]["cell"]!=structures["lon"]["cell"]

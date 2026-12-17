@@ -12,7 +12,7 @@ from rdkit import Chem
 from rdkit.Chem.Draw import rdMolDraw2D
 
 from .cofdraw_chemistry import design_signature
-from .cofdraw_depiction import SYMMETRIC_PORT_LINKAGES, compute_2d_coords, normalize_linkage_ports
+from .cofdraw_depiction import SYMMETRIC_PORT_LINKAGES, compute_2d_coords, normalize_linkage_ports, straight_linker_axes
 from .cofdraw_periodic_build import SINGLE_FACE_SHEET_TEMPLATES, _fit_blocks, _net, _rotate
 from .cofdraw_periodic_options import validated_design
 from .depiction_rings import symmetric_depiction_rings
@@ -56,6 +56,12 @@ def _classification(recipe, source_rule=None, source_sha256=None):
     assembly = recipe.get('assembly')
     if not assembly:
         template = (recipe.get('selected_template') or {}).get('id')
+        if template in ('branched_4_3', 'alternating_hexagon'):
+            from .cofdraw_net_patch import junction_options
+            if junction_options(recipe):
+                return template
+            if template == 'branched_4_3':
+                raise ValueError('The bor design requires tetrahedral and triangular nodes.')
         if template in (*SHEET_TEMPLATES, 'chain_2_2','kgm_4_2',*BRANCHED):
             return template
         raise ValueError('This local ring has no declared rule for sharing edges with adjacent pores.')
@@ -225,8 +231,155 @@ def _chain(recipe, repeats):
     return mol, dict(atom_origin=audit['atom_origin'],blocks=count,pore_count=0)
 
 
+def _specified_stereo(mol):
+    return (any(a.GetChiralTag() != Chem.ChiralType.CHI_UNSPECIFIED for a in mol.GetAtoms())
+            or any(b.GetStereo() != Chem.BondStereo.STEREONONE for b in mol.GetBonds()))
+
+
+def _scaffold_axes(block):
+    """Outward directions at the reacted sites, independent of the dummy bond bends."""
+    anchors = []
+    for dummy, site in block['ports']:
+        inside = [a.GetIdx() for a in block['mol'].GetAtomWithIdx(site).GetNeighbors() if a.GetIdx() != dummy]
+        if len(inside) != 1:
+            return None
+        anchors.append(inside[0])
+    rays = block['xyz'][block['sites'], :2] - block['xyz'][anchors, :2]
+    lengths = np.linalg.norm(rays, axis=1)
+    return rays / lengths[:, None] if min(lengths) > 1e-8 else None
+
+
+def _with_port_directions(block, directions):
+    xyz = block['xyz'].copy()
+    sites = xyz[block['sites'], :2]
+    tips = [dummy for dummy, _ in block['ports']]
+    lengths = np.linalg.norm(xyz[tips, :2] - sites, axis=1)
+    xyz[tips, :2] = sites + lengths[:, None] * directions
+    return dict(block, xyz=xyz, directions=directions)
+
+
+def _fold_spacer_pendants(spacer):
+    """Reflect pendant groups about their attachment bond when they overhang the rod ends."""
+    mol = spacer['mol']
+    sites = spacer['sites']
+    xy = spacer['xyz'][:, :2].copy()
+    axis = xy[sites[1]] - xy[sites[0]]
+    axis /= np.linalg.norm(axis)
+    changed = False
+    for bond in mol.GetBonds():
+        if bond.IsInRing() or bond.GetBondType() != Chem.BondType.SINGLE:
+            continue
+        inside, outside = bond.GetBeginAtom(), bond.GetEndAtom()
+        if outside.IsInRing():
+            inside, outside = outside, inside
+        if not inside.IsInRing() or outside.IsInRing():
+            continue
+        start, end = inside.GetIdx(), outside.GetIdx()
+        cut = Chem.RWMol(mol)
+        cut.RemoveBond(start, end)
+        groups = Chem.GetMolFrags(cut, sanitizeFrags=False)
+        group = next(g for g in groups if end in g)
+        if len(group) < 3 or any(i in group for i in sites):
+            continue
+        points = xy[list(group)]
+        pivot = xy[start]
+        tangent = xy[end] - pivot
+        tangent /= np.linalg.norm(tangent)
+        local = points - pivot
+        reflected = pivot + 2 * np.outer(local @ tangent, tangent) - local
+        if max(abs(reflected @ axis)) + 1e-6 < max(abs(points @ axis)):
+            xy[list(group)] = reflected
+            changed = True
+    if changed:
+        xyz = spacer['xyz'].copy()
+        xyz[:, :2] = xy
+        return dict(spacer, xyz=xyz)
+    return None
+
+
+def _clear_sql_pose(components, state, pose):
+    from .cofdraw_layout import layout_diagnostics
+
+    # Check neighboring pores too. Very large monomers may only permit the
+    # single face under the drawing atom limit.
+    node, rod, _ = state
+    atoms = 9 * node['mol'].GetNumAtoms() + 12 * rod['mol'].GetNumAtoms() - 48
+    repeats = 2 if atoms <= MAX_ATOMS else 1
+    try:
+        mol, _ = _sheet(dict(components=components), 'sql_4_2', repeats, 'pores', placement=(pose, state))
+    except ValueError:
+        return False
+    origins = [dict(instance=atom.GetProp('instance')) for atom in mol.GetAtoms()]
+    checks = layout_diagnostics(mol, mol.GetConformer().GetPositions(), origins)
+    return not (checks['nonbonded_overlap_pairs'] or checks['nonincident_bond_crossings'])
+
+
+def _rectangular_sql_fit(components, blocks, ref, centers, edges, join_length, linkage):
+    """One translated pose for a rectangular node and two straight spacers per sql repeat."""
+    node, spacer, _ = blocks
+    if _specified_stereo(node['mol']) or _specified_stereo(spacer['mol']):
+        return None
+    arms, ends = _scaffold_axes(node), _scaffold_axes(spacer)
+    if arms is None or ends is None or not straight_linker_axes(spacer['xyz'][spacer['sites'], :2], ends):
+        return None
+    sites = node['xyz'][node['sites'], :2]
+    cyclic = np.argsort(np.arctan2(sites[:, 1], sites[:, 0]))
+    ordered = arms[cyclic]
+    if np.max(np.sum(ordered * np.roll(ordered, 2, axis=0), axis=1)) > -math.cos(math.radians(25)):
+        return None
+    # Four equivalent right-angle arms already admit quarter-turns. On a
+    # rectangular scaffold the two distinct arm pairs must keep their identity.
+    perpendicular = np.max(abs(np.sum(ordered * np.roll(ordered, 1, axis=0), axis=1))) < math.sin(math.radians(5))
+    radii = np.linalg.norm(sites, axis=1)
+    if perpendicular and max(radii) < 1.05 * min(radii):
+        return None
+    node = dict(node, aligned_sql=True)
+    imine = linkage in ('imine', 'alkyl_imine')
+
+    def clear_pose(state):
+        def turns(radial, outgoing):
+            return radial[:, 0] * outgoing[:, 1] - radial[:, 1] * outgoing[:, 0]
+
+        if imine:
+            senses = [turns(axis, block['directions']) for axis, block in zip((arms, ends, ends), state)]
+        for pose in _fit_blocks(state, ref, centers, edges, join_length):
+            # Both signs include the applied mirror. At an E-imine the
+            # two scaffold bonds lie on opposite sides of the double bond.
+            if imine and any(senses[a][i] * pose[4][a][1] * senses[b][j] * pose[4][b][1] <= 0
+                             for (a, b, _), (i, j) in zip(edges, pose[5])):
+                continue
+            if _clear_sql_pose(components, state, pose):
+                return pose, state
+        return None
+
+    if not imine:
+        return clear_pose([node, spacer, spacer])
+    # Opposing arms keep their turn, while adjacent pairs are mirror related.
+    # Prefer the alternate bends that put the C=N bonds closest to parallel.
+    signs = np.empty(4)
+    signs[cyclic] = [1, -1, 1, -1]
+    candidates = [_rotate(arms, sign * signs * math.pi / 3) for sign in (1, -1)]
+    candidates.sort(key=lambda d: np.linalg.eigvalsh(d.T @ d)[-1], reverse=True)
+    nodes = [_with_port_directions(node, directions) for directions in candidates]
+    fit = clear_pose([nodes[0], spacer, spacer])
+    if fit is not None:
+        return fit
+    # Bulky pendant groups can reach neighboring edges. Move a pendant only
+    # around its single attachment bond and try both E bends on each rod.
+    folded = _fold_spacer_pendants(spacer)
+    for rod in ([folded, spacer] if folded is not None else [spacer]):
+        outgoing = rod['directions']
+        reverse = _with_port_directions(rod, 2 * np.sum(ends * outgoing, axis=1)[:, None] * ends - outgoing)
+        for corner, left, right in product(nodes, (rod, reverse), (rod, reverse)):
+            if corner is nodes[0] and left is spacer and right is spacer:
+                continue
+            fit = clear_pose([corner, left, right])
+            if fit is not None:
+                return fit
+    return None
+
 @lru_cache(maxsize=64)
-def _fit_sheet(template,fragments,order,linkage=None,straight_only=False):
+def _fit_sheet(template,fragments,order,linkage=None,straight_only=False,planar_sql=False):
     # The placement is independent of drawing size and style. Reuse it in
     # the extent picker and the actual drawing, including unsuccessful fits.
     components = {key:dict(fragment_smiles=smiles,connectivity=count) for key,smiles,count in fragments}
@@ -234,6 +387,10 @@ def _fit_sheet(template,fragments,order,linkage=None,straight_only=False):
     blocks = {key:_planar_block(c, linkage, straight_only) for key,c in components.items()}
     poses = []
     cell_blocks = [blocks[k] for k in kinds]
+    if planar_sql:
+        aligned = _rectangular_sql_fit(components, cell_blocks, ref, centers, edges, 1.35 if order == 2 else 1.5, linkage)
+        if aligned is not None:
+            return aligned
     states = _self_states(cell_blocks[0]) if template == 'self_square' else [cell_blocks]
     if template == 'hcb_3_2':
         # The last three sites are edge midpoints around the first node.
@@ -262,23 +419,36 @@ def _sheet_placement(design,template):
     fragments = tuple((key,c['fragment_smiles'],c['connectivity']) for key,c in sorted(design['components'].items()))
     linkage = design.get('linkage') if template in SHEET_TEMPLATES else None
     order = design['connections'][0]['bond_order']
-    placement = _fit_sheet(template,fragments,order,linkage)
+    planar_sql = False
+    if template == 'sql_4_2':
+        from .cofdraw_chemistry import inspect_monomer
+        node = next(c for c in design['components'].values() if c['connectivity'] == 4)
+        if node.get('monomer_smiles') and node.get('role'):
+            shape = inspect_monomer(node['monomer_smiles'])
+            form = shape['site_shapes'].get(node['role'])
+            planar_sql = form == 'quadrangular' or (form is None and shape['attachment_directions'].get(node['role']) == 'square_planar')
+    placement = _fit_sheet(template,fragments,order,linkage,planar_sql=planar_sql)
     if placement is None and linkage in SYMMETRIC_PORT_LINKAGES:
         # Try the original node poses while retaining opposite sides on every straight spacer.
-        placement = _fit_sheet(template,fragments,order,linkage,straight_only=True)
+        placement = _fit_sheet(template,fragments,order,linkage,straight_only=True,planar_sql=planar_sql)
     if placement is None:
         raise SheetAlignmentError('The reactive sites do not align with this planar net. Choose a different connectivity to extend the drawing.')
     return placement
 
 
-def _sheet(design,template,repeats,extent_mode):
+def _sheet(design,template,repeats,extent_mode,*,placement=None):
     kinds, _, _, edges, faces, nodes = _sheet_layout(design,template,repeats,extent_mode)
-    pose,cell_blocks = _sheet_placement(design,template)
+    pose,cell_blocks = placement if placement is not None else _sheet_placement(design,template)
     counts = sum(cell_blocks[k]['mol'].GetNumAtoms() for _,_,k in nodes)
     face_edges = {frozenset((a,b)) for face in faces for a,b in zip(face,face[1:]+face[:1])}
     if (counts - 2*len(face_edges) if faces else counts) > MAX_ATOMS:
         raise ValueError('This repeat exceeds the 2,400-atom drawing limit. Choose a smaller extent.')
     _, lattice, fitted, angles, mirror, slots, *_ = pose
+    if cell_blocks[0].get('aligned_sql'):
+        # Put the opposite corners on a vertical diagonal for every crop.
+        dx, dy = lattice.sum(axis=0)
+        turn = math.pi / 2 - math.atan2(dy, dx)
+        lattice, fitted, angles = _rotate(lattice, turn), _rotate(fitted, turn), angles + turn
     fragments = {}
     for key in sorted(nodes):
         u,v,k = key
@@ -333,14 +503,15 @@ def sheet_face_geometry(components, linkage, connections, template):
         fragment = Chem.MolFromSmiles(component['fragment_smiles'])
         # Keep the existing stereochemistry-aware local drawing when a planar
         # reflection could change a specified stereocentre or bond depiction.
-        if (any(a.GetChiralTag() != Chem.ChiralType.CHI_UNSPECIFIED for a in fragment.GetAtoms())
-                or any(b.GetStereo() != Chem.BondStereo.STEREONONE for b in fragment.GetBonds())):
+        if _specified_stereo(fragment):
             return None
         ports = _ports(fragment)
         if len({site for _, site in ports.values()}) != len(ports):
             return None  # Endpoint identity alone cannot distinguish these ports.
     design = dict(components=components, linkage=linkage, connections=connections)
     try:
+        if template == 'sql_4_2' and not _sheet_placement(design, template)[1][0].get('aligned_sql'):
+            return None
         mol, summary = _sheet(design, template, 1, 'pores')
     except SheetAlignmentError:
         return None
@@ -387,6 +558,21 @@ def _estimate(recipe, template, n, extent_mode='pores'):
     return len(nodes)*counts[node] + sum(counts[k] for k in edge_types.values()) - 4*len(edge_types),len(faces)
 
 
+def _extent_design(recipe, source_rule, source_sha256):
+    if source_rule and source_rule.get('junction_only'):
+        # _classification has verified the registered illustration's digest.
+        # Redraw its known precursors while preserving the original source view.
+        from .cofdraw_chemistry import prepare_template
+        a, b = source_rule['precursor_components']
+        template = source_rule['template']
+        design = prepare_template(recipe['components'][a]['monomer_smiles'], recipe['components'][b]['monomer_smiles'],
+                                  source_rule['linkage'], a, b, SPATIAL[template]['instances'], template)
+        design['source_drawing_basis'] = dict(recipe_id=recipe['recipe_id'], recipe_sha256=source_sha256,
+                                              drawing_doi=(recipe.get('source') or {}).get('doi'), template=template)
+        return design
+    return validated_design(recipe, source_rule=source_rule, source_sha256=source_sha256)[0]
+
+
 def repeat_options(recipe, source_rule=None, source_sha256=None):
     """Offer connected extents that fit the current fragment geometry and atom budget."""
     label = 'Source drawing' if source_sha256 else ('One segment' if recipe.get('layout_kind')=='open_chain' else 'One pore')
@@ -396,7 +582,7 @@ def repeat_options(recipe, source_rule=None, source_sha256=None):
         template = _classification(recipe,source_rule,source_sha256)
         model = recipe
         if source_sha256:
-            model,_ = validated_design(recipe,source_rule=source_rule,source_sha256=source_sha256)
+            model = _extent_design(recipe, source_rule, source_sha256)
         if template in (*SHEET_TEMPLATES,'self_square'):
             _sheet_placement(model,template)
         chain = template in ('self_chain','chain_2_2')
@@ -422,18 +608,29 @@ def repeat_options(recipe, source_rule=None, source_sha256=None):
             options.update(template=template, available=len(options['extents'])>1,
                            scope='Connected apertures from one layer of the voided square grid.')
             return options
+        if template == 'alternating_hexagon' or template in LOCAL_FACES:
+            from .cofdraw_net_patch import junction_options
+            local = [item for item in junction_options(model) if item['atoms'] <= MAX_ATOMS]
+            options['extents'].extend(local)
+            if template == 'alternating_hexagon':
+                options['extents'][0]['label'] = 'Local ring'
+                options.update(template=template, available=bool(local), scope='Local connectivity. The periodic net is unassigned.')
+                return options
         if template in BRANCHED:
             noun='pore' if template in PLANAR or template in LOCAL_FACES else 'circuit'
             full_patch = recipe.get('layout_kind') == 'net_patch'
             options['extents'][0]['label'] = ('Molecular cage' if template == 'dia_4_2' else 'Molecular patch') if full_patch else 'One '+noun
             if template in SPATIAL or template == 'branched_4_3':
                 options['spatial'] = True
-                from .cofdraw_net_patch import junction_center
+                from .cofdraw_net_patch import junction_options
                 if full_patch:
                     options['extents'][0]['label'] = 'Framework projection'
-                if junction_center(model):
-                    options['extents'].append(dict(value='junction', repeats=1, extent_mode='junction',
-                                                   label='Tetrahedral junction', pores=0))
+                options['extents'].extend(item for item in junction_options(model) if item['atoms'] <= MAX_ATOMS)
+                if source_rule and source_rule.get('junction_only'):
+                    options['extents'][0]['label'] = 'Source projection'
+                    options.update(template=template, available=len(options['extents'])>1,
+                                   scope='Source projection and a junction drawn from its registered precursors.')
+                    return options
             for n in ((1,2,3) if full_patch else (2,3)):
                 atoms,_=_estimate(model,template,n)
                 if atoms<=MAX_ATOMS:
@@ -493,22 +690,27 @@ def repeat_options(recipe, source_rule=None, source_sha256=None):
 
 
 def repeat_patch(recipe,repeats,*,source_rule=None,source_sha256=None,extent_mode='pores'):
-    sizes={'pores':(2,3,4),'cells':(2,3,4),'triad':(3,),'star':(2,),'triangle':(1,),'hexagon':(1,),'circuit':(1,),'junction':(1,)}
+    sizes={'pores':(2,3,4),'cells':(2,3,4),'triad':(3,),'star':(2,),'triangle':(1,),'hexagon':(1,),'circuit':(1,),'junction':(1,),'junction_partner':(1,)}
     if repeats not in sizes.get(extent_mode,(1,) if extent_mode in MTF_VIEWS else ()):
         raise ValueError('Choose an extent available for this drawing.')
     template = _classification(recipe,source_rule,source_sha256)
+    if source_rule and source_rule.get('junction_only') and extent_mode not in ('junction', 'junction_partner'):
+        raise ValueError('Choose a junction for this source projection.')
     if extent_mode in MTF_VIEWS and template != 'mtf_4_3':
         raise ValueError('Choose an mtf sheet for this aperture view.')
     if ((extent_mode=='star' and template!='self_kagome') or (extent_mode in ('triangle','hexagon') and template!='kgm_4_2')):
         raise ValueError('Choose a Kagome design for this pore arrangement.')
-    if extent_mode == 'junction' and template not in SPATIAL and template != 'branched_4_3':
-        raise ValueError('Choose a spatial framework with a tetrahedral junction.')
+    junction = extent_mode in ('junction', 'junction_partner')
+    if template == 'alternating_hexagon' and not junction:
+        raise ValueError('Choose an available junction for this finite drawing.')
+    if junction and template not in (*SPATIAL, 'branched_4_3', *LOCAL_FACES, 'alternating_hexagon'):
+        raise ValueError('Choose an available junction of a spatial framework.')
     if extent_mode == 'circuit' and template not in SPATIAL:
         raise ValueError('Choose a spatial design for this circuit.')
     assembly = recipe.get('assembly') or {}
     design = recipe
     if not assembly:
-        design,_ = validated_design(recipe,source_rule=source_rule,source_sha256=source_sha256)
+        design = _extent_design(recipe, source_rule, source_sha256)
         if not source_sha256:
             for key,c in design['components'].items():
                 c['label'] = recipe['components'][key].get('label',key)
@@ -520,10 +722,16 @@ def repeat_patch(recipe,repeats,*,source_rule=None,source_sha256=None,extent_mod
         if _estimate(recipe,template,repeats)[0] > MAX_ATOMS:
             raise ValueError('This chain exceeds the 2,400-atom drawing limit.')
         mol,details = _chain(recipe,repeats)
-    elif extent_mode == 'junction':
-        from .cofdraw_net_patch import molecular_junction
-        mol, origins = molecular_junction(design)
-        details = {'atom_origin': origins, 'pore_count': 0}
+    elif extent_mode in ('junction', 'junction_partner'):
+        from .cofdraw_net_patch import junction_options, molecular_junction
+        choice = next((item for item in junction_options(design) if item['value'] == extent_mode), None)
+        if choice is None or choice['atoms'] > MAX_ATOMS:
+            raise ValueError('Choose an available junction of this spatial framework.')
+        mol, origins = molecular_junction(design, choice)
+        details = {'atom_origin': origins, 'pore_count': 0, 'center_component': choice['center_component'],
+                   'coordination': choice['coordination'], 'junction_label': choice['label']}
+        if mol.HasProp('junction_projection_note'):
+            details['projection_note'] = mol.GetProp('junction_projection_note')
     elif template in BRANCHED:
         from .cofdraw_branched import branch_patch
         if extent_mode in MTF_VIEWS:
@@ -587,8 +795,8 @@ def repeat_patch(recipe,repeats,*,source_rule=None,source_sha256=None,extent_mod
             raise ValueError('Every aminoaldehyde junction must join an aldehyde carbon to an amine nitrogen.')
     extent = (f'{repeats} chain segments' if template in ('self_chain','chain_2_2') else
               f'{repeats} × {repeats} cells' if extent_mode=='cells' else 'One '+extent_mode if extent_mode in ('triangle','hexagon','circuit') else f'{nfaces} connected pores')
-    if extent_mode == 'junction':
-        extent = 'Tetrahedral junction · four connected arms'
+    if extent_mode in ('junction', 'junction_partner'):
+        extent = f"{details['junction_label']} · {details['coordination']} connected arms"
     elif template in SPATIAL or template == 'branched_4_3':
         extent = 'One circuit' if nfaces == 1 else f'{nfaces} connected circuits'
     if extent_mode in MTF_VIEWS:
@@ -596,7 +804,10 @@ def repeat_patch(recipe,repeats,*,source_rule=None,source_sha256=None,extent_mod
     basis = design.get('source_drawing_basis')
     if basis:
         basis = {k:basis[k] for k in ('recipe_id','recipe_sha256','drawing_doi','template','orientation_assumption') if k in basis}
-        basis['assumption'] = 'The reviewed precursors and local pore determine the chemistry. Neighboring pores follow the selected 2D net.'
+        if source_rule and source_rule.get('junction_only'):
+            basis['assumption'] = 'The junction is redrawn from the recorded precursors of the source projection.'
+        else:
+            basis['assumption'] = 'The reviewed precursors and local pore determine the chemistry. Neighboring pores follow the selected 2D net.'
     summary = {**details,'extent':extent,'repeats':repeats,'template':template,'extent_mode':extent_mode,
                'pore_count':nfaces,'blocks':fragcount,'interblock_bonds':len(links),
                'atoms':mol.GetNumAtoms(),'continuation_sites':len(boundaries),'component_counts':dict(Counter(

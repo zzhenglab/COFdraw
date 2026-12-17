@@ -107,7 +107,9 @@ def site_shapes(mol):
         angles=np.sort(np.arctan2(rays[:,1],rays[:,0]))
         gaps=np.degrees(np.diff(np.r_[angles,angles[0]+2*np.pi]))
         if len(hits)==2 and min(gaps)>144:shapes[role]='linear'
-        if len(hits)==3 and min(gaps)>88 and max(gaps)<147:shapes[role]='triangular'
+        if len(hits)==3:
+            if min(gaps)>88 and max(gaps)<147:shapes[role]='triangular'
+            elif min(gaps)>=75 and sorted(gaps)[1]<=105 and 165<=max(gaps)<=195:shapes[role]='t_shaped'
         if len(hits)==6 and min(gaps)>36 and max(gaps)<86:shapes[role]='hexagonal'
         if len(hits)==4 and min(gaps)>43 and max(gaps)<140:shapes[role]='quadrangular'
     if not alkyl_formyl and 'aryl_aldehyde' in shapes:
@@ -131,6 +133,13 @@ def prismatic_sites(mol,hits):
     return len(set(attachment))==6 and all(len(set(attachment)&b)==2 for b in blades)
 
 
+def component_shapes(components):
+    """Directions of the actual reactive groups on each precursor, in A/B order."""
+    from .cofdraw_chemistry import inspect_monomer
+    return [inspect_monomer(components[k]['monomer_smiles'])['site_shapes'].get(components[k]['role'])
+            for k in ('A', 'B')]
+
+
 def matches(template, shapes):
     if template.get('topology_label') and 'unresolved_alkyl' in shapes:
         return False
@@ -149,7 +158,9 @@ def net_preview(recipe, *, shells=None):
         return None
     if recipe.get('explicit_graph') or recipe.get('design_template_signature')!=design_signature(recipe):
         raise ValueError('Apply the modified connectivity before opening its topology in 3D.')
-    rule=SPATIAL.get(key,dict(code='bor',shapes=('tetrahedral','tritopic'),degrees=(4,3)))
+    rule=SPATIAL.get(key,dict(code='bor',shapes=('tetrahedral','triangular'),degrees=(4,3)))
+    if key == 'branched_4_3' and set(component_shapes(recipe['components'])) != set(rule['shapes']):
+        raise ValueError('The bor design requires tetrahedral and triangular nodes.')
     components=recipe['components']
     first=components['A']
     degree_a=first['connectivity']

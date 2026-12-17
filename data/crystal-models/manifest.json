@@ -233,6 +233,7 @@
       "generator": "Published powder-diffraction model, supporting CIF",
       "network_dimension": 3,
       "source_recipe_id": "cof-300-projection-v1",
+      "source_junction": {"precursor_components": ["ta", "tapm"], "template": "dia_4_2"},
       "description": "Fivefold interpenetrated diamond networks in the 2009 powder-diffraction model. The 2D drawing shows a source projection. Other COF-300 phases have different packing.",
       "source_recipe_sha256": "c7079f18cea936cbbba603e4ba877e88352224fa96780850d01cbc53da1acc59"
     }

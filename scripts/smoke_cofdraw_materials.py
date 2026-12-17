@@ -23,7 +23,7 @@ def main():
   from playwright.sync_api import sync_playwright
   with sync_playwright() as p:
    exe=next(x for x in [Path(r'C:\Program Files\Google\Chrome\Application\chrome.exe'),Path(r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe')] if x.is_file())
-   browser=p.chromium.launch(executable_path=str(exe),headless=True);page=browser.new_page(viewport={'width':1600,'height':1100},bypass_csp=True);page.set_default_timeout(30000)
+   browser=p.chromium.launch(executable_path=str(exe),headless=True);page=browser.new_page(viewport={'width':1600,'height':1100},locale='en-US',bypass_csp=True);page.set_default_timeout(30000)
    page.on('pageerror',lambda e:errors.append(str(e)))
    def quick_check():
     page.locator('[data-science-tab="model"]').click()
@@ -41,7 +41,10 @@ def main():
    download.value.save_as(out/'current-drawing.cif')
    assert 'COFdraw unrelaxed AA starting model' in (out/'current-drawing.cif').read_text('utf8')
    checks.append('Opening 3D & properties produces a downloadable matched CIF for the current drawing')
-   page.locator('#finite-view-options > summary').click()
+   assert page.locator('#science-inspect[open]').is_visible()
+   assert page.locator('#finite-view-options[open]').is_visible()
+   sidebar_gap = page.locator('.science-controls').evaluate('el => innerHeight - el.getBoundingClientRect().bottom')
+   assert abs(sidebar_gap) <= 1, sidebar_gap
    page.locator('#build-patch-3d').click()
    page.wait_for_function('window.COFdrawScience.finiteModel && !document.querySelector(".science-controls").classList.contains("science-busy")')
    quick_check();page.locator('#screen-current').click()

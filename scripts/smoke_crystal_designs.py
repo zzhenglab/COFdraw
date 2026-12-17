@@ -271,6 +271,9 @@ def main():
                 arrow=page.locator('.canvas-panel .scheme-toggle')
                 assert arrow.is_enabled()
                 if preset=='crystal:curated-07013N3':
+                    page.select_option('#extent-options','junction_partner')
+                    wait_for("COFdrawCrystalDesign.visible?.extent==='junction_partner'")
+                    assert 'Triangular junction' in page.locator('#drawing-summary').inner_text()
                     page.select_option('#extent-options','3')
                     wait_for("COFdrawCrystalDesign.visible?.count===3")
                     screenshot('COF-108-three-connected-circuits.png')

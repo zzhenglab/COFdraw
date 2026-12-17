@@ -4,7 +4,7 @@ from rdkit import Chem
 
 from cof_vision.cofdraw_chemistry import design_signature, inspect_monomer, prepare_template
 from cof_vision.cofdraw_cofex import parse_record, recipe_record
-from cof_vision.cofdraw_repeat import repeat_patch
+from cof_vision.cofdraw_repeat import repeat_options, repeat_patch
 from cof_vision.framework_drawing import ALKYL_VARIANTS, VERSION, TP, build_patch, linkage_fragment
 
 
@@ -34,6 +34,14 @@ def test_product_and_editable_net_from_monomers(aldehyde, donor, link, net, temp
     pattern=Chem.MolFromSmarts(product)
     assert initial.HasSubstructMatch(pattern) and extended.GetNumAtoms()>initial.GetNumAtoms()
     assert len(Chem.GetMolFrags(extended))==1 and extended.HasSubstructMatch(pattern)
+    if net in ('ctn', 'dia'):
+        from cof_vision.cofdraw_spatial import check_projection
+        choices = [option for option in repeat_options(recipe)['extents'] if 'center_component' in option]
+        assert len(choices) == (2 if net == 'ctn' else 1)
+        for choice in choices:
+            junction, _, _, summary, _ = repeat_patch(recipe, 1, extent_mode=choice['value'])
+            assert junction.HasSubstructMatch(pattern) and summary['pore_count'] == 0
+            check_projection(junction)
     if donor==CHDA:
         stereo=Chem.rdchem.ChiralType.CHI_UNSPECIFIED
         assert sum(atom.GetChiralTag()!=stereo for atom in initial.GetAtoms())==12

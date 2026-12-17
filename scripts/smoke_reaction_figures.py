@@ -1,11 +1,34 @@
 """Exercise scheme orientation, exports, inspector sizing and precursor changes through the UI."""
 import argparse
+from math import hypot
+import re
+from statistics import median
 import time
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
 from playwright.sync_api import sync_playwright
 
+
+
+def precursor_bond_length(svg):
+    """Measure full, unlabeled carbon bonds directly in the exported scheme coordinates."""
+    _, _, width, height = map(float, svg.get('viewBox').split())
+    scale = min(float(svg.get('width')) / width, float(svg.get('height')) / height)
+    paths = svg.findall('.//{*}path')
+    labels = {path.get('class') for path in paths if (path.get('class') or '').startswith('atom-')}
+    lengths = {}
+    for path in paths:
+        classes = (path.get('class') or '').split()
+        if not classes or not classes[0].startswith('bond-') or labels.intersection(classes):
+            continue
+        line = re.fullmatch(r'M\s*([\d.-]+),([\d.-]+)\s*L\s*([\d.-]+),([\d.-]+)', path.get('d', '').strip())
+        if line:
+            x1, y1, x2, y2 = map(float, line.groups())
+            # The shorter, inset stroke of an aromatic double bond is not a ring side.
+            lengths[classes[0]] = max(lengths.get(classes[0], 0), hypot(x2-x1, y2-y1))
+    assert len(lengths) >= 3, 'Test precursor requires at least three visible carbon bonds.'
+    return scale * median(lengths.values())
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
@@ -35,7 +58,10 @@ def main():
             out.value.save_as(target)
             if ext=='svg':
                 svg=ET.parse(target).getroot()
-                assert len([k for k in svg if k.get('data-part','').startswith('precursor-')])==feeds
+                precursors = [k for k in svg if k.get('data-part', '').startswith('precursor-')]
+                assert len(precursors) == feeds
+                lengths = [precursor_bond_length(precursor) for precursor in precursors]
+                assert max(lengths) <= min(lengths)*1.02, (name, lengths)
                 assert len(svg.findall("./*[@data-part='framework']"))==1
                 return float(svg.get('width')),float(svg.get('height'))
             assert target.read_bytes()[:8]==b'\x89PNG\r\n\x1a\n'

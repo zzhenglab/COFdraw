@@ -30,6 +30,80 @@ def test_editor_rejects_invalid_valence_and_unconnected_graph():
         normalize_monomer(graph=value)
 
 
+def test_scheme_precursor_bond_metric_matches_drawn_phenyl_rings(tmp_path):
+    import math
+    import re
+    from xml.etree import ElementTree
+
+    with TestClient(create_app(tmp_path)) as client:
+        url = "/api/drawing/precursor-depiction"
+        widths, lengths = [], []
+        for smiles in ("c1ccccc1", "c1ccc(-c2ccc(-c3ccccc3)cc2)cc1"):
+            response = client.post(url, json={"smiles": smiles})
+            assert response.status_code == 200
+            drawing = response.json()
+            svg = ElementTree.fromstring(drawing["svg"])
+            assert list(map(float, svg.get("viewBox").split())) == [0, 0, drawing["width"], drawing["height"]]
+            # The outer stroke of this ring bond runs between two unlabeled carbon centers.
+            bond = svg.find("{*}path[@class='bond-0 atom-0 atom-1']")
+            xy = list(map(float, re.findall(r"-?\d+(?:\.\d+)?", bond.get("d"))))
+            assert math.dist(xy[:2], xy[2:]) == pytest.approx(drawing["bond_length"], abs=0.15)
+            widths.append(drawing["width"])
+            lengths.append(drawing["bond_length"])
+        assert widths[1] > 2 * widths[0]
+        assert lengths[1] == pytest.approx(lengths[0], rel=0.07)
+        ion = client.post(url, json={"smiles": "[Na+]"}).json()
+        assert min(ion["width"], ion["height"], ion["bond_length"]) > 0
+        for smiles in ("", "C.C", "C" * 401):
+            assert client.post(url, json={"smiles": smiles}).status_code == 422
+
+
+def test_scheme_precursor_uses_legible_atom_labels_and_fine_bonds():
+    import re
+    from xml.etree import ElementTree
+
+    from cof_vision.cofdraw_core import precursor_depiction
+
+    drawing = precursor_depiction("Nc1ccc(C=O)cc1")
+    svg = ElementTree.fromstring(drawing["svg"])
+    unit = drawing["bond_length"]
+    bond = svg.find("{*}path[@class='bond-1 atom-1 atom-2']")
+    stroke = re.search(r"stroke-width:([\d.]+)px", bond.get("style"))
+    assert 0.035 < float(stroke[1]) / unit < 0.06
+
+    # Compare the visible NH₂ and O letter heights with one drawn bond.
+    for index in (0, 6):
+        heights = []
+        for glyph in svg.findall(f"{{*}}path[@class='atom-{index}']"):
+            ys = [float(n) for n in re.findall(r"-?[\d.]+", glyph.get("d"))[1::2]]
+            heights.append(max(ys) - min(ys))
+        assert 0.34 < max(heights) / unit < 0.45
+
+
+def test_scheme_precursor_keeps_crowded_phthalocyanine_nitrogens_separate():
+    import re
+    from xml.etree import ElementTree
+
+    from cof_vision.cofdraw_core import precursor_depiction
+
+    # The OH8PcCo core places two nonbonded nitrogens very close in the projection.
+    smiles = ("Oc1cc2c(cc1O)-c1nc3c4cc(O)c(O)cc4c4nc5[n]6->[Co+2]7"
+              "(<-[n]1c-2nc1c2cc(O)c(O)cc2c(nc6-c2cc(O)c(O)cc2-5)[n-]->71)<-[n-]34")
+    drawing = precursor_depiction(smiles)
+    svg = ElementTree.fromstring(drawing["svg"])
+    bounds = []
+    for i in (24, 47):
+        glyphs = svg.findall(f"{{*}}path[@class='atom-{i}']")
+        coords = [float(n) for glyph in glyphs for n in re.findall(r"-?[\d.]+", glyph.get("d"))]
+        bounds.append([(min(axis), max(axis)) for axis in (coords[::2], coords[1::2])])
+    # The gap may run horizontally or vertically depending on the depiction orientation.
+    gap = max(max(a[0] - b[1], b[0] - a[1]) for a, b in zip(*bounds))
+    assert gap > .01 * drawing["bond_length"]
+    bond = svg.find("{*}path[@class='bond-2 atom-2 atom-3']")
+    stroke = float(re.search(r"stroke-width:([\d.]+)px", bond.get("style"))[1])
+    assert .035 < stroke / drawing["bond_length"] < .06
+
+
 def test_editor_clean_and_mol_preserve_donor_direction_and_metal_charge():
     graph = {
         "atoms": [{"element": "N", "x": 0, "y": 0}, {"element": "Zn", "x": 5, "y": 1, "charge": 2}],

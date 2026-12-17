@@ -58,6 +58,16 @@ ROLE = {k: Chem.MolFromSmarts(v) for k, v in {
 }.items()}
 
 
+# He et al., Fig. 1A: TpbAm is 1,2,4,5-tetrakis(4-aminophenyl)benzene.
+# The mapped master substituted the similarly named triamine TAPB in this record.
+PUBLISHED_PRECURSORS = {
+    ("10.1039/d3ta05173k", "pyal-tpbam-cof"): (
+        "O=Cc1ccc(-c2cc(-c3ccc(C=O)cc3)c3ccc4c(-c5ccc(C=O)cc5)cc(-c5ccc(C=O)cc5)c5ccc2c3c54)cc1",
+        "Nc1ccc(-c2cc(-c3ccc(N)cc3)c(-c3ccc(N)cc3)cc2-c2ccc(N)cc2)cc1",
+    ),
+}
+
+
 def rows(path):
     with path.open(encoding="utf-8-sig", newline="") as stream:
         yield from csv.DictReader(stream)
@@ -76,6 +86,22 @@ def family_art(key):
     label, smiles = FAMILIES[key]
     svg, note = illustration(key, label, smiles)
     return {"name": label, "svg": svg, "illustration_note": note}
+
+
+def composition_points(evidence, fingerprints):
+    family_ids = sorted(FAMILIES)
+    points, vectors = [], []
+    for (family, ids), refs in sorted(evidence.items()):
+        points.append({"f": family, "ids": ids, "refs": sorted(refs)})
+        # Mean pooling is invariant to the order of the precursor list.
+        one_hot = np.array([2.0 * (family == k) for k in family_ids])
+        vectors.append(np.r_[np.mean([fingerprints[i] for i in ids], axis=0), one_hot])
+    with threadpool_limits(limits=1):
+        matrix = PCA(n_components=min(48,len(vectors)-1), random_state=42).fit_transform(np.asarray(vectors))
+        xy = TSNE(perplexity=min(30,len(points)-1), init="pca", learning_rate="auto", random_state=42).fit_transform(matrix)
+    for point, coords in zip(points, xy):
+        point["xy"] = [round(float(v), 3) for v in coords]
+    return points
 
 
 def main():
@@ -103,23 +129,14 @@ def main():
         count = int(row["bb_total"] or 0)
         if count < 1 or count > 4 or int(row["bb_mapped"] or 0) != count:
             continue
-        ids = [by_smiles.get(canonical(row[f"bb_{i}_smiles"])) for i in range(1, count+1)]
+        name = row["cof_name"].strip() or "Unnamed COF"
+        smiles = PUBLISHED_PRECURSORS.get((doi, name.casefold())) or [row[f"bb_{i}_smiles"] for i in range(1, count+1)]
+        ids = [by_smiles.get(canonical(s)) for s in smiles]
         if None in ids or len(set(ids)) != count:
             continue
-        evidence[family, tuple(sorted(ids))].add((row["cof_name"].strip() or "Unnamed COF", doi))
+        evidence[family, tuple(sorted(ids))].add((name, doi))
 
-    family_ids = sorted(FAMILIES)
-    points, vectors = [], []
-    for (family, ids), refs in sorted(evidence.items()):
-        points.append({"f": family, "ids": ids, "refs": sorted(refs)})
-        # Mean pooling is invariant to the order of the precursor list.
-        one_hot = np.array([2.0 * (family == k) for k in family_ids])
-        vectors.append(np.r_[np.mean([fingerprints[i] for i in ids], axis=0), one_hot])
-    with threadpool_limits(limits=1):
-        matrix = PCA(n_components=min(48,len(vectors)-1), random_state=42).fit_transform(np.asarray(vectors))
-        xy = TSNE(perplexity=min(30,len(points)-1), init="pca", learning_rate="auto", random_state=42).fit_transform(matrix)
-    for point, coords in zip(points, xy):
-        point["xy"] = [round(float(v), 3) for v in coords]
+    points = composition_points(evidence, fingerprints)
 
     stride = max(blocks) + 1
     eligible = defaultdict(set)

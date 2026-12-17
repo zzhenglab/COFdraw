@@ -60,7 +60,7 @@ def clear_source_registration(recipe):
             if key == "coordinate_provenance" and not graph:
                 basis = recipe[key]
                 if (isinstance(basis, dict) and basis.get('kind') == 'fitted_sheet_face'
-                        and (recipe.get('selected_template') or {}).get('id') == 'sql_4_4'
+                        and (recipe.get('selected_template') or {}).get('id') in ('sql_4_2', 'sql_4_4')
                         and recipe.get('atom_coordinates')):
                     from .cofdraw_chemistry import sheet_face_signature
                     if basis.get('layout_sha256') == sheet_face_signature(recipe):

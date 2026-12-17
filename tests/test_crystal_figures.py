@@ -84,6 +84,49 @@ def test_coordinate_illustrations(filename,has_circuit):
     assert json.dumps(structure,sort_keys=True)==original
 
 
+@pytest.mark.parametrize("code,windows", [
+    ("16250N3",[4]), ("07013N3",[6,8]), ("07012N3",[8,8]), ("21271N3",[4])])
+def test_reference_projection_traces_one_connected_molecular_segment(code, windows):
+    from cof_vision.cofdraw_crystal_circuits import reference_segments
+    from cof_vision.cofdraw_crystal_figures import circuit_viewer
+
+    root = Path(__file__).resolve().parents[1] / "data/crystal-models/curated"
+    structure = import_cif((root/(code+".cif")).read_text())
+    edges = inspect_periodic_network(structure)["edges"]
+    patches, _, segment = reference_segments(structure, edges, template_id="curated-"+code)
+    assert segment["window_sizes"] == windows
+    sites = {(i,*shift) for i, shift in segment["site_images"]}
+    assert len(sites) == len(segment["site_images"]) and any(any(v[1:]) for v in sites)
+    assert {(i,*shift) for i,shift in patches[len(windows)]["site_images"]} <= sites
+
+    viewer = circuit_viewer(structure, edges, segment["site_images"])
+    graph = [set() for _ in viewer["atoms"]]
+    for a,b in viewer["bonds"]:
+        graph[a].add(b)
+        graph[b].add(a)
+    reached = {0}
+    frontier = {0}
+    while frontier:
+        frontier = {n for site in frontier for n in graph[site]} - reached
+        reached.update(frontier)
+    assert len(reached) == len(graph)
+
+    if code == "21271N3":
+        # Independent check on the traced strand in the original cell. It
+        # crosses the ring plane inside the four-sided aperture in projection.
+        ring = np.asarray(segment["window_xyz"])
+        strand = np.asarray(segment["thread_xyz"])
+        normal = np.linalg.svd(ring-ring.mean(axis=0), full_matrices=False)[2][-1]
+        height = (strand-ring.mean(axis=0)) @ normal
+        assert height[0]*height[-1] < 0
+        crossings = np.flatnonzero(height[:-1]*height[1:]<0)
+        assert len(crossings)==1
+        i = crossings[0]
+        hit = strand[i] + (strand[i+1]-strand[i])*height[i]/(height[i]-height[i+1])
+        sides = np.cross(np.roll(ring,-1,axis=0)-ring, hit-ring) @ normal
+        assert np.all(sides>0) or np.all(sides<0)
+
+
 def test_linker_derivative_keeps_periodic_graph_and_has_distinct_identity():
     from collections import Counter
     from cof_vision.cofdraw_crystal_linkers import fluorinated_model
