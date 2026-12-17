@@ -305,10 +305,7 @@
       });
       if(!result.available){
         cellNote(result.reason);
-        if(useFiniteFallback){
-          $('finite-view-options').open=true;
-          await showFinite(api);
-        }
+        if(useFiniteFallback)await showFinite(api);
         status(useFiniteFallback?'Showing a finite model. '+result.reason:result.reason);
         return;
       }
@@ -327,7 +324,6 @@
       if(reported)$('viewer-provenance').textContent=drawingName()+' · published coordinates · DOI '+provenance.doi;
       const modelInfo=spatial?'one network':fmt(provenance.spacing_angstrom)+' Å layer spacing';
       cellNote(reported?provenance.qualification:`CIF ready · ${result.structure.atoms.length} atoms per unit cell · ${modelInfo}`);
-      $('finite-view-options').open=false;
       status('Periodic model and CIF ready. PXRD and pore geometry are available.');
     });
   }

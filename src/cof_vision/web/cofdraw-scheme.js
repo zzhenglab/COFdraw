@@ -9,6 +9,7 @@
   let enabled=false, direction='horizontal', crystalView=null, revision=0, graphic=null;
   const toggles=[...document.querySelectorAll('.scheme-toggle')];
   const directions=[...document.querySelectorAll('.scheme-direction')];
+  const depictions=window.COFdrawLibrary.createPreviewCache(smiles=>studio.api('precursor-depiction',{smiles}));
 
   let nameEnabled=false, customName=null;
   const dialog=byId('figure-name-dialog'), field=byId('figure-name-text'), suffix=byId('figure-name-subscript');
@@ -144,25 +145,41 @@
     root.append(t);
   }
   function compose(product,feeds,images,labeled){
-    const vertical=direction==='vertical',n=feeds.length,unit=166,gap=22,feedWidth=n*unit+(n-1)*gap;
+    const vertical=direction==='vertical',gap=22;
+    // The renderer gives the image bounds in units of its own drawn bonds.
+    // Fit the whole group once so that a ring has the same size in every feed.
+    const sizes=images.map(img=>({w:img.width/img.bond_length,h:img.height/img.bond_length}));
+    const bond=Math.min(18,143/Math.max(...sizes.map(s=>s.h)),
+      166*feeds.length/sizes.reduce((total,s)=>total+s.w,0));
+    const measure=document.createElement('canvas').getContext('2d');
+    measure.font='13px Arial, sans-serif';
+    const columns=feeds.map((feed,i)=>{
+      const full=feed.label||('Monomer '+'ABC'[i]),caption=full.length>23?full.slice(0,22)+'…':full;
+      const w=sizes[i].w*bond,h=sizes[i].h*bond;
+      return {w,h,full,caption,width:Math.max(w,measure.measureText(caption).width+6)};
+    });
+    const feedWidth=columns.reduce((total,c)=>total+c.width,0)+(columns.length-1)*gap;
+    const rowHeight=Math.max(...columns.map(c=>c.h));
     const productBox=new DOMParser().parseFromString(product,'image/svg+xml').documentElement.getAttribute('viewBox')?.trim().split(/[ ,]+/).map(Number);
     const ratio=productBox?.[2]>0&&productBox?.[3]>0?productBox[2]/productBox[3]:1;
     const productHeight=560,productWidth=Math.round(productHeight*Math.min(2.5,Math.max(.55,ratio)));
     const width=vertical?Math.max(productWidth+28,feedWidth+28):feedWidth+productWidth+102;
-    const height=vertical?productHeight+235:productHeight+20;
+    const py=vertical?Math.ceil(rowHeight)+81:10;
+    const height=py+productHeight+10;
     const root=element('svg',{viewBox:'0 0 '+width+' '+height,width,height,role:'img','aria-label':'COF precursor reaction scheme'});
-    const startX=vertical?(width-feedWidth)/2:10,top=vertical?8:(height-165)/2;
-    feeds.forEach((f,i)=>{
-      const x=startX+i*(unit+gap);
-      embed(root,images[i],x,top,unit,143,'precursor-'+(i+1));
-      const full=f.label||('Monomer '+'ABC'[i]),caption=full.length>23?full.slice(0,22)+'…':full;
-      label(root,x+unit/2,top+161,caption,13,full);
-      if(i<n-1)label(root,x+unit+gap/2,top+78,'+',22);
+    const centerY=vertical?8+rowHeight/2:height/2;
+    let x=vertical?(width-feedWidth)/2:10;
+    columns.forEach((c,i)=>{
+      const centerX=x+c.width/2;
+      embed(root,images[i].svg,centerX-c.w/2,centerY-c.h/2,c.w,c.h,'precursor-'+(i+1));
+      label(root,centerX,centerY+rowHeight/2+18,c.caption,13,c.full);
+      if(i<columns.length-1)label(root,x+c.width+gap/2,centerY+7,'+',22);
+      x+=c.width+gap;
     });
-    const ax=vertical?width/2:startX+feedWidth+8,ay=vertical?183:height/2;
+    const ax=vertical?width/2:10+feedWidth+8,ay=vertical?py-41:centerY;
     const path=vertical?'M '+ax+' '+ay+' v 37 m -5 -8 5 8 5 -8':'M '+ax+' '+ay+' h 59 m -9 -5 9 5 -9 5';
     root.append(element('path',{d:path,stroke:'#263633','stroke-width':2,fill:'none','stroke-linejoin':'round','data-part':'reaction-arrow'}));
-    const px=vertical?(width-productWidth)/2:width-productWidth-10,py=vertical?224:10;
+    const px=vertical?(width-productWidth)/2:width-productWidth-10;
     embed(root,product,px,py,productWidth,productHeight,'framework');
     let nameBox=null;
     if(labeled){
@@ -205,7 +222,7 @@
         if(!response.ok)throw Error('The displayed framework export is unavailable.');
         return response.text();
       };
-      const [product,...images]=await Promise.all([getProduct(),...(withFeeds?model.feeds.map(f=>studio.precursorSVG(f.smiles)):[])]);
+      const [product,...images]=await Promise.all([getProduct(),...(withFeeds?model.feeds.map(f=>depictions.request(f.smiles)):[])]);
       if(token!==revision)return;
       const measured=window.COFdrawCrystalDesign?.active?product:window.COFdrawMeasure?.decorate(product)||product;
       const labeled=nameEnabled?namedProduct(measured,model):null;

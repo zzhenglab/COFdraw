@@ -95,6 +95,7 @@ def topology_catalog(rows):
     capability = {
         'kgm':'Finite binary, self-condensed and mixed-linker Kagome drawings for supported precursor geometries.',
         'dia':'Editable periodic model for tetrahedral C/Si nodes with complementary ditopic spacers or a second tetrahedral node.',
+        'nbo':'Finite molecular circuit with crossed four-connected nodes and two-connected spacers.',
         'lon':'Editable hexagonal-diamond model for tetrahedral C/Si nodes with complementary ditopic spacers or a second tetrahedral node.',
     }
     descriptions = {
@@ -104,10 +105,15 @@ def topology_catalog(rows):
         'pts':('Platinum sulfide','The structural model for 3D-Py-COF pairs tetrahedral TAPM with tetratopic pyrene.',[4,4],'10.1021/jacs.6b00652'),
         'ctn':('Cubic carbon nitride','COF-102, COF-103 and COF-105 were modeled with tetrahedral and triangular junctions.',[4,3],'10.1126/science.1139915'),
         'bor':('Boracite','COF-108 has tetrahedral boronic-acid-derived sites and planar HHTP junctions.',[4,3],'10.1126/science.1139915'),
+        'nbo':('Niobium monoxide','SPB-COF-DBA uses spiroborate linkages to orient neighboring square-planar cobalt phthalocyanines at 90°. An imine drawing with crossed nodes is a design hypothesis.',[4,2],'10.1021/jacs.1c08351'),
+        'tbo':('Twisted boracite','Reported tbo COFs use tetraaminoporphyrins and trigonal triphenylamine-derived aldehydes. A tbo drawing generated from the selected monomers is a design hypothesis.',[4,3],'10.1021/jacs.0c06605'),
         'hea':('hea','3D-hea-COF couples a six-connected triptycene aldehyde with a four-connected tetrahedral amine.',[6,4],'10.1021/acs.chemmater.1c03156'),
     }
-    if rows and not any(row['id']=='hea' for row in rows):
-        rows.append(dict(id='hea',net_code='hea',dimension=3,kind='net',construction_supported=False))
+    if rows:
+        present = {row['id'] for row in rows}
+        for net in ('hea', 'nbo', 'tbo'):
+            if net not in present:
+                rows.append(dict(id=net, net_code=net, dimension=3, kind='net', construction_supported=False))
     for row in rows:
         code = row['id']
         if code not in descriptions:

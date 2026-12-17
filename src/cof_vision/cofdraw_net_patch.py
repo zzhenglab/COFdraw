@@ -120,7 +120,7 @@ def _add_block(items, atoms, view, spatial, kind, index, xyz, ports):
     return name
 
 
-def _cn_junctions(components, items, connections, atoms, view, spatial, *, reduced=False):
+def _cn_junctions(components, items, connections, atoms, view, spatial, *, reduced=False, bond_view=None):
     """Place the C–N or C=N zigzag between the two fixed scaffold anchors."""
     ends = {}
     for kind, component in components.items():
@@ -132,6 +132,9 @@ def _cn_junctions(components, items, connections, atoms, view, spatial, *, reduc
                 ends[kind, port] = (atom.GetSymbol(), joined, neighbors[0])
     kinds = {i["id"]: i["component"] for i in items}
     normal = np.cross(view[:, 0], view[:, 1])
+    # A different projection of a spatial patch should preserve its atomic coordinates.
+    bond_view = view if bond_view is None else bond_view
+    bond_normal = np.cross(bond_view[:, 0], bond_view[:, 1])
     # Parallel scaffold bonds and a 60° turn give a conventional skeletal
     # zigzag. Scale nominal length ratios to the available anchor span.
     scaffold_c, junction, scaffold_n = (1.51, 1.47, 1.42) if reduced else (1.47, 1.28, 1.42)
@@ -158,9 +161,9 @@ def _cn_junctions(components, items, connections, atoms, view, spatial, *, reduc
         along = delta / distance
         # The azimuth around the attachment axis is free in this unrelaxed
         # schematic. Choose a transverse direction visible in the initial view.
-        transverse = np.cross(normal, along)
+        transverse = np.cross(bond_normal, along)
         if np.linalg.norm(transverse) < 1e-8:
-            transverse = view[:, 0]
+            transverse = bond_view[:, 0]
         arm = (axial * along - lateral * _unit(transverse)) * distance / span_squared
         for row, xyz in ((carbon, left + scaffold_c * arm), (nitrogen, right - scaffold_n * arm)):
             row["xy"] = (xyz @ view).round(5).tolist()
@@ -336,7 +339,9 @@ def pts_patch(components, tetra, bond_order, *, shells=2):
         incidence[k, i], incidence[k, j] = -1, 1
     centers = np.linalg.lstsq(incidence, target_deltas, rcond=None)[0]
     items, atoms, connections, names = [], {}, [], []
-    view = _view(True)
+    # Look along the basal (2, 1, 0) direction, with c vertical. Both sets of
+    # quadrangular faces stay open and their rows of tetrahedral nodes separate.
+    view = np.column_stack((_unit(np.array([1., -2., 0.])), [0., 0., 1.]))
     for i, (kind, xyz, _) in enumerate(blocks):
         names.append(_add_block(items, atoms, view, True, kind, i, xyz + centers[i], fragments[kind][1]))
     for i, a, j, b in edges:
@@ -345,58 +350,168 @@ def pts_patch(components, tetra, bond_order, *, shells=2):
         del atoms[names[i], fragments[blocks[i][0]][1][a][0]]
         del atoms[names[j], fragments[blocks[j][0]][1][b][0]]
     if imine:
-        _cn_junctions(components, items, connections, atoms, view, True)
+        _cn_junctions(components, items, connections, atoms, view, True, bond_view=_view(True))
     return items, connections, list(atoms.values())
 
 
-def junction_center(recipe):
-    """Locate a tetraaryl hub whose four arms lead separately to four reactive ports."""
-    from .cofdraw_spatial import SPATIAL
-    template = (recipe.get('selected_template') or {}).get('id')
-    if template != 'branched_4_3' and 'tetrahedral' not in SPATIAL.get(template, {}).get('shapes', ()):
-        return None
-    for kind, component in recipe['components'].items():
-        if component['connectivity'] != 4:
+def junction_options(recipe):
+    """Return each distinct, branching building block in the chosen spatial net."""
+    from .cofdraw_chemistry import inspect_monomer
+    from .cofdraw_spatial import SPATIAL, component_shapes
+    from .cofdraw_planar import LOCAL_FACES
+
+    key = (recipe.get('selected_template') or {}).get('id')
+    if key == 'branched_4_3':
+        degrees, shapes = (4, 3), ('tetrahedral', 'triangular')
+        if set(component_shapes(recipe['components'])) != set(shapes):
+            return []
+    elif key in (*LOCAL_FACES, 'alternating_hexagon'):
+        degrees, shapes = (4, 3), ('tetrahedral', 't_shaped')
+        if set(component_shapes(recipe['components'])) != set(shapes):
+            return []
+    elif key in SPATIAL:
+        degrees, shapes = SPATIAL[key]['degrees'], SPATIAL[key]['shapes']
+    else:
+        return []
+    components = recipe['components']
+    first = components['A']
+    primary = 'A' if first['connectivity'] == degrees[0] else 'B'
+    if key == 'pts_4_4':
+        # Both have four sites. Both geometry classifiers are accepted at preparation.
+        inspected = inspect_monomer(first['monomer_smiles'])
+        tetra = any(inspected[field].get(first['role']) == 'tetrahedral'
+                    for field in ('attachment_directions', 'site_shapes'))
+        primary = 'A' if tetra else 'B'
+    other = 'B' if primary == 'A' else 'A'
+    sites = [(role, shape) for role, shape in zip((primary, other), shapes)
+             if components[role]['connectivity'] >= 3]
+    # Existing projects use "junction" for the tetrahedral view whenever present.
+    sites.sort(key=lambda pair: pair[1] != 'tetrahedral')
+    sizes = {k: Chem.MolFromSmiles(c['fragment_smiles']).GetNumAtoms() for k, c in components.items()}
+    titles = {'prismatic': 'Trigonal-prismatic', 'quadrangular': 'Quadrangular',
+              'tetrahedral': 'Tetrahedral', 'triangular': 'Triangular', 't_shaped': 'T-shaped'}
+    options = []
+    for (hub, shape), mode in zip(sites, ('junction', 'junction_partner')):
+        partner = 'B' if hub == 'A' else 'A'
+        degree = components[hub]['connectivity']
+        label = titles[shape] + ' junction'
+        if shapes[0] == shapes[1]:
+            name = components[hub].get('label') or hub
+            if name == components[partner].get('label'):
+                name = hub
+            label += ' · ' + name
+        options.append(dict(value=mode, extent_mode=mode, repeats=1, label=label, pores=0,
+                            center_component=hub, geometry=shape, coordination=degree,
+                            atoms=sizes[hub] + degree * (sizes[partner] - 2)))
+    return options
+
+
+def _tetraaryl_center(mol):
+    """Find the central atom only when its four aryl arms are independent."""
+    ports = {i for i, _ in _ports(mol).values()}
+    for center in mol.GetAtoms():
+        if center.GetSymbol() not in ('C', 'Si') or center.GetDegree() != 4:
             continue
-        mol = Chem.MolFromSmiles(component['fragment_smiles'])
-        for center in mol.GetAtoms():
-            if center.GetSymbol() not in ('C', 'Si') or center.GetDegree() != 4:
-                continue
-            arms = center.GetNeighbors()
-            if not all(atom.GetIsAromatic() and atom.GetAtomicNum() == 6 for atom in arms):
-                continue
-            cut = Chem.RWMol(mol)
-            for atom in arms:
-                cut.RemoveBond(center.GetIdx(), atom.GetIdx())
-            fragments = Chem.GetMolFrags(cut)
-            ports = {i for i, _ in _ports(mol).values()}
-            if len(fragments) == 5 and all(len(ports.intersection(f)) == 1 for f in fragments if center.GetIdx() not in f):
-                return kind, center.GetIdx()
+        arms = center.GetNeighbors()
+        if not all(a.GetIsAromatic() and a.GetAtomicNum() == 6 for a in arms):
+            continue
+        cut = Chem.RWMol(mol)
+        for atom in arms:
+            cut.RemoveBond(center.GetIdx(), atom.GetIdx())
+        fragments = Chem.GetMolFrags(cut)
+        if len(fragments) == 5 and all(len(ports.intersection(f)) == 1 for f in fragments if center.GetIdx() not in f):
+            return center.GetIdx()
     return None
 
 
-def molecular_junction(recipe):
-    """Depict a reacted tetrahedral hub with one complete partner on each arm."""
-    from .cofdraw_mixed import join_fragments
+def molecular_junction(recipe, option):
+    """Use every hub port once and keep the full reacted partner at each arm."""
+    from .cofdraw_mixed import _block, _turn, join_fragments
     from .cofdraw_reticular_scheme import junction_layout
+    from .cofdraw_spatial import ProjectionConflict, check_projection, clear_junctions
 
-    identified = junction_center(recipe)
-    if identified is None:
-        raise ValueError('No tetrahedral junction with four independently connected arms is available.')
-    hub, center = identified
+    hub = option['center_component']
     partner = 'B' if hub == 'A' else 'A'
-    kinds = [hub] + [partner] * 4
-    joins = [(0, n) for n in range(1, 5)]
-    ports = [(n, 0) for n in range(4)]
-    # Use every hub port once. junction_layout places the four bonded arms
-    # in perspective after the reacted graph is assembled.
-    centers = np.array([[0., 0.], [1., 0.], [0., 1.], [-1., 0.], [0., -1.]])
+    components = recipe['components']
+    geometry = {k: _block(c, planar_pore=True) for k, c in components.items()}
+    core, ports, xy, rays = geometry[hub]
+    leaf, leaf_ports, local, leaf_rays = geometry[partner]
+    # Where a drawn arm specifies a partner site, choose only chemically
+    # equivalent sites on its neighboring block. Prefer the most complete hub.
+    owners = {i['id']: i['component'] for i in recipe['instances']}
+    assigned = {}
+    for edge in recipe['connections']:
+        left, right = edge['a'], edge['b']
+        if owners[left['instance']] != hub:
+            left, right = right, left
+        assigned.setdefault(left['instance'], {})[left['port']] = right['port']
+    by_arm = {}
+    for mapping in sorted(assigned.values(), key=len):
+        by_arm.update(mapping)
+    representative = next(iter(by_arm.values()))
+    leaf_tags = _ports(leaf)
+    ranks = port_symmetry_ranks(leaf)
+    heavy = [a.GetIdx() for a in leaf.GetAtoms() if a.GetAtomicNum() > 1]
+    occupied = xy[[a.GetIdx() for a in core.GetAtoms() if a.GetAtomicNum() > 1]]
+    slots, shifts, angles = [], [np.zeros(2)], [0.]
+    for j, (dummy, _) in enumerate(ports):
+        tag = core.GetAtomWithIdx(dummy).GetAtomMapNum()
+        equivalent = ranks[leaf_tags[by_arm.get(tag, representative)][0]]
+        # Direct the incoming chemical bond at the hub's outgoing bond. Pick
+        # among equivalent partner poses to keep the complete branches apart.
+        target = -rays[j]
+        best = None
+        for k, (tip, end) in enumerate(leaf_ports):
+            if ranks[tip] != equivalent:
+                continue
+            axis = leaf_rays[k]
+            angle = np.arctan2(target[1], target[0]) - np.arctan2(axis[1], axis[0])
+            shift = xy[dummy] - _turn(local[end], angle)
+            points = _turn(local[heavy], angle) + shift
+            distance2 = np.sum((points[:, None] - occupied) ** 2, axis=2)
+            score = (round(float(np.maximum(4. - distance2, 0.).sum()), 5),
+                     -round(float(np.linalg.norm(points.mean(axis=0))), 5))
+            if best is None or score < best[0]:
+                best = score, k, shift, angle, points
+        _, k, shift, angle, points = best
+        slots.append((j, k))
+        shifts.append(shift)
+        angles.append(angle)
+        occupied = np.concatenate((occupied, points))
+    kinds = [hub] + [partner] * len(ports)
+    joins = [(0, i) for i in range(1, len(kinds))]
     order = recipe['connections'][0]['bond_order']
-    mol, origins = join_fragments(recipe['components'], kinds, centers, joins, ports, order,
-                                  placement=(centers, np.zeros(5), ports))
-    root = next(i for i, atom in enumerate(origins)
-                if atom['component'] == hub and atom['fragment_atom_index'] == center)
-    xy, _ = junction_layout(mol, root)
-    for i, point in xy.items():
-        mol.GetConformer().SetAtomPosition(i, (float(point[0]), float(point[1]), 0.))
+    mol, origins = join_fragments(components, kinds, shifts, joins, slots, order,
+                                  geometry=geometry, placement=(shifts, angles, slots))
+    center = _tetraaryl_center(core) if option['geometry'] == 'tetrahedral' else None
+    if center is not None:
+        # Preserve the established near/far wedge view for tetraaryl junctions.
+        wedge = Chem.Mol(mol)
+        root = next(i for i, origin in enumerate(origins)
+                    if origin['component'] == hub and origin['fragment_atom_index'] == center)
+        points, _ = junction_layout(wedge, root)
+        for i, point in points.items():
+            wedge.GetConformer().SetAtomPosition(i, (float(point[0]), float(point[1]), 0.))
+        try:
+            check_projection(wedge)
+            return wedge, origins
+        except ProjectionConflict:
+            pass
+    try:
+        check_projection(mol)
+    except ProjectionConflict:
+        # Short links to bulky partners can cover one another. Redepict the
+        # same assembled graph before resorting to moving its rigid blocks.
+        revised = Chem.Mol(mol)
+        compute_2d_coords(revised, forceRDKit=True, useRingTemplates=True)
+        try:
+            check_projection(revised)
+            return revised, origins
+        except ProjectionConflict:
+            relaxed = Chem.Mol(mol)
+            try:
+                clear_junctions(relaxed)
+                return relaxed, origins
+            except ProjectionConflict:
+                mol.SetProp('junction_projection_note', 'Some branches overlap in this 2D projection.')
     return mol, origins

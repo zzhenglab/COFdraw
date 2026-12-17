@@ -21,7 +21,8 @@ SOURCE_ALIASES = {
 # Names with verified precursor pairs. These create qualified finite designs.
 NAMED_DESIGNS = {
     "COF-LZU1": ("TFB + Pa imine", "10.1021/ja206846p"),
-    "Py-1P": ("TA + PyTTA imine", "10.1038/s41467-022-29086-x"),
+    "ILCOF-1": ("TFPPy + Pa imine sql_4_2", "10.1002/chem.201203753"),
+    "Py-1P": ("TA + PyTTA imine sql_4_2", "10.1038/s41467-022-29086-x"),
     "COF-42": ("TFB + DETH acylhydrazone", "10.1021/ja204728y"),
     "COF-43": ("TFPB + DETH acylhydrazone", "10.1021/ja204728y"),
     "COF-76": ("TFPPy + TAPA imine alternating_hexagon", "10.1021/jacs.9b13971"),
@@ -41,6 +42,7 @@ NAMED_DESIGNS = {
 }
 NAMED_PAIRS = {
     "COF-LZU1": ("tfb","pa","imine","hcb_3_2"),
+    "ILCOF-1": ("tfppy","pa","imine","sql_4_2"),
     "Py-1P": ("ta","pytta","imine","sql_4_2"),
     "COF-42": ("tfb","deth","acylhydrazone","hcb_3_2"),
     "COF-43": ("tfpb","deth","acylhydrazone","hcb_3_2"),

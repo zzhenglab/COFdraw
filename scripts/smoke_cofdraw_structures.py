@@ -69,7 +69,8 @@ def main():
             page.unroute('**/api/drawing/science/build-periodic',delay_first_cell)
             checks.append('Current drawing opens by default; delayed A response cannot replace the freshly generated B drawing or its provenance')
 
-            page.locator('#finite-view-options > summary').click()
+            assert page.locator('#finite-view-options[open]').is_visible()
+            page.locator('#patch-layers').fill('3')
             page.locator('#compare-stacks').click();page.wait_for_function("document.querySelectorAll('#stack-comparison button').length===5")
             initial=page.evaluate('window.COFdrawScience.viewer.atoms.map(a=>[a.x,a.y,a.z])')
             for mode in ['AB','ABC','slipped','twisted']:
@@ -105,7 +106,7 @@ def main():
             assert page.evaluate('window.COFdrawScience.viewer.bonds.every(([a,b])=>window.COFdrawScience.viewer.atoms[a].network===window.COFdrawScience.viewer.atoms[b].network)')
             assert 'not an experimentally assigned interpenetration' in page.locator('#structure-warnings').text_content()
             assert page.locator('#structure-warnings details').count()==1
-            assert 'Network copy 2' in page.locator('#viewer-legend').inner_text()
+            assert 'Network 2' in page.locator('#viewer-legend').inner_text()
             page.locator('#network-view').select_option('base')
             assert page.evaluate('window.COFdrawScience.viewer.atoms.length')==original_count
             page.locator('#network-view').select_option('hypothesis')
@@ -145,6 +146,8 @@ def main():
             page.locator('#preset-a').select_option('benzidine')
             page.wait_for_function("document.querySelector('#preset-b option[value=tfppy_13c]:enabled')")
             page.locator('#preset-b').select_option('tfppy_13c')
+            page.wait_for_function("document.querySelector('#template option[value=sql_4_2]:enabled')")
+            page.locator('#template').select_option('sql_4_2')
             page.wait_for_function("!document.getElementById('build').disabled")
             build()
             with page.expect_response('**/api/drawing/science/build-periodic') as labelled:
@@ -156,7 +159,7 @@ def main():
                 page.locator('#viewer-preset').select_option(preset)
                 assert page.locator('#viewer-mode').input_value() == mode
                 page.locator('#structure-canvas').screenshot(path=str(output/f'bd-isotope-{preset}.png'))
-            checks.append('Manual BD followed by 13C-Tfppy opens its own labelled periodic cell in all three view presets')
+            checks.append('Selecting sql for BD and 13C-Tfppy opens the labelled periodic cell in all three view presets')
             assert not errors,errors;browser.close()
     except Exception:
         failure=traceback.format_exc()

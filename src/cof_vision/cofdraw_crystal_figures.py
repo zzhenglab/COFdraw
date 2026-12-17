@@ -59,8 +59,12 @@ def _circuit_svg(mol, coordinates, elements, ports, blocks, rings):
     return ET.tostring(root,encoding="unicode")
 
 
-def junction_patch(structure, edges):
-    """One tetraaryl junction plus its directly reacted neighbors, in lattice images."""
+def junction_patch(structure, edges, *, partner_degree=None):
+    """Trace one building block and its directly reacted neighbors across the cell.
+
+    Start at a tetraaryl center. For the other node type, cross one linkage
+    and verify the number of bonds leaving that residue before depicting it.
+    """
     atoms = structure["atoms"]
     graph = [[] for _ in atoms]
     for edge in edges:
@@ -68,9 +72,11 @@ def junction_patch(structure, edges):
         if "H" not in (atoms[i]["element"], atoms[j]["element"]):
             graph[i].append((j, *t))
             graph[j].append((i, *(-v for v in t)))
-    root = next((i for i, near in enumerate(graph)
-                 if atoms[i]["element"] in ("C", "Si") and len(near) == 4
-                 and all(atoms[j]["element"] == "C" and len(graph[j]) == 3 for j, *_ in near)), None)
+    def tetraaryl(i):
+        return (atoms[i]["element"] in ("C", "Si") and len(graph[i]) == 4 and
+                all(atoms[j]["element"] == "C" and len(graph[j]) == 3 for j, *_ in graph[i]))
+
+    root = next((i for i in range(len(atoms)) if tetraaryl(i)), None)
     if root is None:
         return None
     assigned = all(a.get("component") in ("A", "B") for a in atoms)
@@ -95,15 +101,33 @@ def junction_patch(structure, edges):
                 front={neighbor for atom in front for neighbor,*_ in graph[atom]}-seen
             return True
         return False
+    def neighbors(site):
+        i, x, y, z = site
+        return [(j, x+u, y+v, z+w) for j, u, v, w in graph[i]]
+
     center = (root, 0, 0, 0)
+    if partner_degree is not None:
+        pending = deque([center])
+        seen = {center}
+        partner = None
+        while pending and len(seen) <= 450 and partner is None:
+            site = pending.popleft()
+            for other in neighbors(site):
+                if boundary(site[0], other[0]):
+                    partner = other
+                    break
+                if other not in seen:
+                    seen.add(other)
+                    pending.append(other)
+        if partner is None:
+            return None
+        center = partner
     distance = {center: 0}
     queue = deque([center])
     while queue:
         site = queue.popleft()
-        i,x,y,z = site
-        for j,u,v,w in graph[i]:
-            other = (j,x+u,y+v,z+w)
-            cost = distance[site] + int(boundary(i,j))
+        for other in neighbors(site):
+            cost = distance[site] + int(boundary(site[0], other[0]))
             if cost <= 1 and cost < distance.get(other, 2):
                 distance[other] = cost
                 queue.append(other)
@@ -111,20 +135,35 @@ def junction_patch(structure, edges):
             return None
     if 1 not in distance.values():
         return None
+    direction = [0., 0., 1.]
+    if partner_degree is not None:
+        central = {site for site, cost in distance.items() if cost == 0}
+        exits = [(a, b) for a in central for b in neighbors(a) if b not in central]
+        if len(exits) != partner_degree:
+            return None
+        # In a projected planar junction, look along the normal to the
+        # attachment sites. All positions include the correct lattice image.
+        points = np.array([(np.array(atoms[i]["fractional"])+[x,y,z]) @ structure["cell"]
+                           for (i,x,y,z), _ in exits])
+        direction = np.linalg.svd(points-points.mean(axis=0), full_matrices=False)[2][-1].tolist()
+        center = next((site for site in sorted(central) if tetraaryl(site[0])), None)
     # End at the aryl single bond before the next imine so a wavy single
     # continuation never replaces a known C=N double bond.
     trim=[]
     for site,cost in distance.items():
         if cost!=1:continue
-        i,x,y,z=site
-        near=[(j,x+u,y+v,z+w) for j,u,v,w in graph[i]]
+        i = site[0]
+        near = neighbors(site)
         if len(near)!=2:continue
         outside=[v for v in near if v not in distance]
         if len(outside)==1 and {atoms[i]['element'],atoms[outside[0][0]]['element']}=={'C','N'}:
             trim.append(site)
     for site in trim:del distance[site]
-    return {"center": center, "site_images": [[i,[x,y,z]] for i,x,y,z in sorted(distance)],
-            "outer_sites": [s for s,cost in distance.items() if cost], "direction": [0.,0.,1.]}
+    patch = {"site_images": [[i,[x,y,z]] for i,x,y,z in sorted(distance)],
+             "outer_sites": [s for s,cost in distance.items() if cost], "direction": direction}
+    if center is not None:
+        patch["center"] = center
+    return patch
 
 
 def _reference_components(record, graph, elements, edges):

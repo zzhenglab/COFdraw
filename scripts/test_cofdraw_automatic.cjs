@@ -24,4 +24,6 @@ assert.equal(L.automaticPlan(planarLibrary,ditopic,angular).template_id,'sql_4_2
 assert.equal(L.automaticPlan(planarLibrary,ditopic,angular,{template_id:'kgm_4_2'}).template_id,'kgm_4_2');
 const etta={...tetratopic,kagome_roles:{nh2:'node'}};
 assert.equal(L.automaticPlan(planarLibrary,etta,ditopic).template_id,'kgm_4_2','The reactive roles can be supplied in either order');
-console.log('COFdraw Auto selection: 13 checks passed');
+assert.equal(L.automaticPlan(planarLibrary,tetratopic,ditopic).template_id,'sql_4_2','The rectangular node keeps sql in either precursor order');
+assert.equal(L.automaticPlan(planarLibrary,angular,ditopic,{template_id:'kgm_4_2'}).template_id,'kgm_4_2','An eligible manual net is retained when the node is selected first');
+console.log('COFdraw Auto selection passed');

@@ -76,8 +76,13 @@ class RenderDrawing(BaseModel):
 
 class RepeatDrawing(RenderDrawing):
     repeats: int = Field(ge=1, le=4)
-    extent_mode: Literal['pores', 'cells', 'triad', 'star', 'triangle', 'hexagon', 'circuit', 'junction',
+    extent_mode: Literal['pores', 'cells', 'triad', 'star', 'triangle', 'hexagon', 'circuit', 'junction', 'junction_partner',
                          'small_pore', 'large_pore', 'mtf_patch'] = 'pores'
+
+
+class PrecursorDepiction(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    smiles: str = Field(min_length=1, max_length=10000)
 
 
 class MonomerDrawing(BaseModel):
@@ -720,6 +725,14 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None,
         except (ValueError, KeyError, OSError) as exc:
             raise HTTPException(422, str(exc)) from exc
 
+    @router.post("/precursor-depiction")
+    def depict_precursor(request: PrecursorDepiction):
+        from .cofdraw_core import precursor_depiction
+        try:
+            return precursor_depiction(request.smiles)
+        except (ValueError, RuntimeError) as exc:
+            raise HTTPException(422, str(exc)) from exc
+
     @router.post("/monomer")
     def monomer(request: MonomerDrawing):
         try:
@@ -946,9 +959,19 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None,
         validate_recipe(value)
         return value
 
+    def source_extent_rule(source_id):
+        if not source_id:
+            return None
+        manifest = crystal_manifest()
+        for phase in manifest.get('reported_models', []):
+            if phase.get('source_recipe_id') == source_id and phase.get('source_junction'):
+                return {**phase['source_junction'], 'junction_only': True,
+                        'source_sha256': phase['source_recipe_sha256'], 'linkage': phase['cofex_phase']['linkage']}
+        return manifest.get('source_layer_designs', {}).get(source_id)
+
     def drawing_extents(recipe, source_id, digest):
         from .cofdraw_repeat import repeat_options
-        rule = crystal_manifest().get('source_layer_designs', {}).get(source_id) if source_id else None
+        rule = source_extent_rule(source_id)
         return repeat_options(recipe, source_rule=rule, source_sha256=digest)
 
     @router.post('/repeat-options')
@@ -966,7 +989,7 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None,
         try:
             if request.source_recipe_id:
                 recipe, digest = source_recipe(request.source_recipe_id)
-                rule = crystal_manifest().get('source_layer_designs', {}).get(request.source_recipe_id)
+                rule = source_extent_rule(request.source_recipe_id)
             else:
                 recipe, digest, rule = selected_recipe(request), None, None
             key = uuid.uuid4().hex
@@ -1128,6 +1151,18 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None,
                     try:
                         result['chemical_junction_svg'] = chemical_drawing(structure,network['edges'],circuit=star)
                         result['junction_patch'] = star
+                        provenance = structure['provenance']
+                        net = provenance.get('drawing_cofex', {}).get('net')
+                        partner = {'ctn': (3, 'Triangular junction'), 'bor': (3, 'Triangular junction'),
+                                   'pts': (4, 'Quadrangular junction'), 'ljh': (4, 'Four-connected junction')}.get(net)
+                        if provenance.get('precursor_connectivities') == [4, 4]:
+                            partner = (4, 'Partner tetrahedral junction')
+                        if partner:
+                            degree, label = partner
+                            other = junction_patch(structure, network['edges'], partner_degree=degree)
+                            if other:
+                                svg = chemical_drawing(structure, network['edges'], circuit=other, scheme=True)
+                                result['partner_junction'] = dict(label=label, degree=degree, svg=svg)
                     except ValueError as exc:
                         result.setdefault('warnings',[]).append(str(exc))
                 circuit = result['crystal_details'].get('ring')
@@ -1149,8 +1184,11 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None,
                     except ValueError as exc:
                         result.setdefault('warnings',[]).append(f'Conventional circuit layout unavailable: {exc}')
                 elif item is not None:
-                    from .cofdraw_crystal_circuits import reference_framework
-                    patches,topology=reference_framework(structure,network['edges'])
+                    from .cofdraw_crystal_circuits import reference_segments
+                    patches,topology,segment=reference_segments(structure,network['edges'],template_id=item['id'])
+                    if segment:
+                        svg = chemical_drawing(structure, network['edges'], circuit=segment, scheme=True)
+                        result['framework_segment'] = {**segment, 'svg': svg}
                     if patches:
                         result['reference_circuit_patches']={str(n):patch for n,patch in patches.items()}
                         result['circuit_extents']=sorted(patches)
@@ -1158,6 +1196,12 @@ def create_drawing_router(data_root: Path, *, output_root: Path | None = None,
                         result['chemical_framework_svg']=result.get('chemical_junction_svg') or chemical_drawing(structure,network['edges'],circuit=patches[1],scheme=True)
                     if topology:
                         result['crystal_details']['periodic_topology']=topology
+            if structure['provenance'].get('net') == 'lon':
+                from .cofdraw_lon_figure import lon_framework_segment
+                ring = result['crystal_details'].get('ring')
+                segment = lon_framework_segment(structure, network['edges'], ring)
+                if segment:
+                    result['framework_segment'] = segment
         if item is None:
             return result
         result['scope']=item['description']

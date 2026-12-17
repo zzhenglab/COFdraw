@@ -9,8 +9,13 @@ class MonomerSketcher {
     svg.addEventListener("pointerdown", event => { try { this.down(event); } catch (error) { this.onError(error.message); } });
     svg.addEventListener("pointermove", event => this.move(event));
     svg.addEventListener("pointerup", event => { try { this.up(event); } catch (error) { this.drag = null; this.draw(); this.onError(error.message); } });
-    svg.addEventListener("pointercancel", () => this.cancelDrag());
+    for (const type of ["pointercancel", "lostpointercapture"]) {
+      svg.addEventListener(type, event => {
+        if (this.drag?.pointerId === event.pointerId) this.cancelDrag();
+      });
+    }
     svg.addEventListener("pointerleave", () => { this.hover = null; if (!this.drag) this.draw(); });
+    this.bindZoom();
     svg.addEventListener("keydown", event => {
       try { this.key(event); } catch (error) { this.onError(error.message); }
     });
@@ -74,11 +79,21 @@ class MonomerSketcher {
       if (target?.kind === "atom") this.placeElement(this.graph.atoms[target.index], target.index);
     }
   }
+  capture(event, gesture) {
+    this.drag = {...gesture, pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY};
+    this.svg.setPointerCapture(event.pointerId);
+  }
+  releaseDrag() {
+    const drag = this.drag;
+    this.drag = null;
+    if (this.svg.hasPointerCapture(drag.pointerId)) this.svg.releasePointerCapture(drag.pointerId);
+    return drag;
+  }
   cancelDrag() {
     if (!this.drag) return;
     if (this.drag.previous) this.graph = this.drag.previous;
     if (this.drag.kind === "pan") this.center = this.drag.center;
-    this.drag = null; this.draw();
+    this.releaseDrag(); this.draw();
   }
   fit() {
     if (!this.graph.atoms.length) { this.scale = 35; this.center = [0, 0]; return; }
@@ -86,6 +101,46 @@ class MonomerSketcher {
     const width = Math.max(...xs) - Math.min(...xs), height = Math.max(...ys) - Math.min(...ys);
     this.center = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
     this.scale = Math.min(38, 540 / Math.max(3, width), 270 / Math.max(3, height));
+  }
+  setScale(value, anchor) {
+    // Fit may display an unusually large molecule below the normal wheel range.
+    const scale = Math.max(Math.min(5, this.scale), Math.min(140, value));
+    if (scale === this.scale) return;
+    if (anchor) {
+      const shift = 1 - this.scale / scale;
+      this.center = [this.center[0] + (anchor.x - this.center[0]) * shift,
+                     this.center[1] + (anchor.y - this.center[1]) * shift];
+    }
+    this.scale = scale;
+    this.draw();
+  }
+  bindZoom() {
+    const svg = this.svg;
+    const enabled = () => svg.getAttribute("aria-disabled") !== "true";
+    let pinchStart = null;
+    svg.addEventListener("wheel", event => {
+      if (!enabled()) return;
+      event.preventDefault();
+      if (this.drag || pinchStart !== null || !event.deltaY) return;
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? svg.clientHeight : 1;
+      const sensitivity = event.ctrlKey ? 0.01 : 0.002;
+      this.setScale(this.scale * Math.exp(-event.deltaY * unit * sensitivity), this.position(event));
+    }, {passive: false});
+    // The native Mac web view reports trackpad pinches as cumulative gesture events.
+    svg.addEventListener("gesturestart", event => {
+      if (!enabled()) return;
+      event.preventDefault();
+      if (!this.drag) pinchStart = this.scale;
+    }, {passive: false});
+    svg.addEventListener("gesturechange", event => {
+      if (pinchStart === null) return;
+      event.preventDefault();
+      if (!this.drag && event.scale > 0) this.setScale(pinchStart * event.scale, this.position(event));
+    }, {passive: false});
+    svg.addEventListener("gestureend", event => {
+      if (pinchStart !== null) event.preventDefault();
+      pinchStart = null;
+    }, {passive: false});
   }
   screen(atom) { return [320 + (atom.x - this.center[0]) * this.scale, 180 - (atom.y - this.center[1]) * this.scale]; }
   position(event) {
@@ -145,36 +200,56 @@ class MonomerSketcher {
     this.selected=null;this.hover=null;this.changed();
   }
   charge(value) { if (this.selected?.kind !== "atom") return false; this.remember(); this.graph.atoms[this.selected.index].charge = Math.max(-4, Math.min(8, Number(value))); this.changed(); return true; }
-  ring(p, existing, count, aromatic) {
+  ringPoints(p, existing, count, angle = null) {
+    const radius = 1.5 / (2 * Math.sin(Math.PI / count));
+    const anchor = this.graph.atoms[existing];
+    if (angle === null) {
+      angle = 0;
+      if (anchor) {
+        const neighbors = this.bondDirections(existing);
+        // At a terminal atom the incoming substituent should bisect the two
+        // ring bonds on the outside of the new ring.
+        angle = neighbors.length === 1 ? neighbors[0].angle + Math.PI : this.openAngle(existing, 1);
+      }
+    }
+    const center = anchor ? this.endAt(anchor, angle, radius) : p;
+    return Array.from({length: count}, (_, i) => i === 0 && anchor ? anchor :
+      this.endAt(center, angle + Math.PI - i * 2 * Math.PI / count, radius));
+  }
+  ring(p, existing, count, aromatic, angle = null) {
     if (this.graph.atoms.length + count - (existing >= 0 ? 1 : 0) > 300) throw new Error("The editor limit is 300 atoms.");
-    this.remember(); const radius = 1.5 / (2 * Math.sin(Math.PI / count));
-    const anchor = existing >= 0 ? this.graph.atoms[existing] : p;
-    const angle = existing >= 0 ? this.openAngle(existing) : 0;
-    const center = existing >= 0 ? this.endAt(anchor, angle, radius) : p;
-    const ids = [];
-    for (let i = 0; i < count; i++) ids.push(i === 0 && existing >= 0 ? existing : this.addAtom(this.endAt(center, angle + Math.PI - i * 2 * Math.PI / count, radius)));
+    const points = this.ringPoints(p, existing, count, angle);
+    this.remember();
+    const ids = points.map((point, i) => i === 0 && existing >= 0 ? existing : this.addAtom(point));
     for (let i = 0; i < count; i++) this.addBond(ids[i], ids[(i + 1) % count], aromatic && i % 2 === 0 ? 2 : 1);
     this.selected = {kind: "atom", index: ids[0]}; this.changed();
   }
-  fusedRingPoints(bond, count) {
-    const a=this.graph.atoms[bond.a], b=this.graph.atoms[bond.b];
-    const length=Math.hypot(b.x-a.x,b.y-a.y);
-    if(length<.01 || bond.kind || bond.order>2)return null;
-    const others=this.graph.atoms.filter(atom=>atom!==a&&atom!==b);
-    const sides=[1,-1].map(side=>{
-      const points=[];let cursor=b, angle=Math.atan2(b.y-a.y,b.x-a.x), crowding=0;
-      for(let i=0;i<count-2;i++){
-        angle+=side*2*Math.PI/count;
-        cursor=this.endAt(cursor,angle,length);points.push(cursor);
-        for(const atom of others)crowding+=Math.max(0,1.6-Math.hypot(cursor.x-atom.x,cursor.y-atom.y)/length)**2;
+  fusedRingPoints(bond, count, side = null) {
+    if (!bond) return null;
+    const a = this.graph.atoms[bond.a], b = this.graph.atoms[bond.b];
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    if (length < .01 || bond.kind || bond.order > 2) return null;
+    const others = this.graph.atoms.filter(atom => atom !== a && atom !== b);
+    let best = null, lowestCrowding = Infinity;
+    for (const direction of (side === null ? [1, -1] : [side])) {
+      let cursor = b, angle = Math.atan2(b.y - a.y, b.x - a.x), crowding = 0;
+      const points = [];
+      for (let i = 0; i < count - 2; i++) {
+        angle += direction * 2 * Math.PI / count;
+        cursor = this.endAt(cursor, angle, length);
+        points.push(cursor);
+        for (const atom of others) {
+          const distance = Math.hypot(cursor.x - atom.x, cursor.y - atom.y) / length;
+          if (distance < .55) crowding = Infinity;
+          else crowding += Math.max(0, 1.6 - distance) ** 2;
+        }
       }
-      return {points,crowding};
-    });
-    const best=sides[0].crowding<=sides[1].crowding?sides[0]:sides[1];
-    return best.points.some(p=>others.some(atom=>Math.hypot(p.x-atom.x,p.y-atom.y)<.55*length))?null:best.points;
+      if (crowding < lowestCrowding) { best = points; lowestCrowding = crowding; }
+    }
+    return best;
   }
-  fuseRing(index,count,aromatic) {
-    const edge=this.graph.bonds[index], points=this.fusedRingPoints(edge,count);
+  fuseRing(index,count,aromatic,side = null) {
+    const edge=this.graph.bonds[index], points=this.fusedRingPoints(edge,count,side);
     if(!points)throw new Error("Choose a free outside bond for ring fusion.");
     if(this.graph.atoms.length+points.length>300)throw new Error("The editor limit is 300 atoms.");
     const hasPi=atom=>this.graph.bonds.some(b=>(b.a===atom||b.b===atom)&&b.order>1);
@@ -185,26 +260,44 @@ class MonomerSketcher {
     for(let i=0;i<path.length-1;i++)this.addBond(path[i],path[i+1],aromatic && i%2===1?2:1);
     this.selected={kind:"bond",index};this.changed();
   }
-  openAngle(index) {
-    if (index < 0) return Math.PI / 6;
-    const atom = this.graph.atoms[index];
-    const neighbors = this.graph.bonds.filter(b => b.a === index || b.b === index).map(b => {
-      const p = this.graph.atoms[b.a === index ? b.b : b.a];
-      return {angle: Math.atan2(p.y - atom.y, p.x - atom.x), order: b.order};
-    });
+  bondDirections(index) {
+    const atom = this.graph.atoms[index], directions = [];
+    for (const bond of this.graph.bonds) {
+      if (bond.a !== index && bond.b !== index) continue;
+      const neighbor = this.graph.atoms[bond.a === index ? bond.b : bond.a];
+      const dx = neighbor.x - atom.x, dy = neighbor.y - atom.y;
+      if (Math.hypot(dx, dy) > 1e-8) directions.push({angle: Math.atan2(dy, dx), order: bond.order});
+    }
+    return directions;
+  }
+  openAngle(index, order = this.order) {
+    const neighbors = this.bondDirections(index);
     if (!neighbors.length) return Math.PI / 6;
-    const [first] = neighbors;
-    if (neighbors.length === 1 && (Math.max(this.order, first.order) === 3 || (this.order === 2 && first.order === 2))) return first.angle + Math.PI;
-    const directions = neighbors.length === 1
-      ? [first.angle + 2 * Math.PI / 3, first.angle - 2 * Math.PI / 3]
-      : Array.from({length: 12}, (_, i) => first.angle + i * Math.PI / 6);
-    const score = angle => {
-      const p = this.endAt(atom, angle);
-      const room = Math.min(1.5, ...this.graph.atoms.map(a => Math.hypot(a.x - p.x, a.y - p.y)));
-      const gap = Math.min(...neighbors.map(a => Math.acos(Math.max(-1, Math.min(1, Math.cos(a.angle - angle))))));
-      return gap + room;
-    };
-    return directions.reduce((best, candidate) => score(candidate) > score(best) + 1e-8 ? candidate : best);
+    const first = neighbors[0];
+    let directions;
+    if (neighbors.length === 1) {
+      if (order === 3 || first.order === 3 || (order === 2 && first.order === 2)) return first.angle + Math.PI;
+      directions = [first.angle + 2 * Math.PI / 3, first.angle - 2 * Math.PI / 3];
+    } else {
+      // Bisect the actual open sector, including for structures drawn off grid.
+      const angles = neighbors.map(n => n.angle).sort((a, b) => a - b);
+      const gaps = angles.map((a, i) => (angles[i + 1] ?? angles[0] + 2 * Math.PI) - a);
+      const largest = Math.max(...gaps);
+      directions = angles.flatMap((angle, i) => gaps[i] >= largest - 1e-8 ? [angle + gaps[i] / 2] : []);
+    }
+    const atom = this.graph.atoms[index];
+    // Resolve equivalent directions away from the rest of the molecule. Even
+    // the atom two bonds back matters for a chain to continue as a zigzag.
+    let best = directions[0], lowestCrowding = Infinity;
+    for (const direction of directions) {
+      const tip = this.endAt(atom, direction);
+      let crowding = 0;
+      for (const other of this.graph.atoms) {
+        if (other !== atom) crowding += 1 / (.05 + (tip.x - other.x) ** 2 + (tip.y - other.y) ** 2);
+      }
+      if (crowding < lowestCrowding - 1e-8) { best = direction; lowestCrowding = crowding; }
+    }
+    return best;
   }
   endAt(start, angle, length = 1.5) {
     return {x: start.x + length * Math.cos(angle), y: start.y + length * Math.sin(angle)};
@@ -218,45 +311,46 @@ class MonomerSketcher {
   down(event) {
     if (event.button !== 0 || this.drag || this.svg.getAttribute("aria-disabled")==="true") return; event.preventDefault(); this.svg.focus();
     const p = this.position(event), atom = this.atomAt(p), bond = atom < 0 ? this.bondAt(p) : -1;
+    if (this.templatePlacement) {
+      this.capture(event, {kind:"template", atom, start:atom < 0 ? p : this.graph.atoms[atom], angle:null});
+      this.draw(); return;
+    }
     if (this.tool === "pan") {
-      this.drag={kind:"pan",origin:p,center:[...this.center]};
-      this.svg.setPointerCapture(event.pointerId); return;
+      this.capture(event, {kind:"pan", origin:p, center:[...this.center]}); return;
     }
     if (this.tool !== "select") this.connectivityEditable();
+    const start = atom < 0 ? p : this.graph.atoms[atom];
     if (this.tool === "chain") {
-      const start=atom<0?p:this.graph.atoms[atom];
-      this.drag={kind:"chain",start,atom,points:[this.endAt(start,this.openAngle(atom))]};
-      this.svg.setPointerCapture(event.pointerId);this.draw();return;
+      this.capture(event, {kind:"chain", start, atom, points:[this.endAt(start, this.openAngle(atom, 1))]});
+      this.draw(); return;
     }
     if (this.tool.startsWith("ring")) {
-      const count=this.tool==="ring5"?5:6, aromatic=this.tool==="ring-aromatic";
-      if(bond>=0)this.fuseRing(bond,count,aromatic);else this.ring(p,atom,count,aromatic);
-      return;
+      const count = this.tool === "ring5" ? 5 : 6;
+      this.capture(event, {kind:"ring", start, atom, bond, count, aromatic:this.tool === "ring-aromatic", angle:null, side:null});
+      this.draw(); return;
     }
     if (this.tool === "erase") { this.selected = this.hit(p); this.removeSelected(); return; }
     if (this.tool === "atom") { this.placeElement(p, atom); return; }
     if (this.tool === "select") {
       if(this.classicMode&&atom<0&&bond<0){
-        this.selected=null;this.drag={kind:"box",start:p,end:p};
-        this.svg.setPointerCapture(event.pointerId);this.draw();return;
+        this.selected=null;this.capture(event, {kind:"box",start:p,end:p});
+        this.draw();return;
       }
       if(this.classicMode&&atom>=0&&this.selected?.kind==="group"&&this.selected.indices.includes(atom)){
-        this.drag={kind:"group",start:p,previous:this.exportGraph(),indices:this.selected.indices};
-        this.svg.setPointerCapture(event.pointerId);return;
+        this.capture(event, {kind:"group",start:p,previous:this.exportGraph(),indices:this.selected.indices});
+        return;
       }
       this.selected = this.hit(p);
       if (atom >= 0) {
         const a = this.graph.atoms[atom];
-        this.drag = {kind: "move", atom, dx: a.x - p.x, dy: a.y - p.y, previous: this.exportGraph()};
-        this.svg.setPointerCapture(event.pointerId);
+        this.capture(event, {kind:"move", atom, dx:a.x - p.x, dy:a.y - p.y, previous:this.exportGraph()});
       }
       this.draw();
       return;
     }
     if (bond >= 0) { this.changeBond(bond); return; }
-    const start = atom >= 0 ? {...this.graph.atoms[atom]} : p;
-    this.drag = {kind: "bond", atom, start, origin: p, end: this.endAt(start, this.openAngle(atom)), target: -1};
-    this.svg.setPointerCapture(event.pointerId); this.draw();
+    this.capture(event, {kind:"bond", atom, start, end:this.endAt(start, this.openAngle(atom)), target:-1});
+    this.draw();
   }
   move(event) {
     if (this.svg.getAttribute("aria-disabled") === "true") return;
@@ -266,6 +360,7 @@ class MonomerSketcher {
       if (hit?.kind !== this.hover?.kind || hit?.index !== this.hover?.index) { this.hover = hit; this.draw(); }
       return;
     }
+    if (event.pointerId !== drag.pointerId) return;
     if (drag.kind === "move") {
       const atom = this.graph.atoms[drag.atom];
       atom.x = p.x + drag.dx; atom.y = p.y + drag.dy; this.draw(); return;
@@ -282,31 +377,47 @@ class MonomerSketcher {
       }
       this.draw();return;
     }
-    if (drag.kind === "chain") {
-      const dx=p.x-drag.start.x,dy=p.y-drag.start.y;
-      const angle=Math.round(Math.atan2(dy,dx)/(Math.PI/6))*Math.PI/6;
-      const count=Math.min(32,Math.max(1,Math.round(Math.hypot(dx,dy)/(1.5*Math.cos(Math.PI/6)))));
-      let tip=drag.start;drag.points=[];
-      for(let i=0;i<count;i++){
-        tip=this.endAt(tip,angle+(i%2===0?Math.PI/6:-Math.PI/6));drag.points.push(tip);
-      }
-      this.draw();return;
-    }
-    const target = this.atomAt(p), length = Math.hypot(p.x - drag.start.x, p.y - drag.start.y);
-    drag.target = target === drag.atom ? -1 : target;
-    if (drag.target >= 0) drag.end = {...this.graph.atoms[drag.target]};
-    else if (Math.hypot(p.x - drag.origin.x, p.y - drag.origin.y) * this.scale < 5) drag.end = this.endAt(drag.start, this.openAngle(drag.atom));
-    else {
-      const angle = Math.atan2(p.y - drag.start.y, p.x - drag.start.x);
-      const step = Math.PI / 6;
-      drag.end = event.altKey ? this.endAt(drag.start, angle, Math.max(.5, length)) : this.endAt(drag.start, Math.round(angle / step) * step);
-    }
+    this.aim(drag, event, p);
     this.draw();
   }
+  aim(drag, event, p) {
+    // Measure click tolerance in screen pixels, independent of the drawing zoom.
+    const aiming = Math.hypot(event.clientX - drag.clientX, event.clientY - drag.clientY) >= 5;
+    const dx = p.x - drag.start.x, dy = p.y - drag.start.y;
+    let angle = Math.atan2(dy, dx);
+    if (event.shiftKey) angle = Math.round(angle / (Math.PI / 6)) * Math.PI / 6;
+    if (drag.kind === "template") {
+      drag.angle = aiming ? angle : null;
+    } else if (drag.kind === "ring") {
+      if (drag.bond >= 0) {
+        const edge = this.graph.bonds[drag.bond];
+        const a = this.graph.atoms[edge.a], b = this.graph.atoms[edge.b];
+        const cross = (b.x-a.x)*(p.y-a.y) - (b.y-a.y)*(p.x-a.x);
+        drag.side = aiming && Math.abs(cross) > 1e-6 ? Math.sign(cross) : null;
+      } else {
+        // A loose ring rotates about its center. An attached ring pivots about its shared atom.
+        drag.angle = aiming ? angle + (drag.atom < 0 ? Math.PI : 0) : null;
+      }
+    } else if (drag.kind === "chain") {
+      const count = aiming ? Math.min(32, Math.max(1, Math.round(Math.hypot(dx, dy) / (1.5*Math.cos(Math.PI/6))))) : 1;
+      if (!aiming) angle = this.openAngle(drag.atom, 1);
+      // Aim the entire zigzag along the cursor ray, including an odd final segment.
+      const axis = angle - Math.atan2(count % 2 * Math.sin(Math.PI/6), count * Math.cos(Math.PI/6));
+      let tip = drag.start;
+      drag.points = Array.from({length:count}, (_, i) => {
+        tip = this.endAt(tip, axis + (i % 2 === 0 ? Math.PI/6 : -Math.PI/6));
+        return tip;
+      });
+    } else if (drag.kind === "bond") {
+      const hit = aiming ? this.atomAt(p) : -1;
+      drag.target = hit === drag.atom ? -1 : hit;
+      drag.end = drag.target >= 0 ? this.graph.atoms[drag.target] : this.endAt(drag.start,
+        aiming ? angle : this.openAngle(drag.atom), aiming && event.altKey ? Math.max(.5, Math.hypot(dx, dy)) : 1.5);
+    }
+  }
   up(event) {
-    if (!this.drag) return; const drag = this.drag;
-    if (this.svg.hasPointerCapture(event.pointerId)) this.svg.releasePointerCapture(event.pointerId);
-    this.drag = null;
+    if (!this.drag || this.drag.pointerId !== event.pointerId) return;
+    const drag = this.releaseDrag();
     if (drag.kind === "pan") return;
     if(drag.kind==="box"){
       const {start,end}=drag,indices=[];
@@ -321,17 +432,28 @@ class MonomerSketcher {
       }else this.draw();
       return;
     }
+    if (drag.kind === "move") {
+      const before = drag.previous.atoms[drag.atom], after = this.graph.atoms[drag.atom];
+      if (Math.hypot(before.x - after.x, before.y - after.y) < .001) { this.graph = drag.previous; this.draw(); return; }
+      this.remember(drag.previous); this.changed(); return;
+    }
+    this.aim(drag, event, this.position(event));
+    if (drag.kind === "ring") {
+      if (drag.bond >= 0) this.fuseRing(drag.bond, drag.count, drag.aromatic, drag.side);
+      else this.ring(drag.start, drag.atom, drag.count, drag.aromatic, drag.angle);
+      return;
+    }
+    if (drag.kind === "template") {
+      this.draw();
+      this.templatePlacement.commit(drag.start, drag.atom, drag.angle);
+      return;
+    }
     if (drag.kind === "chain") {
       if(this.graph.atoms.length+Number(drag.atom<0)+drag.points.length>300)throw new Error("The editor limit is 300 atoms.");
       this.remember();
       let last=drag.atom<0?this.addAtom(drag.start):drag.atom;
       for(const point of drag.points){const next=this.addAtom(point);this.addBond(last,next,1);last=next;}
       this.selected={kind:"atom",index:last};this.changed();return;
-    }
-    if (drag.kind === "move") {
-      const before = drag.previous.atoms[drag.atom], after = this.graph.atoms[drag.atom];
-      if (Math.hypot(before.x - after.x, before.y - after.y) < .001) { this.graph = drag.previous; this.draw(); return; }
-      this.remember(drag.previous); this.changed(); return;
     }
     if (this.graph.atoms.length + Number(drag.atom < 0) + Number(drag.target < 0) > 300) throw new Error("The editor limit is 300 atoms.");
     this.remember();
@@ -365,11 +487,23 @@ class MonomerSketcher {
   }
   node(name, attrs = {}, text) { const e = document.createElementNS("http://www.w3.org/2000/svg", name); Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v)); if (text !== undefined) e.textContent = text; return e; }
   draw() {
-    if(this.classicMode&&this.lastDrawnScale!==this.scale){
+    if(this.lastDrawnScale!==this.scale){
       this.lastDrawnScale=this.scale;this.svg.dispatchEvent(new Event("sketchzoom"));
     }
     const s = this.svg; s.replaceChildren();
-    if(this.tool.startsWith("ring") && this.hover?.kind==="bond"){
+    if(this.drag?.kind === "ring") {
+      const {start, atom, bond, count, angle, side} = this.drag;
+      let outline;
+      if (bond >= 0) {
+        const edge = this.graph.bonds[bond], points = this.fusedRingPoints(edge, count, side);
+        if (points) outline = [this.graph.atoms[edge.b], ...points, this.graph.atoms[edge.a]];
+      } else {
+        const points = this.ringPoints(start, atom, count, angle);
+        outline = [...points, points[0]];
+      }
+      if (outline) s.append(this.node("polyline", {class:"sketch-ring-preview", points:outline.map(p=>this.screen(p).join(",")).join(" "),
+        fill:"none", stroke:"#258473", "stroke-width":1.8, "stroke-dasharray":"4 3", "pointer-events":"none"}));
+    } else if(!this.drag && !this.templatePlacement && this.tool.startsWith("ring") && this.hover?.kind==="bond"){
       const edge=this.graph.bonds[this.hover.index], points=this.fusedRingPoints(edge,this.tool==="ring5"?5:6);
       if(points)s.append(this.node("polyline",{points:[this.graph.atoms[edge.b],...points,this.graph.atoms[edge.a]].map(p=>this.screen(p).join(",")).join(" "),fill:"none",stroke:"#258473","stroke-width":1.8,"stroke-dasharray":"4 3","pointer-events":"none"}));
     }
@@ -420,6 +554,7 @@ class MonomerSketcher {
       const points=[this.drag.start,...this.drag.points].map(p=>this.screen(p).join(",")).join(" ");
       s.append(this.node("polyline",{points,fill:"none",stroke:"#258473","stroke-width":2,"stroke-dasharray":"5 3"}));
     }
+    if (this.drag?.kind === "template") this.templatePlacement.preview(this.drag.start, this.drag.atom, this.drag.angle);
     this.onSelect(this.selected?.kind === "atom" ? this.graph.atoms[this.selected.index] : null);
   }
 }
