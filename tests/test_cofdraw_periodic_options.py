@@ -115,6 +115,14 @@ def test_cof300_recorded_projection_opens_published_interpenetrated_crystal(tmp_
         shutil.copytree(data/folder,tmp_path/folder,ignore=shutil.ignore_patterns('exports'))
     with TestClient(create_desktop_app(tmp_path)) as client:
         source='cof-300-projection-v1'
+        options = client.post('/api/drawing/repeat-options', json={'source_recipe_id': source}).json()
+        assert [(row['value'], row['label']) for row in options['extents']] == [
+            (1, 'Source projection'), ('junction', 'Tetrahedral junction')]
+        drawing = client.post('/api/drawing/repeat', json={
+            'source_recipe_id': source, 'extent_mode': 'junction', 'repeats': 1, 'defer_png': True}).json()
+        assert drawing['summary']['coordination'] == 4
+        assert drawing['summary']['source_drawing_basis']['recipe_id'] == source
+        assert client.get(drawing['downloads']['svg']).is_success
         result=client.post('/api/drawing/science/build-periodic',json={
             'source_recipe_id':source,'repeats':[2,1,2]}).json()
         s=result['structure']

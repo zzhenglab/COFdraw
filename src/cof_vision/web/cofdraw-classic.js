@@ -59,7 +59,7 @@
       }).catch(()=>{tile.title=row.name+" · preview unavailable";});
       tile.onclick=async()=>{
         list.value=String(pageStart+index);await showTemplate();
-        if(fragment&&rows[Number(list.value)]===row){openShelf(false);arm(true);canvas.focus();sketchMessage("Click to place. Point at an atom to attach. Esc cancels.");}
+        if(fragment&&rows[Number(list.value)]===row){openShelf(false);arm(true);canvas.focus();sketchMessage("Click to place or attach to an atom. Drag to aim. Esc cancels.");}
       };
     });
   }
@@ -78,7 +78,9 @@
   const view=new MonomerSketcher(preview);
   preview.setAttribute("aria-disabled","true");
   function arm(value){
+    if (sketcher.drag?.kind === "template") sketcher.cancelDrag();
     armed=value;
+    sketcher.templatePlacement = value ? {preview:previewPlacement, commit:placeOnSheet} : null;
     $("classic-place").setAttribute("aria-pressed",String(value));
     canvas.classList.toggle("placing",value);
     canvas.querySelector(".placement-preview")?.remove();
@@ -139,7 +141,7 @@
       else $("build").click();
     }catch(error){sketchMessage(error.message,true);}
   });
-  dialog.addEventListener("close",()=>{arm(false);openShelf(false);});
+  dialog.addEventListener("close",()=>{sketcher.cancelDrag();arm(false);openShelf(false);});
   dialog.addEventListener("cancel",e=>{if(sketchBusy)e.preventDefault();});
   canvas.addEventListener("sketchtool",()=>arm(false));
   function chooseAtom(index){
@@ -198,27 +200,30 @@
     if(!preview.hasPointerCapture(e.pointerId))return;
     preview.releasePointerCapture(e.pointerId);
     const rect=canvas.getBoundingClientRect();
-    if(fragment&&e.clientX>=rect.left&&e.clientX<=rect.right&&e.clientY>=rect.top&&e.clientY<=rect.bottom)placeOnSheet(e);
+    if(fragment&&e.clientX>=rect.left&&e.clientX<=rect.right&&e.clientY>=rect.top&&e.clientY<=rect.bottom){
+      const p=sketcher.position(e);
+      placeOnSheet(p,sketcher.atomAt(p));
+    }
   });
   // The preview is a site picker. Only the main sheet edits molecules.
   $("classic-place").addEventListener("click",()=>{
     if(!fragment||sketchBusy)return;
     if(sketchTextPending){sketchMessage("Load your edited SMILES before placing a template.",true);return;}
     arm(!armed);
-    if(armed){openShelf(false);sketchMessage("Click to place. Point at an atom to attach. Esc cancels.");}
+    if(armed){openShelf(false);sketchMessage("Click to place or attach to an atom. Drag to aim. Esc cancels.");}
     canvas.focus();
   });
-  function combine(source, site, target, point){
+  function combine(source, site, target, point, direction){
     const graph=sketcher.exportGraph(),offset=graph.atoms.length;
     if(offset+source.atoms.length>300)throw new Error("The editor limit is 300 atoms.");
     let angle=0,base=point;
     if(target>=0){
       sketcher.connectivityEditable();
       view.connectivityEditable();
-      const direction=sketcher.openAngle(target);
+      direction ??= sketcher.openAngle(target, 1);
       base=sketcher.endAt(graph.atoms[target],direction);
-      angle=direction+Math.PI-view.openAngle(site);
     }
+    if(direction != null) angle=direction+Math.PI-view.openAngle(site, 1);
     const pivot=source.atoms[site],c=Math.cos(angle),s=Math.sin(angle);
     for(const atom of source.atoms){
       const dx=atom.x-pivot.x,dy=atom.y-pivot.y;
@@ -236,12 +241,10 @@
     }
     return graph;
   }
-  canvas.addEventListener("pointermove",e=>{
-    if(!armed||!fragment)return;
-    const point=sketcher.position(e),target=sketcher.atomAt(point);
+  function previewPlacement(point, target, direction){
     canvas.querySelector(".placement-preview")?.remove();
     let graph;
-    try{graph=combine(fragment,Number(anchor.value),target,point);}catch{return;}
+    try{graph=combine(fragment,Number(anchor.value),target,point,direction);}catch{return;}
     const ghost=sketcher.node("g",{class:"placement-preview",opacity:.65,"pointer-events":"none"});
     for(const b of graph.bonds.slice(sketcher.graph.bonds.length)){
       const [x1,y1]=sketcher.screen(graph.atoms[b.a]),[x2,y2]=sketcher.screen(graph.atoms[b.b]);
@@ -252,13 +255,17 @@
       const [x,y]=sketcher.screen(a);ghost.append(sketcher.node("text",{x,y,fill:"#1764a4","text-anchor":"middle"},a.element));
     });
     canvas.append(ghost);
+  }
+  canvas.addEventListener("pointermove",e=>{
+    if(!armed||!fragment||sketcher.drag)return;
+    const p=sketcher.position(e);
+    previewPlacement(p,sketcher.atomAt(p));
   });
-  async function placeOnSheet(event){
+  async function placeOnSheet(point,target,direction=null){
     if(sketchBusy)return;
     if(sketchTextPending){sketchMessage("Load your edited SMILES before placing a template.",true);return;}
     try{
-      const point=sketcher.position(event),target=sketcher.atomAt(point);
-      const graph=combine(fragment,Number(anchor.value),target,point);
+      const graph=combine(fragment,Number(anchor.value),target,point,direction);
       const center=[...sketcher.center],scale=sketcher.scale;
       // A worksheet can hold several fragments while the chemist joins them.
       // Check valence on attached products before committing the edit.
@@ -277,10 +284,6 @@
     }catch(e){sketchMessage(e.message,true);}
     finally{syncControls();}
   }
-  canvas.addEventListener("pointerdown",event=>{
-    if(!armed||event.button!==0)return;
-    event.preventDefault();event.stopImmediatePropagation();placeOnSheet(event);
-  },true);
   dialog.addEventListener("keydown",e=>{
     if(e.key==="Escape"&&armed){e.preventDefault();e.stopPropagation();arm(false);sketchMessage("Placement cancelled.");}
   },true);
@@ -302,9 +305,9 @@
       sketchMessage(added.length+" structures imported from "+file.name+(result.skipped?" · "+result.skipped+" unsupported fragments skipped.":"."));
     }catch(error){sketchMessage(error.message,true);}
   });
-  function zoom(factor){sketcher.scale=Math.max(5,Math.min(120,sketcher.scale*factor));sketcher.draw();}
+  function zoom(factor){sketcher.setScale(sketcher.scale*factor);}
   const zoomLevel=$('classic-zoom-level');
-  zoomLevel.onchange=()=>{if(zoomLevel.value!=='current'){sketcher.scale=35*parseInt(zoomLevel.value,10)/100;sketcher.draw();}};
+  zoomLevel.onchange=()=>{if(zoomLevel.value!=='current')sketcher.setScale(35*parseInt(zoomLevel.value,10)/100);};
   canvas.addEventListener('sketchzoom',()=>{zoomLevel.options[0].textContent=Math.round(sketcher.scale/35*100)+'%';zoomLevel.value='current';});
   $("classic-minus").onclick=()=>zoom(1/1.25);$("classic-plus").onclick=()=>zoom(1.25);
   $("classic-fit").onclick=()=>{sketcher.fit();sketcher.draw();};

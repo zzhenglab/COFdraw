@@ -43,7 +43,73 @@ def bridge_overlap_cost(points,links,cameras):
     return costs
 
 
+# Select the illustrated motif only for these specific reference phases.
+# COF-105/108: Science 316, Fig. 3B/C. 3D-Py-COF: JACS 2016, 10.1021/jacs.6b00652.
+# 3D-TPB-COF-Ph: JACS 2021, 10.1021/jacs.1c03042.
+_REFERENCE_SEGMENTS = {
+    'curated-16250N3': (1, 'Four-junction window with two tetrahedral TAPM and two pyrene nodes'),
+    'curated-07013N3': (2, 'Adjoining six- and eight-junction windows in one bor framework'),
+    'curated-07012N3': (2, 'Two adjoining eight-junction windows in one ctn framework'),
+    'curated-21271N3': (1, 'Four-junction window and a bonded strand passing through it in the same ljh net'),
+}
+
+
+def _thread_through_window(window, neighbors, point, arm_points):
+    """Find a short, attached molecular path through the interior of this ring.
+
+    Intersect the CIF-derived arm centreline with a triangle fan spanning
+    the four junctions. A crossing in the final 2D projection is insufficient.
+    """
+    polygon = np.array([point(v) for v in window])
+    midpoint = polygon.mean(0)
+    a = polygon - midpoint
+    b = np.roll(a, -1, axis=0)
+    normals = np.cross(a, b)
+    norm2 = np.sum(normals * normals, axis=1)
+    if min(norm2) < 1.e-8:
+        return None
+
+    def intersections(arm):
+        hits = []
+        for start, end in zip(arm, arm[1:]):
+            delta = end - start
+            denom = normals @ delta
+            t = (normals @ (midpoint-start)) / np.where(abs(denom)>1.e-8, denom, np.inf)
+            offsets = start + t[:, None]*delta - midpoint
+            u = np.sum(np.cross(offsets, b)*normals, axis=1) / norm2
+            v = np.sum(np.cross(a, offsets)*normals, axis=1) / norm2
+            # Omit grazes at a triangle edge or the end of an arm segment.
+            inside = (t>1.e-6)&(t<1-1.e-6)&(u>1.e-6)&(v>1.e-6)&(u+v<1-1.e-6)
+            hits.extend(np.linalg.norm(offsets[inside], axis=1).tolist())
+        return hits
+
+    paths = {v: [v] for v in window}
+    queue = deque(window)
+    best = None
+    while queue:
+        site = queue.popleft()
+        path = paths[site]
+        for other in sorted(neighbors(site)):
+            if other in window or other in path:
+                continue
+            if site not in window:
+                hits = intersections(arm_points(site, other))
+                if len(hits)==1:
+                    key = (len(path), hits[0], path + [other])
+                    if best is None or key < best:
+                        best = key
+            if other not in paths and len(path)<3:
+                paths[other] = path + [other]
+                queue.append(other)
+    return best[2] if best else None
+
+
 def reference_framework(structure, edges, limit=4, *, periodic_rank=3):
+    patches, topology, _ = reference_segments(structure, edges, limit, periodic_rank=periodic_rank)
+    return patches, topology
+
+
+def reference_segments(structure, edges, limit=4, *, periodic_rank=3, template_id=None):
     """Contract local molecular rings, then follow bonds between branching residues.
 
     Every vertex includes its lattice image. An edge touching the opposite face
@@ -81,7 +147,7 @@ def reference_framework(structure, edges, limit=4, *, periodic_rank=3):
         while queue:
             site=queue.pop();n=site[0]
             if n in owner:
-                if offset[n]!=site[1:]:return {}, None
+                if offset[n]!=site[1:]:return {}, None, None
                 continue
             owner[n]=group;offset[n]=site[1:];members.add(site)
             queue.extend(adjacent(site,local))
@@ -100,7 +166,7 @@ def reference_framework(structure, edges, limit=4, *, periodic_rank=3):
         keep-=ends
     net=[sorted(v for v in row if v[0] in keep) for row in residue]
     junctions={i for i in keep if len(net[i])>=3}
-    if not junctions:return {}, None
+    if not junctions:return {}, None, None
     arms={i:{} for i in junctions}
     for i in junctions:
         root=(i,0,0,0)
@@ -110,7 +176,7 @@ def reference_framework(structure, edges, limit=4, *, periodic_rank=3):
                 upcoming=set(adjacent(site,net))-{previous}
                 if len(upcoming)!=1:break
                 path.append(site);previous,site=site,upcoming.pop()
-            if site[0] not in junctions or site==root or site in arms[i]:return {}, None
+            if site[0] not in junctions or site==root or site in arms[i]:return {}, None, None
             arms[i][site]=path
     def neighbors(v):
         return [translated(w,v) for w in arms[v[0]]]
@@ -127,7 +193,7 @@ def reference_framework(structure, edges, limit=4, *, periodic_rank=3):
         return None
     start=(min(junctions),0,0,0)
     first=next((p for b in sorted(neighbors(start)) if (p:=other_face(start,b,set(),10))),None)
-    if not first:return {}, None
+    if not first:return {}, None, None
     cell=np.asarray(structure["cell"])
     centers=[np.mean([np.asarray(atoms[i]["fractional"])+[x,y,z] for i,x,y,z in group],axis=0) for group in groups]
     # Wrap each centroid into the primitive cell. Its incident edges must carry
@@ -148,7 +214,7 @@ def reference_framework(structure, edges, limit=4, *, periodic_rank=3):
     contracted=[dict(a=a,b=b,translation=t) for a,b,*t in spans]
     components,_=_components(len(ordered),contracted,cell)
     if any(group['periodic_rank']!=periodic_rank for group in components):
-        return {}, None
+        return {}, None, None
     topology=dict(kind='Molecular junctions from distance-inferred CIF bonds',
                   points=[np.maximum(0.,centers[g]-images[g]).tolist() for g in ordered],
                   site_ids=[site[0] for site in anchors],
@@ -158,15 +224,25 @@ def reference_framework(structure, edges, limit=4, *, periodic_rank=3):
         return np.mean([(centers[i]+[x,y,z])@cell for i,x,y,z in loop],axis=0)
     def ring_edges(loop):
         return {tuple(sorted((a,b))) for a,b in zip(loop,loop[1:]+loop[:1])}
-    def sites_for(loop):
+    def arm_path(a,b):
+        target=(b[0],*(v-u for u,v in zip(a[1:],b[1:])))
+        return [translated(p,a) for p in arms[a[0]][target]]
+
+    def point(v):
+        return (centers[v[0]]+v[1:])@cell
+
+    def sites_for(loop, *, closed=True, complete_arms=False):
         cluster=set(loop)
-        for a,b in zip(loop,loop[1:]+loop[:1]):
-            target=(b[0],*(v-u for u,v in zip(a[1:],b[1:])))
-            cluster.update(translated(p,a) for p in arms[a[0]][target])
+        for a,b in zip(loop,loop[1:]+(loop[:1] if closed else [])):
+            cluster.update(arm_path(a,b))
         # A complete tetraaryl node includes the two aryl rings that lead out
         # of a circuit. Carry each adjacent cyclic residue to the cut so that
         # continuation marks appear beyond the ring, not on a bare Si or C.
         for g in loop:
+            if complete_arms:
+                # Keep exocyclic aryl arms of a pyrene or phenyl-substituted
+                # tetratopic junction, including those pointing out of the crop.
+                cluster.update(s for s in adjacent(g,residue) if len(groups[s[0]])>=6)
             if len(groups[g[0]])!=1 or len(net[g[0]])!=4:
                 continue
             atom=next(iter(groups[g[0]]))[0]
@@ -184,6 +260,8 @@ def reference_framework(structure, edges, limit=4, *, periodic_rank=3):
     direction=np.linalg.svd(points-points.mean(0),full_matrices=False)[2][-1].tolist()
     patches={};loops=[first];used=ring_edges(first);site_images=sites_for(first)
     rejected=set()
+    choice = _REFERENCE_SEGMENTS.get(template_id)
+    segment = None
     while len(loops)<=limit:
         n=len(loops)
         if n>1:
@@ -204,6 +282,20 @@ def reference_framework(structure, edges, limit=4, *, periodic_rank=3):
             direction=cameras[np.argmax(exposure.min(0)+.65*shortening.min(0)+.18*exposure.mean(0)-2*overlap)].tolist()
         patches[n]=dict(circuits=n,site_images=[[i,[x,y,z]] for i,x,y,z in sorted(site_images)],direction=direction)
         patches[n]["junction_loops"]=[[(centers[i]+[x,y,z]).tolist() for i,x,y,z in loop] for loop in loops]
+        if choice and choice[0] == n:
+            shown = set().union(*(sites_for(loop, complete_arms=True) for loop in loops))
+            segment = dict(caption=choice[1], direction=direction, window_sizes=[len(loop) for loop in loops])
+            if template_id == 'curated-21271N3':
+                def arm_points(a,b):
+                    return np.array([point(p) for p in [a, *arm_path(a,b), b]])
+                strand = _thread_through_window(first, neighbors, point, arm_points)
+                if strand:
+                    shown.update(sites_for(strand, closed=False, complete_arms=True))
+                    segment['window_xyz'] = [point(v).tolist() for v in first]
+                    segment['thread_xyz'] = arm_points(*strand[-2:]).tolist()
+                else:
+                    segment['caption'] = 'Four-junction window in the reported ljh model'
+            segment['site_images'] = [[i,[x,y,z]] for i,x,y,z in sorted(shown)]
         if n==limit:break
         options={}
         for loop in loops:
@@ -219,4 +311,4 @@ def reference_framework(structure, edges, limit=4, *, periodic_rank=3):
         midpoint=np.mean([centroid(loop) for loop in loops],axis=0)
         selected=min(options.values(),key=lambda v:(-len(ring_edges(v)&used),len(v),np.linalg.norm(centroid(v)-midpoint),v))
         loops.append(selected);used.update(ring_edges(selected));site_images.update(sites_for(selected))
-    return patches, topology
+    return patches, topology, segment

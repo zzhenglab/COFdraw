@@ -11,8 +11,10 @@ import numpy as np
 import pytest
 from rdkit import Chem
 
-from cof_vision.cofdraw_chemistry import prepare_template
+from cof_vision.cofdraw_chemistry import design_signature, prepare_template
 from cof_vision.cofdraw_core import render_styled
+from cof_vision.cofdraw_layout import layout_diagnostics
+from cof_vision.cofdraw_repeat import repeat_patch
 from cof_vision.framework_drawing import VERSION, build_patch
 
 
@@ -205,7 +207,7 @@ def test_hcb_imines_follow_the_equivalent_linker_poses(spacer, steps, defined_az
     ('tfb','tapb','hcb_3_3',3), ('tfb','oda44','hcb_3_2',3),
     ('ta','pytta','sql_4_2',4), ('hexaformylbenzene','pa','hxl_6_2',6),
 ])
-def test_all_imines_at_each_equivalent_node_turn_the_same_way(a, b, template, coordination):
+def test_imine_turns_follow_node_symmetry_including_continuation_arms(a, b, template, coordination):
     rows = json.loads((ROOT/'data/framework-drawing/catalog/current.json').read_bytes())['monomer_presets']
     smiles = {row['id']: row['smiles'] for row in rows}
     smiles['hexaformylbenzene'] = 'O=Cc1c(C=O)c(C=O)c(C=O)c(C=O)c1C=O'
@@ -231,12 +233,18 @@ def test_all_imines_at_each_equivalent_node_turn_the_same_way(a, b, template, co
             k = next(n.GetIdx() for n in atom.GetNeighbors() if n.GetIdx()!=j)
             radial, bend = xy[i]-xy[k], xy[j]-xy[i]
             turn = np.degrees(np.arctan2(radial[0]*bend[1]-radial[1]*bend[0], radial@bend))
-            arms.append((turn, outside[0].GetAtomicNum()==0))
+            arms.append((np.arctan2(radial[1], radial[0]), turn, outside[0].GetAtomicNum()==0))
         assert len(arms) == coordination
-        assert sum(is_stub for _,is_stub in arms) == coordination - 2
-        # A rectangular pyrene four-arm node can depart from the square angle.
-        tolerance = 1 if coordination == 3 else 10
-        assert all(abs(turn - 60) < tolerance for turn,_ in arms)
+        assert sum(is_stub for _, _, is_stub in arms) == coordination - 2
+        turns = np.array([turn for _, turn, _ in sorted(arms)])
+        if template == 'sql_4_2':
+            # The arms of the rectangular pyrene are related by reflection.
+            # Around the rim, each signed bend mirrors the next one.
+            np.testing.assert_allclose(abs(turns), 60, atol=1)
+            assert np.all(turns * np.roll(turns, 1) < 0)
+        else:
+            tolerance = 1 if coordination == 3 else 10
+            np.testing.assert_allclose(turns, 60, atol=tolerance)
     assert nodes == {3: 6, 4: 4, 6: 3}[coordination]
 
 
@@ -252,7 +260,8 @@ def test_straight_imine_linker_ends_bend_to_opposite_sides(aldehyde, amine, net,
     smiles['phenyl-ta'] = 'O=Cc1c(-c2ccccc2)cc(C=O)cc1'
     smiles['hexaaldehyde'] = 'O=Cc1c(C=O)c(C=O)c(C=O)c(C=O)c1C=O'
     recipe = prepare_template(smiles[aldehyde], smiles[amine], 'imine', aldehyde, amine, blocks, net)
-    mol, audit = build_patch(dict(schema_version=VERSION, recipe_id='straight-linker', **recipe))
+    recipe.update(schema_version=VERSION, recipe_id='straight-linker', design_template_signature=design_signature(recipe))
+    mol, audit = build_patch(recipe)
     xy = mol.GetConformer().GetPositions()[:, :2]
     owners = [row['instance'] for row in audit['atom_origin']]
     rods = [row['id'] for row in recipe['instances'] if recipe['components'][row['component']]['connectivity'] == 2]
@@ -282,5 +291,14 @@ def test_straight_imine_linker_ends_bend_to_opposite_sides(aldehyde, amine, net,
         assert audit['layout_refinement']['quality'] == 'needs_review'
         assert audit['layout_diagnostics']['nonbonded_overlap_pairs'] == []
         assert len(audit['layout_diagnostics']['nonincident_bond_crossings']) == 12
+    elif net == 'sql_4_2':
+        # Long azidohexoxy substituents need room to clear the neighboring pyrene arms.
+        sheet, origins, _, summary, _ = repeat_patch(recipe, 2)
+        assert summary['pore_count'] == 4
+        expanded = layout_diagnostics(sheet, sheet.GetConformer().GetPositions(), origins)
+        for geometry in (audit['layout_diagnostics'], expanded):
+            assert geometry['nonbonded_overlap_pairs'] == []
+            assert geometry['nonincident_bond_crossings'] == []
+            assert geometry['bond_length_outliers_35percent'] == 0
     else:
         assert audit['layout_refinement']['quality'] == 'regular'

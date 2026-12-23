@@ -108,6 +108,15 @@ def test_monomer_order_reversed_safely_and_names_are_exact(library):
     assert alias["source_recipe_id"] is None
 
 
+@pytest.mark.parametrize("name,aldehyde,amine", [("Py-1P", "ta", "pytta"), ("ILCOF-1", "tfppy", "pa")])
+def test_named_pyrene_imines_use_reported_precursors_and_sql(name, aldehyde, amine, library):
+    result = describe_cof(f"Draw {name}", library)
+    assert result["status"] == "ready", result["unresolved"]
+    selection = result["selection"]
+    assert (selection["monomer_a_id"], selection["monomer_b_id"]) == (aldehyde, amine)
+    assert result["prepare_request"]["template_id"] == "sql_4_2"
+
+
 def test_inferred_choices_are_disclosed_without_inheriting_source_identity(library):
     result = describe_cof("Draw TFB and TAPB in pastel colors", library)
     assert result["status"] == "ready"
@@ -405,6 +414,12 @@ def test_pts_from_selected_monomers(library, pair):
     assert len(used) == len(set(used)) == 48
     degrees = Counter(instance for instance, port in used)
     assert len(degrees) == 22 and max(degrees.values()) == 4
+    # The side view preserves molecular heights and separates the projected node rows.
+    stored = recipe["atom_coordinates"]
+    xyz = np.array([atom["xyz"] for atom in stored])
+    xy = np.array([atom["xy"] for atom in stored])
+    assert np.allclose(xy[:, 1], xyz[:, 2])
+    assert np.allclose(xy[:, 0], (xyz[:, 0] - 2 * xyz[:, 1]) / np.sqrt(5), atol=2e-5)
     model = patch_3d(recipe)
     assert model["kind"] == "finite_pts_patch" and not model["periodic"]
     assert model['view_extent'] == {'label': 'Coordination shells', 'count': 2, 'counts': [1,2,3,4]}

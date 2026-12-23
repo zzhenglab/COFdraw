@@ -5,6 +5,152 @@ from pathlib import Path
 from urllib.parse import urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+def check_sketch_gestures(page, out):
+    """Use the editor controls and check the saved molecule independently of the preview."""
+    from math import atan2, cos, degrees, dist, radians, sin
+    from rdkit import Chem
+    from rdkit.Chem import rdMolDescriptors, rdMolTransforms
+
+    canvas = page.locator('#monomer-canvas')
+    graph = lambda: page.evaluate("sketcher.exportGraph()")
+
+    def client(x, y):
+        return canvas.evaluate("""(svg, xy) => {
+            const p = new DOMPoint(...sketcher.screen({x: xy[0], y: xy[1]})).matrixTransform(svg.getScreenCTM());
+            return [p.x, p.y];
+        }""", [x, y])
+
+    def aim(x, y, angle, length=2):
+        return client(x + length*cos(radians(angle)), y + length*sin(radians(angle)))
+
+    def hold(start, end):
+        page.mouse.move(*start)
+        page.mouse.down()
+        page.mouse.move(*end, steps=5)
+
+    def clear():
+        page.locator('#sketch-clear').click()
+
+    def single():
+        page.get_by_role('button', name='Single bond', exact=True).click()
+
+    def benzene():
+        page.get_by_role('button', name='Benzene ring', exact=True).click()
+
+    # Build the three-armed sketch by clicking every bond and terminal ring.
+    clear()
+    single()
+    for _ in range(3):
+        page.mouse.click(*client(0, 0))
+    arms = graph()['atoms']
+    assert len(arms) == 4
+    benzene()
+    for atom in arms[1:]:
+        page.mouse.click(*client(atom['x'], atom['y']))
+    with page.expect_download() as saved:
+        page.locator('#sketch-export').click()
+    saved.value.save_as(out/'three-phenyl-arms.mol')
+    mol = Chem.MolFromMolFile(str(out/'three-phenyl-arms.mol'))
+    assert rdMolDescriptors.CalcMolFormula(mol) == 'C19H16'
+    center, = [a for a in mol.GetAtoms() if not a.IsInRing()]
+    for tip in center.GetNeighbors():
+        rim = [n for n in tip.GetNeighbors() if n.IsInRing()]
+        assert len(rim) == 2
+        for neighbor in rim:
+            angle = rdMolTransforms.GetAngleDeg(mol.GetConformer(), center.GetIdx(), tip.GetIdx(), neighbor.GetIdx())
+            assert abs(angle - 120) < .1, angle
+    canvas.screenshot(path=str(out/'three-phenyl-arms.png'))
+
+    # Rotate a blank ring off the usual angle grid. Escape abandons the preview.
+    clear()
+    empty = graph()
+    start = client(0, 0)
+    target = aim(0, 0, 17)
+    hold(start, target)
+    assert graph() == empty and canvas.locator('[stroke-dasharray]').count() > 0
+    page.keyboard.press('Escape')
+    page.mouse.up()
+    assert page.locator('#sketch-dialog').is_visible() and graph() == empty
+    hold(start, target)
+    page.mouse.up()
+    ring = graph()
+    assert len(ring['atoms']) == len(ring['bonds']) == 6
+    assert min(abs(degrees(atan2(a['y'], a['x'])) - 17) for a in ring['atoms']) < 1.5
+    page.locator('#sketch-undo').click()
+    assert graph() == empty
+    page.locator('#sketch-redo').click()
+    assert graph() == ring
+
+    # An aimed bond preserves a standard bond length across zoom levels.
+    single()
+    atom = max(ring['atoms'], key=lambda a: a['x'])
+    x, y = atom['x'], atom['y']
+    start = client(x, y)
+    hold(start, aim(x, y, 24, 3))
+    assert graph() == ring
+    page.mouse.up()
+    current = graph()
+    new = current['atoms'][-1]
+    assert abs(degrees(atan2(new['y'] - y, new['x'] - x)) - 24) < 1.5
+    assert abs(dist([new['x'], new['y']], [x, y]) - 1.5) < .02
+
+    # Both toolbar modes zoom under the pointer, including after an off-center zoom.
+    for mode in ('full', 'compact'):
+        if mode == 'compact':
+            page.locator('#classic-switch').click()
+        cursor = client(x, y)
+        before = page.evaluate('sketcher.scale')
+        page.mouse.move(*cursor)
+        page.mouse.wheel(0, -160)
+        page.wait_for_function('initial => sketcher.scale > initial', arg=before)
+        assert dist(cursor, client(x, y)) < 1.
+        larger = page.evaluate('sketcher.scale')
+        page.mouse.wheel(0, 160)
+        page.wait_for_function('initial => sketcher.scale < initial', arg=larger)
+        assert dist(cursor, client(x, y)) < 1. and graph() == current
+    page.locator('#classic-switch').click()
+
+    # A terminal ring drag rotates the ring around that atom. Dragging a bond
+    # chooses the side of a fused ring while preserving both shared atoms.
+    clear()
+    single()
+    page.mouse.click(*client(0, 0))
+    base = graph()
+    a, b = base['atoms']
+    benzene()
+    hold(client(b['x'], b['y']), aim(b['x'], b['y'], -24))
+    page.mouse.up()
+    joined = graph()['atoms']
+    assert len(joined) == 7 and joined[:2] == base['atoms']
+    center_x = sum(p['x'] for p in joined[1:])/6
+    center_y = sum(p['y'] for p in joined[1:])/6
+    assert abs(degrees(atan2(center_y - b['y'], center_x - b['x'])) + 24) < 1.5
+    page.locator('#sketch-undo').click()
+    mx, my = (a['x'] + b['x'])/2, (a['y'] + b['y'])/2
+    dx, dy = b['x'] - a['x'], b['y'] - a['y']
+    for side in (-1, 1):
+        hold(client(mx, my), client(mx - side*dy, my + side*dx))
+        assert graph() == base
+        page.mouse.up()
+        fused = graph()['atoms']
+        assert len(fused) == 6 and fused[:2] == base['atoms']
+        assert all(side*(dx*(p['y'] - my) - dy*(p['x'] - mx)) > 0 for p in fused[2:])
+        page.locator('#sketch-undo').click()
+
+    # A shelf template uses its chosen attachment site during the same gesture.
+    page.locator('#classic-templates').click()
+    page.locator('#classic-category').select_option('Ring systems')
+    page.get_by_role('button', name='Phenyl', exact=True).click()
+    hold(client(b['x'], b['y']), aim(b['x'], b['y'], -42))
+    assert graph() == base
+    page.mouse.up()
+    page.locator('#sketch-formula').filter(has_text='C8H10').wait_for()
+    attached = graph()
+    join, = [bond for bond in attached['bonds'] if min(bond['a'], bond['b']) == 1 and max(bond['a'], bond['b']) >= 2]
+    tip = attached['atoms'][max(join['a'], join['b'])]
+    assert abs(degrees(atan2(tip['y'] - b['y'], tip['x'] - b['x'])) + 42) < 1.5
+
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--output-dir",type=Path,required=True)
@@ -173,22 +319,36 @@ def main():
           page.get_by_role("button",name="Close solubility screening").click()
           page.locator("#library-search").fill("")
           checks.append("Library aliases and reported solubility, solvent-volume scaling, and CSV export")
+          retained_b=page.locator('#smiles-b').input_value()
           page.locator('[data-id="tfb"] .library-use').click()
-          page.wait_for_function("() => document.querySelector('#library-target').value==='b'")
+          page.locator("#monomer-library-dialog").wait_for(state="hidden")
+          assert retained_b and page.locator('#smiles-b').input_value()==retained_b
+          page.locator('#card-b .library-open').click()
           assert page.locator('[data-id="tfb"]').count()==0
           page.locator("#library-show-all").check()
           assert page.locator('[data-id="tfb"] .library-use').is_disabled()
           page.locator('[data-id="tapb"] .library-use').click()
           page.locator("#monomer-library-dialog").wait_for(state="hidden")
-          checks.append("Choose A then B: incompatible partner actions remain visible and disabled")
+          checks.append("Choosing A retains a compatible B; the partner picker disables incompatible monomers")
           page.locator("#open-topology-library").click()
           assert page.locator(".topology-card").count()>0
           page.locator("#topology-search").fill("3D")
           assert page.locator(".topology-card").count()>0
-          assert all("Reference only" in text for text in page.locator(".reference-badge").all_text_contents())
+          catalog={row.get('label') or row['id']:row for row in library['topology_catalog']}
+          templates=library['templates']
+          parents={t.get('parent_net') for t in (templates.values() if isinstance(templates,dict) else templates)}
+          for card in page.locator('.topology-card').all():
+            row=catalog[card.locator('h3').inner_text()]
+            badge=card.locator('.reference-badge').inner_text()
+            if row.get('construction_supported'):
+              assert 'explicit template available' in badge
+            elif row['id'] in parents:
+              assert '3D building-block graph' in badge
+            else:
+              assert 'Reference only' in badge
           page.screenshot(path=str(out/"cofdraw-topology-reference.png"),full_page=True)
           page.locator('[aria-label="Close topology references"]').click()
-          checks.append("3D topology references remain browsable and explicitly nonconstructing")
+          checks.append("3D topology cards report their available drawing or reference capability")
         page.screenshot(path=str(out/"cofdraw-start.png"),full_page=True)
         checks.append("Local catalog loaded and real RDKit monomer SVG displayed")
         response=build()
@@ -265,8 +425,10 @@ def main():
         page.locator('#monomer-canvas text').filter(has_text='NH2').wait_for()
         assert 'OH' in page.locator('#monomer-canvas').text_content()
         checks.append('Validated aminophenol shows the terminal amine and hydroxyl hydrogens in the sketch')
+        check_sketch_gestures(page,out)
+        checks.append('Clicked phenyl angles, aimed rings and bonds, undo and cursor-centered wheel zoom')
         page.locator("#sketch-clear").click()
-        page.locator('[data-tool="ring-aromatic"]').click()
+        page.get_by_role('button', name='Benzene ring', exact=True).click()
         canvas=page.locator("#monomer-canvas").bounding_box();page.mouse.click(canvas["x"]+canvas["width"]*.5,canvas["y"]+canvas["height"]*.5)
         midpoint=page.evaluate("""() => {const b=sketcher.graph.bonds[0],a=sketcher.graph.atoms[b.a],c=sketcher.graph.atoms[b.b];
             const p=sketcher.screen({x:(a.x+c.x)/2,y:(a.y+c.y)/2});const v=new DOMPoint(...p).matrixTransform(sketcher.svg.getScreenCTM());return [v.x,v.y];}""")
@@ -365,7 +527,8 @@ def main():
             assert square_result["audit"]["building_block_instances"]==square["instances"]
             if not page.locator('.identity-more').evaluate('element=>element.open'):
               page.locator('.identity-more > summary').click()
-            assert page.locator("#identity-key").inner_text()=="Unassigned design"
+            # A designed pore has no source COFex ID. The current UI hides the empty row.
+            assert page.locator("#identity-key").text_content()=="" and page.locator("#identity-key").is_hidden()
             page.locator("#framework-image").evaluate("i=>i.decode()")
             page.screenshot(path=str(out/"cofdraw-four-connected.png"),full_page=True)
             checks.append("Actual four-connected catalog monomers render their explicitly chosen template")
@@ -412,7 +575,7 @@ def main():
         page.locator("#geometry-options > summary").click()
         page.locator(".layout-details > summary").click()
         coordinate=page.locator("#layout-rows input").first;coordinate.fill(str(float(coordinate.input_value())+.1));coordinate.press("Tab")
-        assert page.locator("#identity-key").inner_text()=="Unassigned design"
+        assert page.locator("#identity-key").text_content()=="" and page.locator("#identity-key").is_hidden()
         with page.expect_response("**/api/drawing/render") as edited:page.locator("#render-changes").click()
         assert edited.value.status==200,edited.value.text();assert edited.value.json()["audit"]["cofex_id"] is None
         checks.append("Source coordinate edits strip active reference identity before re-render")

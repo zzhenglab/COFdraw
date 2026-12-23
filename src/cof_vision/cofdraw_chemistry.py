@@ -29,7 +29,7 @@ from . import cofdraw_spatial as spatial
 from . import cofdraw_planar as planar
 
 TEMPLATES = [
-    {"id":"branched_4_3","label":"3D bor · tetrahedral + tritopic","dimension":3,"parent_net":"bor","instances":6,"allow_pairs":[[3,4],[4,3]],"topology_label":None,"linkages":["imine","boronate_ester"],"description":"Finite projection of one to three circuits sharing junctions along a proposed bor incidence graph. The pair alone does not identify its crystal net."},
+    {"id":"branched_4_3","label":"3D bor · tetrahedral + triangular","shape_pair":["tetrahedral","triangular"],"dimension":3,"parent_net":"bor","instances":6,"allow_pairs":[[3,4],[4,3]],"topology_label":None,"linkages":["imine","boronate_ester"],"description":"Finite projection of one to three circuits sharing junctions along a proposed bor incidence graph. The pair alone does not identify its crystal net."},
     {"id":"hcb_3_3","label":"Hexagonal · 3c + 3c","instances":6,"allow_pairs":[[3,3]],"topology_label":"hcb","description":"Alternating trigonal vertices; one representative pore."},
     {"id":"hcb_3_2","label":"Hexagonal · 3c + 2c","instances":12,"allow_pairs":[[3,2],[2,3]],"topology_label":"hcb","description":"Trigonal nodes at six corners; linear linkers on the six edges."},
     {"id":"sql_4_2","label":"sql · Square · 4c + 2c","instances":8,"allow_pairs":[[4,2],[2,4]],"topology_label":"sql","description":"Four tetratopic corners joined by four linear linkers."},
@@ -380,6 +380,9 @@ def refresh_design_identity(recipe):
     selected=recipe.get("selected_template") or {}
     matched=recipe.get("design_template_signature")==design_signature(recipe)
     known=next((t for t in TEMPLATES if t["id"]==selected.get("id")),None) if matched else None
+    if known and known['id'] == 'branched_4_3' and not spatial.matches(known, spatial.component_shapes(recipe['components'])):
+        # Retain the finite graph of an older design accepted solely on site counts.
+        known = None
     if known and known["id"] in ("kgm_4_2", "dia_4_2", "pts_4_4", "mtf_4_3"):
         known = {**known, "instances": len(recipe["instances"])}
         if recipe.get("layout_kind") == "net_patch" and known["id"] in spatial.SPATIAL:
@@ -413,9 +416,9 @@ def net_geometry_error(template, counts, inspection, roles):
         if assignments[node] not in ('node','alternative_node') or assignments[1-node] != 'spacer':
             return "The Kagome drawing requires a four-arm angular node such as ETTA and a linear ditopic spacer."
     elif not spatial.matches(template, shapes):
+        if key == "branched_4_3":
+            return "The bor design requires a tetrahedral four-connected node and a triangular three-connected node."
         return "The attachment geometry does not fit this template."
-    elif key == "branched_4_3" and inspection[counts.index(4)].get("geometry_hint") != "tetrahedral":
-        return "The branched design requires a tetrahedral tetratopic monomer and a complementary tritopic monomer."
     elif template.get("topology_label") and ("tetrahedral" in shapes or "tetrahedral" in directions):
         return "A tetrahedral node requires 3D incidence; select a compatible spatial template."
     return None
@@ -567,12 +570,12 @@ def _assemble_template(components, linkage, instances, template_id, *, legacy_po
                   "b":{"instance":items[(i+1)%n]["id"],"port":items[(i+1)%n]["incoming_port"]},"bond_order":rule["join_bond_order"]}
                  for i in range(n-1 if open_chain else n)]
     geometry={}
-    if template_id == 'sql_4_4' and not legacy_pore:
+    if template_id in ('sql_4_2', 'sql_4_4') and not legacy_pore:
         from .cofdraw_repeat import sheet_face_geometry
         geometry = sheet_face_geometry(components, linkage, connections, template_id) or {}
         if geometry:
             selected = [dict(instance=item['id'], incoming_port=item['incoming_port'],
-                             outgoing_port=item['outgoing_port'], basis='Port assignment in the fitted square sheet')
+                             outgoing_port=item['outgoing_port'], basis='Port assignment in the fitted sql sheet')
                         for item in geometry['instances']]
     if template_id=="branched_4_3" or template_id in spatial.SPATIAL or template_id in planar.PLANAR:
         from .cofdraw_branched import branch_patch
@@ -595,7 +598,7 @@ def _assemble_template(components, linkage, instances, template_id, *, legacy_po
             "design_topology":net,"design_cofex_notation":notation,"design_catenation":"cat0",
             "design_identity_qualification":"Proposed design notation. Net is the chosen template, cat0 is assumed; neither is experimental identity or a CIF.",
             "compatibility":{"reactive_site_counts":counts,"roles":rule["roles"],"port_selection":selected,"monomers":inspection},**geometry}
-    if template_id == 'sql_4_4' and geometry:
+    if template_id in ('sql_4_2', 'sql_4_4') and geometry:
         recipe['coordinate_provenance']['layout_sha256'] = sheet_face_signature(recipe)
     if size_note:
         recipe['drawing_extent_note'] = size_note

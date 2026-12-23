@@ -69,6 +69,28 @@ def test_publication_lookup_uses_the_exact_precursor_set_and_keeps_distinct_repo
         assert len({r['name'] for r in multiple if not r['reviewed']}) > 1
 
 
+def test_pyal_and_pyam_reports_require_the_published_four_connected_monomers(tmp_path):
+    from fastapi.testclient import TestClient
+    from cof_vision.cofdraw_desktop import create_desktop_app
+
+    data = Path(__file__).resolve().parents[1] / 'data'
+    pyal = 'O=Cc1ccc(-c2cc(-c3ccc(C=O)cc3)c3ccc4c(-c5ccc(C=O)cc5)cc(-c5ccc(C=O)cc5)c5ccc2c3c54)cc1'
+    pyam = pyal.replace('O=Cc1', 'Nc1').replace('C=O', 'N')
+    tpbal = 'O=Cc1ccc(-c2cc(-c3ccc(C=O)cc3)c(-c3ccc(C=O)cc3)cc2-c2ccc(C=O)cc2)cc1'
+    tpbam = tpbal.replace('O=Cc1', 'Nc1').replace('C=O', 'N')
+    tapb = 'Nc1ccc(-c2cc(-c3ccc(N)cc3)cc(-c3ccc(N)cc3)c2)cc1'
+    doi = '10.1039/d3ta05173k'
+    with TestClient(create_desktop_app(data, output_root=tmp_path)) as client:
+        def paper_matches(a, b):
+            result = client.post('/api/drawing/published-precursors', json={'smiles': [a, b]})
+            assert result.status_code == 200
+            return {r['name'] for r in result.json()['matches'] if r['doi'].lower() == doi}
+
+        assert paper_matches(pyal, tpbam) == {'PyAl-TpbAm-COF'}
+        assert paper_matches(pyam, tpbal) == {'PyAm-TpbAl-COF'}
+        assert paper_matches(pyal, tapb) == set()
+
+
 def test_binary_partner_evidence_counts_dois_on_exact_compositions():
     from cof_vision.cofdraw_family_screen import binary_report_counts, partner_fingerprint
 

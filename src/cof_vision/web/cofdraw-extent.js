@@ -49,10 +49,10 @@ document.addEventListener('DOMContentLoaded',()=>{
     $('framework-image').src='.'+downloads.svg;
     $('drawing-summary').textContent=[s.extent,s.blocks+' blocks',s.atoms+' atoms',s.continuation_sites+' outward sites'].join(' · ');
     studio.showExports(downloads);
-    const exportNote=[s.figure_boundary?.note,s.cdxml_note].filter(Boolean).join(' ');
+    const exportNote=[s.projection_note,s.figure_boundary?.note,s.cdxml_note].filter(Boolean).join(' ');
     $('export-note').textContent=exportNote;$('export-note').hidden=!exportNote;
     showLegend(s);
-    feedback.textContent=base?.repeat_options?.spatial&&s.pore_count>0?'A circuit is a closed path through bonded building blocks in the proposed framework. Connected circuits share edges.':s.source_drawing_basis?'Neighboring pores use the precursor-derived layout.':'';
+    feedback.textContent=base?.repeat_options?.spatial&&s.pore_count>0?'A circuit is a closed path through bonded building blocks in the proposed framework. Connected circuits share edges.':s.source_drawing_basis?(base?.repeat_options?.spatial?'Junction drawn from the recorded precursors.':'Neighboring pores use the precursor-derived layout.'):'';
     visible=result;window.dispatchEvent(new CustomEvent('cofdraw:viewready',{detail:visible}));
   }
   function showLegend(s){

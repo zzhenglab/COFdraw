@@ -113,7 +113,7 @@
     const opt={...(spec.defaults?.[style]||{}),...styleOptions};
     const colors=opt.custom_palette||spec.palette_colors?.[opt.palette||'classic']||['#d82c2c','#264bd1'];
     const depthFade=style.startsWith('reticular_')||style==='depth_ink', wash=depthFade||style==='ring_fill';
-    const junction=usesJunction();
+    const junction=usesJunction()||(frameworkExtent==='junction_partner'&&$('crystal-drawing-view').value==='Framework drawing');
     const blockInk=['reticular_blocks','red_blue','bold_color'].includes(style);
     const scheme=opt.element_scheme&&opt.element_scheme!=='style_default'?opt.element_scheme:
       style==='element_compact'?'jewel':style==='hetero_colors'?'conventional':'';
@@ -316,9 +316,10 @@
     if(type==='Framework drawing'){
       const rows=[{value:'projection',label:'Framework projection'}];
       if(report.chemical_junction_svg)rows.push({value:'junction',label:'Tetrahedral junction'});
+      if(report.partner_junction)rows.push({value:'junction_partner',label:report.partner_junction.label});
       rows.push(...circuits);
       window.COFdrawExtent?.setCrystalOptions(rows,frameworkExtent==='circuit'?String(count):frameworkExtent,value=>{
-        frameworkExtent=['projection','junction'].includes(value)?value:'circuit';
+        frameworkExtent=['projection','junction','junction_partner'].includes(value)?value:'circuit';
         drawView(frameworkExtent==='circuit'?Number(value):1);
       });
     }else if(type==='Projected circuit'){
@@ -331,10 +332,11 @@
     if(!report)return;
     const token=++job, model=report, type=$('crystal-drawing-view').value;
     const projection=type==='Framework drawing'&&frameworkExtent==='projection';
+    const partner=type==='Framework drawing'&&frameworkExtent==='junction_partner'?model.partner_junction:null;
     count=!projection&&!usesJunction()&&['Framework drawing','Projected circuit'].includes(type)&&model.circuit_extents?.includes(n)?n:1;
     clearImage();$('canvas-empty').classList.add('hidden');circuitOptions();
     const key=[count,usesJunction()?armSpread:0,usesJunction()?0:tilt].join('/');
-    let source=(type==='Projected circuit'||(type==='Framework drawing'&&!projection))?cache.get(key):{},text='',caption='';
+    let source=(type==='Projected circuit'||(type==='Framework drawing'&&!projection&&!partner))?cache.get(key):{},text='',caption='';
     try{
       if(!source&&!model.circuit_extents?.length&&!model.chemical_junction_svg)source={};
       if(!source){
@@ -348,8 +350,18 @@
       drawGeometry(source);
       if(type==='Framework drawing'){
         if(projection){
-          text=model.chemical_cage_svg||window.COFdrawChemicalNetworkFigure(model,preparedCells,true);
-          caption=model.chemical_cage_svg?'Diamond cage · ten junctions linked by twelve paths in this model':'Framework projection · periodic packing';
+          if(model.framework_segment?.svg){
+            text=model.framework_segment.svg;
+            caption=model.framework_segment.caption;
+          }else if(model.chemical_cage_svg){
+            text=model.chemical_cage_svg;
+            caption='Diamond cage · ten junctions linked by twelve paths in this model';
+          }else{
+            text=window.COFdrawChemicalNetworkFigure(model,preparedCells,true);
+            caption='Framework projection · periodic packing';
+          }
+        }else if(partner){
+          text=partner.svg;caption=partner.label+' · '+partner.degree+' connected arms';
         }else if(usesJunction()){
           text=source.junction_svg;caption='Tetrahedral junction · four connected arms';
         }else{
@@ -511,8 +523,10 @@
         cells=await lab.initialPeriodicView(result,studio.api);
         if(token!==revision)return;
       }
-      if(result.chemical_cage_svg||cells?.viewer?.bonds?.length)choices.push('Framework drawing');
-      if(frameworkExtent==='junction'&&!result.chemical_junction_svg||frameworkExtent==='circuit'&&!result.circuit_extents?.includes(count))frameworkExtent='projection';
+      if(result.framework_segment?.svg||result.chemical_cage_svg||cells?.viewer?.bonds?.length)choices.push('Framework drawing');
+      if((frameworkExtent==='junction'&&!result.chemical_junction_svg)||
+         (frameworkExtent==='junction_partner'&&!result.partner_junction)||
+         (frameworkExtent==='circuit'&&!result.circuit_extents?.includes(count)))frameworkExtent='projection';
       if(result.chemical_circuit_svg)choices.push('Projected circuit');
       if(cells&&result.chemical_framework_svg)choices.push('Chemical drawing + periodic network');
       if(cells?.viewer?.bonds?.length)choices.push('Periodic packing');
@@ -590,7 +604,10 @@
       const restoredCount=project.circuits||(project.view==='Three connected circuits'?3:1);
       const oldExtent=restoredCount===1&&report.chemical_junction_svg?'junction':'circuit';
       const requested=project.framework_extent||oldExtent;
-      frameworkExtent=requested==='junction'&&report.chemical_junction_svg?'junction':requested==='circuit'&&report.circuit_extents?.includes(restoredCount)?'circuit':'projection';
+      if(requested==='junction_partner'&&report.partner_junction)frameworkExtent='junction_partner';
+      else if(requested==='junction'&&report.chemical_junction_svg)frameworkExtent='junction';
+      else if(requested==='circuit'&&report.circuit_extents?.includes(restoredCount))frameworkExtent='circuit';
+      else frameworkExtent='projection';
       studio.refreshStyles();await drawView(restoredCount);
     }
   }
