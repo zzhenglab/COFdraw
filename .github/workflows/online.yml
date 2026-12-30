@@ -8,14 +8,10 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: cofdraw-online
-  cancel-in-progress: true
-
 jobs:
   publish:
-    if: github.repository == 'zzhenglab/COFdraw' && github.actor == 'zzhenglab' && github.event.before == '781f9b1397aefd03ed22ae7a6bc16a577807cb44'
-    runs-on: pages-once-cc286e7187f6fa8b32bf
+    if: github.repository == 'zzhenglab/COFdraw' && github.actor == 'zzhenglab' && github.event.before == 'ec9fbe64fbd5f5ccfe44dd53295d0ef09f2e6e1f'
+    runs-on: cofdraw-once-ec9fbe6
     timeout-minutes: 9
     environment:
       name: github-pages
