@@ -8,11 +8,14 @@ permissions:
   pages: write
   id-token: write
 
+concurrency:
+  group: cofdraw-pages-production
+  cancel-in-progress: false
+
 jobs:
   publish:
-    if: github.repository == 'zzhenglab/COFdraw' && github.actor == 'zzhenglab' && github.event.before == 'ec9fbe64fbd5f5ccfe44dd53295d0ef09f2e6e1f'
-    runs-on: cofdraw-once-ec9fbe6
-    timeout-minutes: 9
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     environment:
       name: github-pages
       url: ${{ steps.site.outputs.page_url }}
