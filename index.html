@@ -82,6 +82,14 @@ button[aria-pressed=true]:not(.tabs button){color:var(--accent);background:var(-
 #palettes small{font-size:12px;color:var(--muted)}
 #palettes button{background:linear-gradient(135deg,var(--a) 50%,var(--b) 50%);border:2px solid white;border-radius:50%;width:min(100%,27px);aspect-ratio:1;height:auto;padding:0;justify-self:center}
 #crystal-model{width:100%}
+#browse{width:100%;margin-top:10px;color:var(--accent);font-weight:550;height:33px}
+#library-badge{padding:5px 9px;background:var(--mist);color:var(--accent);border-radius:6px;font-size:12px}
+#back-design{white-space:nowrap}
+#editor .sketch-dative{stroke:#243c3a;stroke-width:1.8}
+#editor .sketch-dative-arrow{fill:none;stroke:#243c3a;stroke-width:1.8}
+.caption>div:first-child{min-width:0;overflow-wrap:anywhere}
+#detail{font-variant-numeric:tabular-nums}
+aside>*{flex-shrink:0}
 #crystal-picker p,#crystal-picker details,#palette-paper{margin-top:9px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
 #crystal-picker p{margin-bottom:8px}
 #crystal-picker a,#palette-paper{display:inline-block;font-size:12px;color:var(--accent)}
@@ -167,6 +175,13 @@ dialog i{margin-left:auto}
   .tabs button{font-size:12px}
   #tools{grid-template-columns:repeat(5,1fr)}
 }
+@media(max-width:495px){
+  .caption{flex-wrap:wrap;column-gap:6px;row-gap:4px}
+  .caption:has(#history:not([hidden])) #extent{order:3}
+  #counts{max-width:60%}
+  #back-design{flex:1.6}
+  #library-badge{padding:4px 6px;font-size:11px}
+}
 @media(max-width:365px){.brand span{display:none}}
 
 #lab{width:min(920px,94vw);height:min(760px,92vh);height:min(760px,92dvh);padding:0;overflow:hidden}
@@ -237,7 +252,8 @@ dialog i{margin-left:auto}
     <nav class="tabs" aria-label="Workspace">
       <button id="draw"><i data-icon="pencil"></i>Draw</button>
       <button id="render"><i data-icon="cube"></i>Render</button>
-      <button id="crystal"><i data-icon="crystal"></i>3D COFs</button>
+      <button id="crystal"><i data-icon="crystal"></i>3D View</button>
+      <button id="back-design" hidden>← Back to drawing</button>
       <button id="science"><i data-icon="lab"></i>Calculate</button>
     </nav>
     <div class="actions">
@@ -250,6 +266,7 @@ dialog i{margin-left:auto}
       <div class="caption">
         <div><h1 id="name"></h1><div id="detail"></div></div>
         <div id="extent" class="group" role="group" aria-label="Connected pores" hidden></div>
+        <div id="library-badge" hidden>Reference crystal</div>
         <div class="group" id="history" hidden>
           <button id="undo" title="Undo" aria-label="Undo"><i data-icon="undo"></i></button>
           <button id="redo" title="Redo" aria-label="Redo"><i data-icon="redo"></i></button>
@@ -281,9 +298,12 @@ dialog i{margin-left:auto}
           <button id="open" title="Open a 2D V2000 MOL or a COFdraw Online JSON project"><i data-icon="folder"></i>Open file</button>
           <input type="file" id="file" accept=".json,.mol" hidden>
         </div>
+        <select id="browse" aria-label="Open a separate reference crystal">
+          <option value="">Reference crystals…</option>
+        </select>
       </section>
       <section id="crystal-picker" hidden>
-        <h2>Crystal structure</h2>
+        <h2>Crystal library</h2>
         <select id="crystal-model" aria-label="Crystal structure"></select>
         <p id="crystal-reference"></p>
         <div class="row between"><a id="crystal-paper" target="_blank" rel="noopener">Paper ↗</a>
@@ -337,6 +357,7 @@ dialog i{margin-left:auto}
           <div class="slider" hidden><label for="lens">Perspective</label><input id="lens" type="range" min="0" max="100" value="40"><output for="lens"></output></div>
           <div class="slider" id="fade-row"><label for="fade">Depth fade</label><input id="fade" type="range" min="0" max="100" value="75"><output for="fade"></output></div>
           <div class="slider"><label for="tilt">Tilt</label><input id="tilt" type="range" min="0" max="75" value="0"><output for="tilt"></output></div>
+          <div class="slider" hidden><label for="yaw">Orbit</label><input id="yaw" type="range" min="-180" max="180" value="0"><output for="yaw"></output></div>
           <div class="slider"><label for="rotation">Rotation</label><input id="rotation" type="range" min="-180" max="180" value="0"><output for="rotation"></output></div>
         </section>
       </div>
@@ -1136,7 +1157,7 @@ window.mountElementPicker = mountElementPicker;
     const {mode = "skeletal", color = "blocks", rotation, tilt, background} = options;
     const skeletal = mode !== "ball" && mode !== "space";
     const perspective = mode === "perspective";
-    const layers = Math.min(perspective ? 20 : 6, Math.max(1, Math.round(options.layers ?? (perspective ? 12 : 1)) || 1));
+    const layers = Math.min(20, Math.max(1, Math.round(options.layers ?? (perspective ? 12 : 1)) || 1));
     const ink = "#233042", A = hex(options.a, perspective ? "#0072b2" : "#087e81"), B = hex(options.b, perspective ? "#e69f00" : "#cf6140");
     const cos = Math.cos(radians(rotation)), sin = Math.sin(radians(rotation));
     const depth = Math.sin(radians(tilt ?? (perspective ? 5 : 0))), vertical = perspective ? 1 : Math.cos(radians(tilt));
@@ -1148,7 +1169,7 @@ window.mountElementPicker = mountElementPicker;
         throw new Error("Invalid atom or coordinates.");
       const byElement = elements[element] || "#697c8c";
       const rgb = color === "classic" ? ({C:"#a2a8ae", B:"#f3bd43", O:"#e82e2d"}[element] || byElement) :
-        color === "ink" ? ink : color === "elements" || (perspective && element !== "C") ? byElement :
+        color === "ink" ? ink : color === "elements" ? byElement :
         atom.component === "B" ? B : atom.component === "A" ? A : element === "C" ? A : byElement;
       const y = atom.x*sin - atom.y*cos;
       return {x: atom.x*cos + atom.y*sin, y: y*vertical, z: y*depth, element, edges: [], color: rgb};
@@ -1308,7 +1329,136 @@ window.mountElementPicker = mountElementPicker;
     return {paint, defs};
   }
 
+  const sheetElements = {
+    C:"#535f70", N:"#356bd3", O:"#da4344", H:"#d8e3ee", B:"#ca8a25",
+    S:"#dea619", F:"#3fa881", P:"#de7627", Cl:"#259b50", Br:"#9d4034", I:"#7a46ad"
+  };
+  const classic = {C:"#a2a8ae", B:"#f3bd43", O:"#e82e2d"};
+
+  window.renderSheet3D = function renderSheet3D({atoms,bonds}, options={}) {
+    const {layers=1, rotation=0, tilt=0, yaw=0, lens=40, fade=65, color="blocks"} = options;
+    if (![layers,rotation,tilt,yaw,lens,fade].every(Number.isFinite) ||
+        !Number.isInteger(layers) || layers<1 || layers>20)
+      throw Error("Choose 1–20 layers and finite view settings.");
+    if (!Array.isArray(atoms) || !Array.isArray(bonds) || !atoms.length || atoms.length>300 || bonds.length>700)
+      throw Error("Use a drawing with 1–300 atoms and at most 700 bonds.");
+    const A=hex(options.a,"#087e81"), B=hex(options.b,"#cf6140");
+    const cos=Math.cos(radians(rotation)), sin=Math.sin(radians(rotation));
+    const base=atoms.map(({x,y,element="C",component}) => {
+      if (!Number.isFinite(x) || !Number.isFinite(y) || Math.max(Math.abs(x),Math.abs(y))>1e6 ||
+          typeof element!=="string" || !/^([A-Z][a-z]?|\*)$/.test(element))
+        throw Error("Invalid atom or coordinates.");
+      const byElement=sheetElements[element] || "#697c8c";
+      const rgb=color==="classic" ? classic[element] || byElement :
+        color==="ink" ? "#233042" : color==="elements" ? byElement :
+        component==="B" ? B : component==="A" || element==="C" ? A : byElement;
+      return {x:x*cos+y*sin,y:y*cos-x*sin,element,rgb};
+    });
+    for (const {a,b,order,kind} of bonds) {
+      if (!Number.isInteger(a) || !Number.isInteger(b) || a===b || !base[a] || !base[b] ||
+          ![1,1.5,2,3].includes(order) || (kind && (kind!=="dative" || order!==1)))
+        throw Error("Invalid sheet bond.");
+    }
+    const stack=[];
+    for (let i=0;i<layers;i++) {
+      const z=3.4*((layers-1)/2-i);
+      for (const atom of base) stack.push({...atom,z});
+    }
+    return project({atoms:stack,bonds},{...options,pitch:-tilt,perspective:lens},base.length);
+  };
+
+  function drawSheet(points,bonds,size,scale,options,paint,scene,front) {
+    const {mode,preview}=options, sticks=mode==="stick";
+    const flat=preview ? paint : materials(true).paint;
+    const groups=new Map();
+    const path=(d,rgb,width,dash)=>'<path fill="none" stroke="'+rgb+'" stroke-width="'+round(width)+'" stroke-linecap="round"'+dash+' d="'+d+'"/>';
+    function stroke(d,rgb,width,dash="") {
+      if (!preview) return path(d,rgb,width,dash);
+      const key=rgb+":"+Math.round(Math.log(width)*10)+dash;
+      const batch=groups.get(key);
+      if (batch) {
+        batch.d+=d;
+        batch.width+=width;
+        batch.count++;
+      } else groups.set(key,{rgb,width,dash,d,count:1});
+    }
+    function flush() {
+      for (const {rgb,width,dash,d,count} of groups.values())
+        scene.push({depth:0,svg:path(d,rgb,width/count,dash)});
+      groups.clear();
+    }
+    function link(edge,base) {
+      let p=points[base+edge.a], q=points[base+edge.b];
+      if (edge.kind!=="dative" && q.x-p.x < .7*(q.y-p.y)) [p,q]=[q,p];
+      const dx=q.x-p.x, dy=q.y-p.y, d=Math.hypot(dx,dy);
+      if (d<.01) return;
+      const ux=dx/d, uy=dy/d, s=scale*(p.mag+q.mag)*.5;
+      const count=Math.ceil(edge.order), mid=d*q.mag/(p.mag+q.mag);
+      const diameter=s*(count===1 ? (sticks ? .22 : .205) : sticks ? .098 : .122);
+      const angle=preview ? 0 : round(Math.atan2(dy,dx)*180/Math.PI);
+      const coord=(l,h)=>round(p.x+l*ux-h*uy)+" "+round(p.y+l*uy+h*ux);
+      for (let i=0;i<count;i++) {
+        const h=(i-(count-1)/2)*Math.min((sticks ? .15 : .217)*s,.18*d);
+        const trim=point=>Math.sqrt(Math.max(0,.67*point.r*point.r-h*h));
+        const start=trim(p), end=d-trim(q);
+        if (end<=start) continue;
+        const dashed=edge.order===1.5 && i===1;
+        function segment(atom,lo,hi,t) {
+          if (lo>=hi) return;
+          const fog=p.fog+(q.fog-p.fog)*t;
+          let svg;
+          if (preview || dashed) {
+            const dash=dashed ? ' stroke-dasharray="'+round(.1*s)+' '+round(.19*s)+'"' : "";
+            svg=stroke("M"+coord(lo,h)+"L"+coord(hi,h),flat(atom.rgb,fog,false),diameter,dash);
+          } else {
+            const fill=paint(atom.rgb,fog,false);
+            svg='<rect transform="translate('+round(p.x)+" "+round(p.y)+') rotate('+angle+')" x="'+round(lo)+
+              '" y="'+round(h-diameter/2)+'" width="'+round(hi-lo)+'" height="'+round(diameter)+'" fill="'+fill+'"/>';
+          }
+          if (!preview) scene.push({depth:p.z+(q.z-p.z)*t-.001,svg});
+        }
+        if (p.rgb===q.rgb) segment(p,start,end,.5);
+        else {
+          segment(p,start,Math.min(end,mid+.25),.25);
+          segment(q,Math.max(start,mid-.25),end,.75);
+        }
+        if (edge.kind==="dative") {
+          const tip=d-q.r, l=Math.min(.32*s,(end-start)*.5);
+          const svg=stroke("M"+coord(tip-l,l*.65)+"L"+coord(tip,0)+"L"+coord(tip-l,-l*.65),
+            flat(q.rgb,q.fog,false),diameter*.65);
+          if (!preview) scene.push({depth:q.z+.001,svg});
+        }
+      }
+    }
+    for (let layer=0;layer<points.length/size;layer++) {
+      const base=front ? points.length-(layer+1)*size : layer*size;
+      if (mode!=="space") for (const edge of bonds) link(edge,base);
+      if (preview) flush();
+      for (let i=base;i<base+size;i++) {
+        const p=points[i];
+        const x=round(p.x), y=round(p.y);
+        if (p.port) {
+          const u=p.r*.866, v=p.r*.5;
+          const d="M"+x+" "+round(y-p.r)+"V"+round(y+p.r)+"M"+round(x-u)+" "+round(y-v)+"L"+round(x+u)+" "+round(y+v)+
+            "M"+round(x-u)+" "+round(y+v)+"L"+round(x+u)+" "+round(y-v);
+          const svg=stroke(d,flat(p.rgb,p.fog,false),p.r*.39);
+          if (!preview) scene.push({depth:p.z+(mode==="space" ? 1.8 : .001),svg});
+        } else if (preview) {
+          stroke("M"+x+" "+y+"h.01",paint(p.rgb,p.fog,true),2*p.r);
+        } else {
+          const fill=paint(p.rgb,p.fog,true);
+          scene.push({depth:p.z,svg:'<circle cx="'+x+'" cy="'+y+'" r="'+round(p.r)+'" fill="'+fill+'"/>'});
+        }
+      }
+      if (preview) flush();
+    }
+  }
+
   window.renderCrystal = function renderCrystal(model, options={}) {
+    return project(model,options);
+  };
+
+  function project(model,options,sheetSize=0) {
     const {atoms,bonds} = model;
     const {mode="ball", color="blocks", preview=false} = options;
     const space = mode === "space", sticks = mode === "stick";
@@ -1326,14 +1476,16 @@ window.mountElementPicker = mountElementPicker;
       const x = atom.x-cx, y = atom.y-cy0, z = atom.z-cz;
       const z1 = cy*z - sy*x, depth = sp*y + cp*z1;
       const mag = 1/(1 - lens*depth);
-      const r = (radii[atom.element] || 1.7) * (space ? 1 : sticks ? .068 : .245);
+      const port = sheetSize && atom.element==="*";
+      const r = port ? .22 : (radii[atom.element] || 1.7) * (space ? 1 : sticks ? .068 : .245);
       let rgb = elements[atom.element] || "#91a1ab";
       if (color === "ink") rgb = "#314357";
       if (color === "blocks" && atom.component === "A") rgb = A;
       if (color === "blocks" && atom.component === "B") rgb = B;
       if (color === "networks" && Number.isInteger(atom.network) && atom.network >= 0)
         rgb = networks[atom.network % networks.length];
-      return {x:(cy*x + sy*z)*mag, y:(sp*z1 - cp*y)*mag, z:depth, mag, rgb, r:r*mag};
+      if (sheetSize) rgb=atom.rgb;
+      return {x:(cy*x + sy*z)*mag, y:(sp*z1 - cp*y)*mag, z:depth, mag, rgb, r:r*mag, port};
     });
     let left=Infinity, right=-Infinity, top=Infinity, bottom=-Infinity, near=-Infinity, far=Infinity;
     for (const p of points) {
@@ -1349,11 +1501,16 @@ window.mountElementPicker = mountElementPicker;
       p.y = 600 + scale*(p.y-(top+bottom)/2);
       p.r *= scale;
       p.fog = .96*fade*(near-p.z)/Math.max(.01,near-far);
+      if (sheetSize) {
+        if (preview) p.fog=Math.round(p.fog*11)/11;
+        continue;
+      }
       const fill = paint(p.rgb, p.fog, true);
       const svg = `<circle cx="${round(p.x)}" cy="${round(p.y)}" r="${round(p.r)}" fill="${fill}"/>`;
       scene.push({depth:p.z,svg});
     }
-    if (!space) for (const {a,b} of bonds) {
+    if (sheetSize) drawSheet(points,bonds,sheetSize,scale,options,paint,scene,cy*cp>=0);
+    else if (!space) for (const {a,b} of bonds) {
       let p=points[a], q=points[b];
       if (!Number.isInteger(a) || !Number.isInteger(b) || !p || !q || a === b) throw Error("Invalid crystal bond.");
       if ((q.x-p.x) < .7*(q.y-p.y)) [p,q] = [q,p];
@@ -1377,11 +1534,12 @@ window.mountElementPicker = mountElementPicker;
         segment(q,Math.max(start,middle-.4),end,.75);
       }
     }
-    scene.sort((a,b) => a.depth - b.depth);
+    if (!sheetSize || !preview) scene.sort((a,b) => a.depth - b.depth);
     const bg=options.background==="transparent" ? "" : '<rect width="1200" height="1200" fill="white"/>';
-    return '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-label="COFdraw crystal projection">' +
+    const label=sheetSize ? "COFdraw finite layer projection" : "COFdraw crystal projection";
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-label="'+label+'">' +
       "<defs>" + defs.join("") + "</defs>" + bg + scene.map(s=>s.svg).join("") + "</svg>";
-  };
+  }
 })();
 </script>
   <script>window.fitBet = function fitBet(relative_pressures, uptake_mmol_g, fit_min=.05, fit_max=.30, cross_section_nm2=.162) {
@@ -1502,9 +1660,9 @@ window.mountElementPicker = mountElementPicker;
   for (const m of list) picker.add(new Option(m.label, m.id));
   picker.add(new Option("Custom SMILES", ""));
   if (graph?.atoms?.length) picker.add(new Option("Current drawing","drawing"));
-  const initial = monomers.find(m => m.label === preferredLabel || m.id === preferredLabel) ||
-    monomers.find(m => m.label === "TFB") || monomers[0];
-  picker.value = graph?.atoms?.length?"drawing":initial?.id || "";
+  const initial = monomers.find(m => m.label === preferredLabel || m.id === preferredLabel);
+  if (!initial && !graph?.atoms?.length) picker.add(new Option("Choose a monomer…","choose"),0);
+  picker.value = graph?.atoms?.length?"drawing":initial?.id || "choose";
   const volume = volumeInput();
   let solventId;
 
@@ -1636,6 +1794,10 @@ window.mountElementPicker = mountElementPicker;
 
   picker.onchange = () => {
     content.replaceChildren();
+    if (picker.value==="choose") {
+      content.append(el("p","Select an isolated precursor or enter a SMILES. A crystal does not uniquely specify a monomer."));
+      return;
+    }
     const m = monomers.find(item => item.id === picker.value);
     if (m) describe(m);
     else custom();
@@ -1909,7 +2071,7 @@ window.mountElementPicker = mountElementPicker;
   function job(operation,settings) {
     const request = {operation,settings};
     if (!["monomer","solubility","bet"].includes(operation)) {
-      request.cif_text = records[model.value]?.cif || imported?.text;
+      request.cif_text = model.value==="import" ? imported?.text : records[model.value]?.cif;
       if (!request.cif_text) throw Error("Choose a periodic structure first.");
     }
     const name = "COFdraw-"+operation+"-job";
@@ -2073,15 +2235,19 @@ window.mountElementPicker = mountElementPicker;
       group("row",button("Fit BET",fit,true),sample),el("small","The example is a synthetic isotherm. It does not represent the selected COF."),out);
   }
   window.openLab=({catalog,crystals,active,graph})=>{
+    imported=null;
     const file=Object.assign(el("input"),{type:"file",accept:".cif",hidden:true});
     $("lab-structure").querySelector('input[type="file"]')?.remove();
     $("lab-structure").insertBefore(file,$("lab-scope"));
     const pickFile=async()=>{
       const f=file.files[0];
       if (!f) return;
+      imported=null;
+      display();
       try {
         if (f.size>2000000) throw Error("Select a CIF smaller than 2 MB.");
         const text=await f.text();
+        if (!file.isConnected || file.files[0]!==f) return;
         if (!/^\s*data_/mi.test(text)||!/_atom_site_/i.test(text)) throw Error("This file needs a CIF data block and atom sites.");
         imported={text,name:f.name};
         display();
@@ -2096,7 +2262,10 @@ window.mountElementPicker = mountElementPicker;
       for (const b of menu.children) b.setAttribute("aria-pressed",b.dataset.tab===tab);
       const periodic=tab!=="monomer" && tab!=="bet";
       $("lab-structure").hidden=!periodic;
-      if (tab==="monomer") return showMonomerPanel(host,monomers,active?.pair?.label_a || "TFB",save,job,active?null:graph);
+      if (tab==="monomer") {
+        const pair=catalog.find(c=>c.id===model.value)?.pair;
+        return showMonomerPanel(host,monomers,pair?.label_a,save,job,active || model.value?null:graph);
+      }
       if (tab==="bet") return bet();
       const id=model.value, record=records[id];
       file.hidden=id!=="import";
@@ -2108,7 +2277,12 @@ window.mountElementPicker = mountElementPicker;
         $("lab-scope").textContent=imported?imported.name+" · File held in this browser. Use a notebook job for this model. COFdraw validates it at runtime.":"Choose a complete CIF for a calculation job.";
         if (!imported) return;
       } else {
-        $("lab-scope").textContent=record?.scope || record?.error || "No periodic model is available.";
+        const same=id===active?.id, layered=catalog.some(c=>c.id===id);
+        const origin=!same?"Separate model selected for calculations. The drawing is unchanged. ":
+          layered?"AA model for this precursor pair. Layout edits and displayed layers do not change the cell. ":
+          "Full periodic cell of the displayed crystal. ";
+        const orientation=["tp-pa_so3h","tfb-pa_so3h"].includes(id)?"The Pa-SO₃H linkers have a different orientation in this cell than in the drawing. ":"";
+        $("lab-scope").textContent=origin+orientation+(record?.scope || record?.error || "No periodic model is available.");
         if (!record?.cif) return;
       }
       if (tab==="model") structure(record,crystals.some(c=>c.id===id));
@@ -2132,6 +2306,7 @@ window.mountElementPicker = mountElementPicker;
     model.onchange=display;
     const requested=new URLSearchParams(location.search).get("calculate");
     if (!active && graph?.atoms?.length) tab="monomer";
+    else if (tab==="monomer" && !active?.pair) tab="model";
     if (!$("lab").dataset.opened && Object.hasOwn(modes,requested)) tab=requested;
     $("lab").dataset.opened="yes";
     $("lab").showModal();
@@ -2152,9 +2327,14 @@ window.mountElementPicker = mountElementPicker;
   const catalog = JSON.parse($("catalog").textContent);
   const crystals = JSON.parse($("crystal-data-json").textContent);
   const models = $("crystal-model");
-  for (const c of crystals) models.add(new Option(c.label + " · " + c.net, c.id));
-  models.value = "cof-300";
-  let crystal = null, sheetView, crystalView;
+  for (const c of crystals) {
+    for (const select of [models,$("browse")]) select.add(new Option(c.label + " · " + c.net, c.id));
+  }
+  let crystal = null, designBeforeLibrary, spatial = false;
+  let plane = {mode:"perspective",tilt:5}, orbit = {mode:"ball",tilt:7,yaw:0,lens:48};
+  let restoreBlocks=false;
+  const projectHistory=new WeakMap();
+  const referenceViews = new Map();
   const sourcePapers = [
     ["2005","cote_yaghi",5,"Fig. 3"], ["2007","2007designSynFull",3,"Fig. 1"],
     ["2009","09Crystalline",2,"Fig. 1"], ["2018","SingleCrystalCOF",4,"Fig. 3"]
@@ -2210,20 +2390,91 @@ window.mountElementPicker = mountElementPicker;
   }
   const editor = $("editor"), figure = $("figure");
   let editing = false, mode = "perspective", zoom = 1, frame = 0, baseScale = 1;
-  const sketch = new MonomerSketcher(editor, changed, notify);
+  class DrawingEditor extends MonomerSketcher {
+    restore(previous,next,apply) {
+      const saved=projectHistory.get(previous.at(-1));
+      if (!saved) return apply();
+      const leaving=projectView();
+      apply();
+      projectHistory.set(next.at(-1),leaving);
+      viewsFromFile(saved);
+      this.fit();
+      this.draw();
+    }
+    undo() { this.restore(this.history,this.future,()=>super.undo()); }
+    redo() { this.restore(this.future,this.history,()=>super.redo()); }
+    screen(p) {
+      const x=p.x-this.center[0], y=p.y-this.center[1];
+      return [320+(x*this.cos+y*this.sin)*this.scale,180+(x*this.sin-y*this.cos)*this.scale];
+    }
+    position(e) {
+      const p=super.position(e), x=p.x-this.center[0], y=p.y-this.center[1];
+      return {x:this.center[0]+x*this.cos-y*this.sin, y:this.center[1]+x*this.sin+y*this.cos};
+    }
+    fit() {
+      this.angle=+$("rotation").value;
+      this.cos=Math.cos(this.angle*Math.PI/180);
+      this.sin=Math.sin(this.angle*Math.PI/180);
+      const width=Math.max(1,$("stage").clientWidth), height=Math.max(1,$("stage").clientHeight);
+      const {atoms}=this.graph;
+      const xs=atoms.map(a=>a.x*this.cos+a.y*this.sin), ys=atoms.map(a=>a.y*this.cos-a.x*this.sin);
+      const span=t=>t.length?Math.max(...t)-Math.min(...t):0;
+      const center=t=>t.length?(Math.min(...t)+Math.max(...t))/2:0;
+      this.center=[center(xs)*this.cos-center(ys)*this.sin,center(xs)*this.sin+center(ys)*this.cos];
+      const units=Math.max(1,(span(xs)*20+65)/width,(span(ys)*20+65)/height);
+      this.magnification=1;
+      this.units=units;
+      const w=width*units, h=height*units;
+      editor.setAttribute("viewBox",[320-w/2,180-h/2,w,h].join(" "));
+      baseScale=this.scale=Math.min(40,(w-54)/Math.max(3,span(xs)),(h-54)/Math.max(3,span(ys)));
+      updateZoom();
+    }
+    setScale(value,anchor) {
+      const previous=this.magnification, next=Math.min(Math.max(6,this.units*3),Math.max(.35,previous*value/this.scale));
+      if (anchor) {
+        const step=1-previous/next;
+        this.center=[this.center[0]+(anchor.x-this.center[0])*step,this.center[1]+(anchor.y-this.center[1])*step];
+      }
+      const factor=Math.max(1,this.units/next);
+      const w=$("stage").clientWidth*factor, h=$("stage").clientHeight*factor;
+      editor.setAttribute("viewBox",[320-w/2,180-h/2,w,h].join(" "));
+      this.scale=baseScale*next*factor/this.units;
+      this.magnification=next;
+      this.draw();
+      updateZoom();
+    }
+    placeElement(p,i) {
+      const atom=this.graph.atoms[i];
+      if (!atom?.component || this.element===atom.element) return super.placeElement(p,i);
+      this.connectivityEditable();
+      this.remember();
+      const {x,y,charge,component}=atom;
+      this.graph.atoms[i]={x,y,element:this.element,charge,component};
+      this.selected={kind:"atom",index:i};
+      this.changed();
+    }
+    up(e) {
+      const d=this.drag;
+      if (d?.pointerId===e.pointerId && d.kind==="box") {
+        this.releaseDrag();
+        const [x,y]=this.screen(d.start), [u,v]=this.screen(d.end), indices=[];
+        this.graph.atoms.forEach((p,i)=>{
+          const [a,b]=this.screen(p);
+          if ((a-x)*(a-u)<=0 && (b-y)*(b-v)<=0) indices.push(i);
+        });
+        this.selected=indices.length?{kind:"group",indices}:null;
+        this.draw();
+        return;
+      }
+      if (d?.pointerId===e.pointerId && d.kind==="group" && d.indices.every(i=>{
+        const a=this.graph.atoms[i], b=d.previous.atoms[i];
+        return Math.hypot(a.x-b.x,a.y-b.y)<=.001;
+      })) this.graph=d.previous;
+      super.up(e);
+    }
+  }
+  const sketch = new DrawingEditor(editor, changed, notify);
   sketch.classicMode = true;
-  const nativeFit = sketch.fit.bind(sketch);
-  sketch.fit = () => {
-    nativeFit();
-    const width = $("stage").clientWidth, height = $("stage").clientHeight;
-    const {atoms} = sketch.graph;
-    const widthOf = key => Math.max(...atoms.map(a=>a[key])) - Math.min(...atoms.map(a=>a[key]));
-    const units = Math.max(1, (widthOf("x") * 20 + 65) / width, (widthOf("y") * 20 + 65) / height);
-    const w = width * units, h = height * units;
-    editor.setAttribute("viewBox", [320-w/2, 180-h/2, w, h].join(" "));
-    baseScale = sketch.scale = Math.min(40, (w-54)/Math.max(3,widthOf("x")), (h-54)/Math.max(3,widthOf("y")));
-    updateZoom();
-  };
   editor.addEventListener("sketchtool", ({detail}) => {
     for (const button of all("button[data-tool]")) {
       button.setAttribute("aria-pressed", button.dataset.tool === detail.tool && button.dataset.value === detail.value);
@@ -2231,7 +2482,7 @@ window.mountElementPicker = mountElementPicker;
     $("hint").textContent = hints[detail.tool] || "Click to place a ring. Start on a bond to fuse rings, or drag to rotate.";
   });
   sketch.setTool("select");
-  const sliders = ["layers","tilt","rotation","fade","lens"];
+  const sliders = ["layers","tilt","rotation","fade","lens","yaw"];
   const palettes = JSON.parse($("palette-data").textContent);
   for (const [name,[a,b]] of Object.entries(palettes)) {
     const swatch = document.createElement("button");
@@ -2242,27 +2493,44 @@ window.mountElementPicker = mountElementPicker;
     swatch.onclick = () => { $("a").value = a; $("b").value = b; refresh(); };
     $(/^20/.test(name) ? "papers" : "organic").append(swatch);
   }
-  const defaults = () => crystal ? {layers:1, tilt:crystal.net === "bor"?35:0, fade:65, rotation:crystal.net === "bor"?45:0, lens:40} :
-    mode === "perspective" ? {layers:12, tilt:5, fade:75, rotation:0} :
-    {layers:1, tilt:0, fade:75, rotation:0};
+  const defaults = () => crystal ? {layers:1,tilt:crystal.net==="bor"?35:0,fade:65,rotation:crystal.net==="bor"?45:0,lens:40,yaw:0} :
+    {layers:mode==="perspective"?12:1, tilt:spatial?14:mode==="perspective"?5:0, fade:75, rotation:0, lens:40, yaw:0};
   function setView(view = {}) {
-    if (["perspective","ball","space","skeletal"].includes(view.mode)) mode = view.mode;
-    $("layers").max = mode === "perspective" ? "20" : "6";
-    $("fade-row").hidden = !crystal && mode !== "perspective";
-    $("layers").parentElement.hidden = Boolean(crystal);
-    $("lens").parentElement.hidden = !crystal;
-    $("tilt").min = crystal ? "-90" : "0";
-    $("tilt").max = crystal ? "90" : "75";
-    for (const [id, value] of Object.entries(defaults())) $(id).value = Number.isFinite(view[id]) ? view[id] : value;
+    if (["perspective","ball","space","skeletal"].includes(view.mode)) mode=view.mode;
+    if (spatial && mode==="perspective") mode="ball";
+    $("layers").max="20";
+    $("fade-row").hidden=!spatial && mode!=="perspective";
+    $("layers").parentElement.hidden=Boolean(crystal);
+    $("lens").parentElement.hidden=!spatial;
+    $("yaw").parentElement.hidden=!spatial || Boolean(crystal);
+    $("tilt").min=spatial?"-90":"0";
+    $("tilt").max=spatial?"90":"75";
+    for (const [id,value] of Object.entries(defaults())) $(id).value=Number.isFinite(view[id])?view[id]:value;
+    for (const id of ["a","b"]) if (/^#[a-f0-9]{6}$/i.test(view[id])) $(id).value=view[id];
+    if (["elements","ink","blocks","classic","networks"].includes(view.color)) {
+      const opt=$("color").querySelector('[value="'+view.color+'"]');
+      if (!opt.hidden && !opt.disabled) $("color").value=view.color;
+    }
     refresh();
   }
   function options() {
     return {mode, color:$("color").value, a:$("a").value, b:$("b").value,
-            layers:+$("layers").value, tilt:+$("tilt").value, rotation:+$("rotation").value, fade:+$("fade").value, lens:+$("lens").value};
+            ...Object.fromEntries(sliders.map(k=>[k,+$(k).value]))};
+  }
+  function saveCamera() {
+    const {mode,tilt,yaw,lens}=options();
+    if (spatial) orbit={mode,tilt,yaw,lens};
+    else plane={mode,tilt};
+  }
+  function projectView() {
+    saveCamera();
+    return {...options(), ...plane, orbit, workspace:spatial?"3d":"render"};
   }
   function drawing(background = "white", preview = false) {
     const settings = {...options(),background};
-    if (!crystal) return renderFigure(sketch.graph,settings);
+    if (editing) return renderFigure(sketch.graph,{...settings,mode:"skeletal",color:"elements",layers:1,tilt:0});
+    if (!spatial) return renderFigure(sketch.graph,settings);
+    if (!crystal) return renderSheet3D(sketch.graph,{...settings,preview,mode:mode==="skeletal"?"stick":mode});
     const svg = renderCrystal(crystal,{...settings,preview,mode:mode==="skeletal"?"stick":mode,
                                       yaw:settings.rotation,pitch:settings.tilt,perspective:settings.lens});
     const attr = [crystal.label,crystal.model,crystal.attribution,crystal.source,crystal.license,crystal.license_url,
@@ -2273,6 +2541,10 @@ window.mountElementPicker = mountElementPicker;
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
+      if (!crystal) {
+        const count=+$("layers").value;
+        $("detail").textContent=$("detail").dataset.title+(editing?"":count===1?" · 1 layer":" · "+count+" layers");
+      }
       for (const id of sliders) $(id).nextElementSibling.value = $(id).value + (id === "layers" ? "" : ["lens","fade"].includes(id) ? "%" : "°");
       for (const b of all("[data-mode]")) b.setAttribute("aria-pressed", b.dataset.mode === mode);
       $("palette-options").hidden = $("color").value !== "blocks";
@@ -2295,17 +2567,17 @@ window.mountElementPicker = mountElementPicker;
     });
   }
   for (const id of ["a","b","color",...sliders]) $(id).oninput = () => {
+    if (id==="color" && !crystal) restoreBlocks=false;
     if (mode !== "perspective" && id === "layers" && +$("layers").value > 1 && !$("tilt").valueAsNumber) $("tilt").value = 28;
     refresh();
   };
-  const views = new Map();
   for (const b of all("[data-mode]")) b.onclick = () => {
-    if (crystal) { mode = b.dataset.mode; refresh(); return; }
-    views.set(mode,options());
-    setView(views.get(b.dataset.mode) || {mode:b.dataset.mode});
+    if (mode===b.dataset.mode || b.hidden) return;
+    mode=b.dataset.mode;
+    setView({...options(),tilt:spatial?+$("tilt").value:mode==="perspective"?5:0});
   };
   function updateZoom() {
-    $("fit").textContent = Math.round(100*(editing ? sketch.scale / baseScale : zoom)) + "%";
+    $("fit").textContent = Math.round(100*(editing ? sketch.magnification || 1 : zoom)) + "%";
     figure.style.transform = "scale(" + zoom + ")";
   }
   editor.addEventListener("sketchzoom", updateZoom);
@@ -2337,14 +2609,19 @@ window.mountElementPicker = mountElementPicker;
   };
   figure.onpointermove = e => {
     if (!drag || !figure.hasPointerCapture(e.pointerId)) return;
-    $("rotation").value = ((drag.rotation + (e.clientX - drag.x)*.55 + 180) % 360 + 360) % 360 - 180;
+    const k=spatial && !crystal?"yaw":"rotation";
+    $(k).value = ((drag[k]+(e.clientX-drag.x)*.55+180)%360+360)%360-180;
     $("tilt").value = drag.tilt + (drag.y-e.clientY)*.4;
     refresh();
   };
   figure.onlostpointercapture = () => { drag = null; refresh(); };
-  new ResizeObserver(fit).observe($("stage"));
+  new ResizeObserver(()=>{
+    if (editing) fit();
+    else sketch.angle=null;
+  }).observe($("stage"));
   function displayModel(c, saved) {
     crystal = c;
+    $("studio").dataset.design=c.id;
     const multi = c.net==="dia";
     $("name").textContent = c.label;
     $("detail").textContent = c.net + " · " + (multi ? "Five interpenetrating networks" : "3D covalent network");
@@ -2366,43 +2643,81 @@ window.mountElementPicker = mountElementPicker;
     setView(saved || {mode:"ball"});
     fit();
   }
-  models.onchange = () => displayModel(crystals.find(c=>c.id===models.value));
-  function workspace(draw,toCrystal = false) {
-    if (toCrystal && crystal) return;
-    if (crystal && !toCrystal) {
-      crystalView = options();
-      crystal = null;
-      $("color").value = sheetView.color;
-      $("a").value = sheetView.a;
-      $("b").value = sheetView.b;
-      setView(sheetView);
-      editing = draw;
-      changed();
-    }
-    if (toCrystal) sheetView = options();
-    if (!draw && !toCrystal && !sketch.graph.atoms.length) return notify("Draw at least one atom first.");
-    sketch.cancelDrag();
-    editing = draw;
-    $("draw").setAttribute("aria-pressed", draw);
-    $("render").setAttribute("aria-pressed", !draw && !toCrystal);
-    $("crystal").setAttribute("aria-pressed", toCrystal);
-    $("blocks").hidden = toCrystal;
-    $("crystal-picker").hidden = !toCrystal;
-    $("color").querySelector('[value="blocks"]').textContent = toCrystal?"Structural groups":"Building block";
-    $("color").querySelector('[value="classic"]').hidden = toCrystal;
-    $("color").querySelector('[value="networks"]').hidden = true;
-    document.querySelector('[data-mode="perspective"]').hidden = toCrystal;
-    $("skeletal-name").textContent = toCrystal?"Sticks":"Skeletal";
-    document.querySelector(".modes").classList.toggle("spatial",toCrystal);
-    for (const el of [editor,$("draw-controls"),$("history")]) el.toggleAttribute("hidden", !draw);
-    $("render-controls").hidden = figure.hidden = draw;
-    $("extent").hidden = draw || toCrystal || !$("extent").children.length;
-    $("scope").textContent = draw ? "Edit up to 300 atoms. An asterisk marks a continuation point. Chemical validity is not checked here." :
-      "Drag to rotate or tilt. Stacked layers are illustrations of a finite patch. Files stay in your browser.";
-    if (toCrystal) displayModel(crystals.find(c=>c.id===models.value),crystalView);
-    fit(); refresh();
+  function layout() {
+    for (const id of ["draw","render","crystal"]) $(id).hidden=Boolean(crystal);
+    $("back-design").hidden=$("library-badge").hidden=!crystal;
+    $("draw").setAttribute("aria-pressed",editing);
+    $("render").setAttribute("aria-pressed",!editing && !spatial);
+    $("crystal").setAttribute("aria-pressed",spatial && !crystal);
+    $("blocks").hidden=Boolean(crystal);
+    $("crystal-picker").hidden=!crystal;
+    $("color").querySelector('[value="blocks"]').textContent=crystal?"Structural groups":"Building block";
+    $("color").querySelector('[value="classic"]').hidden=Boolean(crystal);
+    $("color").querySelector('[value="networks"]').hidden=crystal?.net!=="dia";
+    document.querySelector('[data-mode="perspective"]').hidden=spatial;
+    $("skeletal-name").textContent=spatial?"Sticks":"Skeletal";
+    document.querySelector(".modes").classList.toggle("spatial",spatial);
+    for (const node of [editor,$("draw-controls"),$("history")]) node.toggleAttribute("hidden",!editing);
+    $("render-controls").hidden=figure.hidden=editing;
+    $("extent").hidden=Boolean(crystal) || !$("extent").children.length;
+    if (!crystal) $("scope").textContent=editing?
+      "Edit up to 300 atoms. An asterisk marks a continuation point. Chemical validity is not checked here." :
+      spatial?"Drag to orbit your drawing. Layers repeat the same planar sketch at an illustrative spacing. This view has no periodic cell." :
+      "Drag to rotate or tilt. Each layer repeats the current drawing. Files stay in your browser.";
+    $("studio").dataset.view=crystal?"library":editing?"draw":spatial?"3d":"render";
   }
-  $("crystal").onclick = () => workspace(false,true);
+  function openReference(id) {
+    const c=crystals.find(c=>c.id===id);
+    if (!c) return;
+    sketch.cancelDrag();
+    if (crystal) referenceViews.set(crystal.id,options());
+    else designBeforeLibrary={editing,spatial,view:options(),zoom};
+    crystal=c;
+    editing=false;
+    spatial=true;
+    models.value=id;
+    $("browse").value="";
+    layout();
+    displayModel(c,referenceViews.get(c.id));
+  }
+  function backToDesign() {
+    if (!crystal) return;
+    referenceViews.set(crystal.id,options());
+    crystal=null;
+    const saved=designBeforeLibrary;
+    editing=saved.editing;
+    spatial=saved.spatial;
+    zoom=saved.zoom;
+    layout();
+    changed();
+    setView(saved.view);
+    if (editing) sketch.draw();
+    updateZoom();
+  }
+  $("browse").onchange=()=>openReference($("browse").value);
+  models.onchange=()=>openReference(models.value);
+  $("back-design").onclick=backToDesign;
+  document.addEventListener("keydown",e=>{
+    if (e.key==="Escape" && crystal && !document.querySelector("dialog[open]")) backToDesign();
+  });
+  function workspace(draw,to3D=false) {
+    if (crystal) return;
+    if (!draw && !sketch.graph.atoms.length) return notify("Draw at least one atom first.");
+    sketch.cancelDrag();
+    saveCamera();
+    const settings=options();
+    editing=draw;
+    spatial=to3D;
+    layout();
+    setView({...settings,...(spatial?orbit:plane)});
+    if (editing) {
+      if (sketch.angle!==+$("rotation").value) sketch.fit();
+      sketch.draw();
+      editor.focus({preventScroll:true});
+    }
+    updateZoom();
+  }
+  $("crystal").onclick=()=>workspace(false,true);
   $("science").onclick = () => openLab({crystals,catalog,active:crystal || catalog.find(c=>c.id===picker.value),graph:sketch.exportGraph()});
   $("draw").onclick = () => workspace(true);
   $("render").onclick = $("show-render").onclick = () => workspace(false);
@@ -2429,48 +2744,60 @@ window.mountElementPicker = mountElementPicker;
     }
     picker.value = item?.id || "";
   }
-  const canonical = graph => JSON.stringify(graph);
+  const canonical = ({atoms,bonds})=>JSON.stringify([
+    atoms.map(p=>[p.element,p.charge||0,p.component,p.explicit_hs||0,!!p.no_implicit]),
+    bonds.map(e=>[e.a,e.b,e.order,e.kind])
+  ]);
   const byGraph = new Map();
   for (const item of catalog) {
     for (const [count,graph] of Object.entries({1:item.graph, ...item.extents})) {
-      byGraph.set(canonical(graph), {item, count});
+      byGraph.set(canonical(graph), {item, count, graph});
     }
   }
   function updateExtent(item, active) {
     const group = $("extent");
     group.replaceChildren();
-    group.hidden = editing || !item?.extents;
+    group.hidden = Boolean(crystal) || !item?.extents;
     if (!item?.extents) return;
     for (const count of ["1", ...Object.keys(item.extents)]) {
       const button = document.createElement("button");
       button.innerHTML = count + "<span>" + (count === "1" ? "pore" : "pores") + "</span>";
       button.setAttribute("aria-label",count + " connected " + (count === "1" ? "pore" : "pores"));
       button.setAttribute("aria-pressed",active === count);
-      button.onclick = () => loadItem(item,count);
+      button.onclick = () => { if (count!==active) loadItem(item,count); };
       group.append(button);
     }
   }
   function changed() {
     const {atoms,bonds} = sketch.graph;
-    const {item, count} = byGraph.get(canonical(sketch.graph)) || {};
+    const {item,count,graph} = byGraph.get(canonical(sketch.graph)) || {};
+    const moved=graph && atoms.some(({x,y},i)=>x!==graph.atoms[i].x || y!==graph.atoms[i].y);
     const ports = atoms.filter(a => a.element === "*").length;
     selectPair(item);
     updateExtent(item,count);
     $("name").textContent = item ? item.label : atoms.length ? "Custom drawing" : "New drawing";
-    $("detail").textContent = item ? item.linkage + " · " + item.template.split("_")[0] + " design" :
+    $("detail").dataset.title=item ? item.linkage+" · "+item.template.split("_")[0]+" · "+count+(count==="1"?" pore":" pores")+(moved?" · Layout edited":"") :
       "Freehand sketch · Chemistry unchecked";
     $("labelA").textContent = item?.pair.label_a || "Block A";
     $("labelB").textContent = item?.pair.label_b || "Block B";
-    $("color").querySelector('[value="blocks"]').disabled = !atoms.some(a => a.component);
-    if (!atoms.some(a => a.component) && $("color").value === "blocks") $("color").value = "elements";
+    const grouped=atoms.some(a=>a.component);
+    $("color").querySelector('[value="blocks"]').disabled=!grouped;
+    if (!grouped && $("color").value==="blocks") {
+      restoreBlocks=true;
+      $("color").value="elements";
+    } else if (grouped && restoreBlocks) {
+      restoreBlocks=false;
+      $("color").value="blocks";
+    }
     $("counts").textContent = (atoms.length-ports) + " atoms · " + bonds.length + " bonds" + (ports ? " · " + ports + " ports" : "");
     $("undo").disabled = !sketch.history.length;
     $("redo").disabled = !sketch.future.length;
-    $("export").disabled = $("show-render").disabled = $("render").disabled = !atoms.length;
+    $("export").disabled=$("show-render").disabled=$("render").disabled=$("crystal").disabled=!atoms.length;
+    $("studio").dataset.design=item?.id || "custom";
     if (!editing && !atoms.length) workspace(true);
     refresh();
   }
-  function loadItem(item,count = "1") {
+  function loadItem(item,count = byGraph.get(canonical(sketch.graph))?.count || "1") {
     sketch.load(item.extents?.[count] || item.graph);
     fit();
   }
@@ -2482,10 +2809,15 @@ window.mountElementPicker = mountElementPicker;
   };
   picker.onchange = () => loadItem(catalog.find(c => c.id === picker.value));
   $("blank").onclick = () => {
-    sketch.clear();
-    sketch.setTool("bond","1");
+    const saved=projectView();
     workspace(true);
-    $("reset").click();
+    sketch.clear();
+    projectHistory.set(sketch.history.at(-1),saved);
+    sketch.setTool("bond","1");
+    setView({mode:"ball",layers:1,rotation:0});
+    orbit={mode:"ball",tilt:14,yaw:0,lens:40};
+    zoom=1;
+    fit();
   };
 
   function parseProject(text) {
@@ -2512,6 +2844,18 @@ window.mountElementPicker = mountElementPicker;
     });
     return {graph:{atoms:clean, bonds:edges}, view:data.view || {}};
   }
+  function viewsFromFile(view) {
+    spatial=false;
+    const camera=view.orbit||{};
+    orbit={
+      mode:["ball","space","skeletal"].includes(camera.mode)?camera.mode:"ball",
+      tilt:Number.isFinite(camera.tilt)?camera.tilt:7,
+      yaw:Number.isFinite(camera.yaw)?camera.yaw:0,
+      lens:Number.isFinite(camera.lens)?camera.lens:48
+    };
+    restoreBlocks=false;
+    setView({...view,mode:["perspective","ball","space","skeletal"].includes(view.mode)?view.mode:"ball"});
+  }
   $("open").onclick = () => $("file").click();
   $("file").onchange = async e => {
     const file = e.target.files[0];
@@ -2521,12 +2865,12 @@ window.mountElementPicker = mountElementPicker;
       if (file.size > 500000) throw new Error("Please choose a drawing under 500 KB.");
       const text = await file.text();
       const {graph,view} = /\.mol$/i.test(file.name) ? {graph:parseMol(text),view:{color:"elements"}} : parseProject(text);
-      loadItem({graph});
-      if (["elements","ink","blocks","classic"].includes(view.color) && (view.color!=="blocks" || graph.atoms.some(a=>a.component)))
-        $("color").value = view.color;
-      for (const id of ["a","b"]) if (/^#[a-f0-9]{6}$/i.test(view[id])) $(id).value = view[id];
-      setView(view);
-      workspace(false);
+      const saved=projectView();
+      loadItem({graph},"1");
+      projectHistory.set(sketch.history.at(-1),saved);
+      viewsFromFile(view);
+      zoom=1;
+      workspace(false,view.workspace==="3d");
     } catch (err) { notify(err instanceof SyntaxError ? "Unable to read the project JSON." : err.message); }
   };
   function save(blob, ext) {
@@ -2556,7 +2900,8 @@ window.mountElementPicker = mountElementPicker;
     document.querySelector('[data-format="cif"]').hidden = !crystal;
     document.querySelector('[data-format="json"]').hidden = Boolean(crystal);
     $("export-note").textContent = crystal ? "Image shows a fragment. CIF contains the periodic cell. Credit the coordinate source. " + crystal.license :
-      "Images use the full Render view. Save a JSON project to reopen the drawing and its colors.";
+      (editing?"Images show your single-layer sketch.":spatial?"Images show the current 3D projection.":"Images show the current rendering.")+
+      " JSON preserves the editable drawing and view settings.";
     $("downloads").showModal();
   };
   for (const b of all("[data-format]")) b.onclick = async () => {
@@ -2566,11 +2911,11 @@ window.mountElementPicker = mountElementPicker;
       if (ext === "cif" && crystal) {
         save(new Blob([crystal.cif],{type:"chemical/x-cif"}),ext);
       } else if (ext === "json") {
-        const project = {format:"cofdraw-online-1",scope:"finite drawing",graph:sketch.exportGraph(),view:options()};
-        const item = catalog.find(c => c.id === picker.value);
-        if (item) {
-          project.pair = item.pair;
-          project.pores = Number(byGraph.get(canonical(project.graph)).count);
+        const project={format:"cofdraw-online-1",scope:"finite drawing",graph:sketch.exportGraph(),view:projectView()};
+        const source=byGraph.get(canonical(project.graph));
+        if (source) {
+          project.pair=source.item.pair;
+          project.pores=Number(source.count);
         }
         save(new Blob([JSON.stringify(project)], {type:"application/json"}), ext);
       } else {
@@ -2596,7 +2941,8 @@ window.mountElementPicker = mountElementPicker;
   changed();
   workspace(false);
   if (example==="cof-5-2005") { $("color").value="classic"; setView({mode:"space",layers:4,tilt:17}); }
-  if (crystals.some(c=>c.id===example)) { models.value=example; workspace(false,true); }
+  if (crystals.some(c=>c.id===example)) openReference(example);
+  else if (new URLSearchParams(location.search).get("view")==="3d") workspace(false,true);
   if (new URLSearchParams(location.search).has("calculate")) $("science").click();
 })();
 </script>
