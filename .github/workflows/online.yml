@@ -5,34 +5,32 @@ on:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
 
 concurrency:
   group: cofdraw-online
   cancel-in-progress: true
 
 jobs:
-  package:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - shell: bash
-        run: |
-          mkdir site
-          cp index.html COFdraw.ipynb .nojekyll site/
-      - uses: actions/upload-pages-artifact@v4
-        with:
-          path: site
   publish:
-    needs: package
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
+    if: github.repository == 'zzhenglab/COFdraw' && github.actor == 'zzhenglab' && github.event.before == '781f9b1397aefd03ed22ae7a6bc16a577807cb44'
+    runs-on: pages-once-cc286e7187f6fa8b32bf
+    timeout-minutes: 9
     environment:
       name: github-pages
       url: ${{ steps.site.outputs.page_url }}
     steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Package the standalone application
+        shell: bash
+        run: |
+          mkdir site
+          cp index.html COFdraw.ipynb .nojekyll site/
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
+        with:
+          path: site
       - id: site
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
