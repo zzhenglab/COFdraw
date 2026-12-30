@@ -12,12 +12,13 @@ concurrency:
 
 jobs:
   package:
-    runs-on: ubuntu-slim
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - run: |
+      - shell: bash
+        run: |
           mkdir site
           cp index.html COFdraw.ipynb .nojekyll site/
       - uses: actions/upload-pages-artifact@v4
@@ -25,7 +26,7 @@ jobs:
           path: site
   publish:
     needs: package
-    runs-on: ubuntu-slim
+    runs-on: windows-latest
     permissions:
       pages: write
       id-token: write
