@@ -1,0 +1,24 @@
+# COFdraw Online
+
+> Free COF drawing and rendering by Zheng Lab (WashU). Use these public resources without login. No script execution is necessary to download an existing SVG.
+
+## Find and render
+
+- [Browse all links](https://zzhenglab.github.io/COFdraw/agents/)
+- [Machine-readable structure and SVG index](https://zzhenglab.github.io/COFdraw/library.json)
+- [Web editor](https://zzhenglab.github.io/COFdraw/)
+- [Instructions](https://zzhenglab.github.io/COFdraw/SKILL.md)
+- [Download the offline skill ZIP](https://zzhenglab.github.io/COFdraw/cofdraw-online.zip)
+- [Full desktop package and installation](https://github.com/zzhenglab/COFdraw)
+- [Full chemistry agent skill](https://github.com/zzhenglab/COFdraw/releases/download/agent-skill/cofdraw-skill.zip)
+
+Match an exact structure by name, ID, building blocks or DOI in library.json. Follow the requested URL under its svg field for a ready-made vector. Return that file or its direct link. Each editor field opens the interactive model. Add &style=rings or another listed style, and optionally &pores=3 if listed for that framework. For a new drawing, use the skill with a user-supplied COFdraw Online JSON project. A web-only agent can link to existing presets.
+
+## Direct SVG examples
+
+- [COF-5 monomers and pore](https://zzhenglab.github.io/COFdraw/render/bdba-hhtp/rings-scheme.svg)
+- [TpPa monochrome](https://zzhenglab.github.io/COFdraw/render/tp-pa/acs.svg)
+- [TFB + TAPB three-pore stack](https://zzhenglab.github.io/COFdraw/render/tfb-tapb/stack-3.svg)
+- [COF-300 diagonal view](https://zzhenglab.github.io/COFdraw/render/cof-300/diagonal.svg)
+
+Finite drawings illustrate connectivity. Crystal projections show heavy-atom fragments with inferred bonds. Include coordinate attribution and license with each reference crystal. Check noncommercial terms. Do not infer experimental measurements from illustrations.

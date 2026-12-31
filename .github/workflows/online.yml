@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           mkdir site
-          cp index.html COFdraw.ipynb .nojekyll site/
+          cp -R index.html COFdraw.ipynb SKILL.md llms.txt library.json cofdraw-online.zip cof-5.svg cof-300.svg tfb-tapb.svg agents render .nojekyll site/
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
         with:
           path: site
