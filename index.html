@@ -663,7 +663,7 @@ dialog i{margin-left:auto}
       <p>Share the public link with an agent for ready-made SVGs, or download the skill for custom renders in a chat with code execution.</p>
       <div class="row between agent-link"><a href="./agents/" target="_blank" rel="noopener">SVG library &amp; agent links ↗</a><button class="text" id="copy-skill">Copy link</button></div>
       <div class="row split"><a class="button" download href="./cofdraw-online.zip"><i data-icon="download"></i> Agent skill</a><button class="primary" id="copy-prompt">Copy prompt</button></div>
-      <div class="row between small-links"><a href="./SKILL.md" target="_blank" rel="noopener">Read instructions ↗</a>
+      <div class="row between small-links"><a href="https://raw.githubusercontent.com/zzhenglab/COFdraw/gh-pages/SKILL.md" target="_blank" rel="noopener">Read instructions ↗</a>
       <a href="https://github.com/zzhenglab/COFdraw/releases/download/agent-skill/cofdraw-skill.zip">Full chemistry skill ↗</a></div>
       <textarea id="prompt-text" readonly aria-label="Prompt for a rendering agent" hidden></textarea>
     </section>
@@ -4413,7 +4413,7 @@ window.mountElementPicker = mountElementPicker;
     const c=mode==="rings"?defaults.rings:defaults;
     const colors=mode==="acs" || (print() || opts.color===defaults.color) && chosen().a===c.a && chosen().b===c.b;
     const direct=exact && colors && (layout==="single" || layout==="scheme" && print())?
-      F.direct(row.id,src?.count,style,layout):null;
+      F.direct(row.id,crystal?1:src.count,style,layout):null;
     const q=new URLSearchParams({example:row.id});
     if (style) q.set("style",style);
     if (!crystal) q.set("pores",src.count);
@@ -4551,14 +4551,16 @@ window.mountElementPicker = mountElementPicker;
   }
   $("get-package").onclick=()=>packageDialog(false);
   $("get-agent").onclick=()=>packageDialog(true);
+  const mirror="https://raw.githubusercontent.com/zzhenglab/COFdraw/gh-pages/";
   $("copy-skill").onclick=()=>copyLink($("copy-skill"),$("prompt-text"),F.site+"agents/");
   $("copy-prompt").onclick=()=>{
     const {url,direct,id}=links();
     const target=direct?"Download this SVG of "+id+" directly. "+direct:url?
-      "Open the linked "+id+" view and use Export to save its SVG.":
+      "Render the exact "+id+" view with the skill using --view and the quoted URL below, or open the link and export SVG.":
       "Render my attached COFdraw Online project JSON with its saved camera and palette. Restore any measurement in the web editor.";
     const message=target+(url?"\n"+url:"")+"\nReturn a downloadable SVG, a preview if possible, and the structural scope and source. Do not substitute another structure."+
-      "\nCOFdraw agent instructions "+F.site+"SKILL.md\nSkill ZIP "+F.site+"cofdraw-online.zip\nDirect SVG index "+F.site+"library.json";
+      "\nInstructions "+mirror+"SKILL.md\nSkill ZIP "+F.site+"cofdraw-online.zip\nDirect SVG index "+mirror+"library.json"+
+      "\nGitHub mirror "+(direct?direct.replace(F.site,mirror):mirror+"cofdraw-online.zip");
     return copyLink($("copy-prompt"),$("prompt-text"),message);
   };
   const featured = [

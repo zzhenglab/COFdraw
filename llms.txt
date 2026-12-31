@@ -2,10 +2,14 @@
 
 > Free COF drawing and rendering by Zheng Lab (WashU). Use these public resources without login. No script execution is necessary to download an existing SVG.
 
+GitHub mirror for static files, including the skill ZIP and SVGs, is https://raw.githubusercontent.com/zzhenglab/COFdraw/gh-pages/ followed by the same path under the COFdraw site. Interactive editor links require Pages. To render a shared editor view locally, give its full quoted URL to the skill's --view option.
+
 ## Find and render
 
 - [Browse all links](https://zzhenglab.github.io/COFdraw/agents/)
 - [Machine-readable structure and SVG index](https://zzhenglab.github.io/COFdraw/library.json)
+- [Raw instructions on GitHub](https://raw.githubusercontent.com/zzhenglab/COFdraw/gh-pages/SKILL.md)
+- [Raw SVG index on GitHub](https://raw.githubusercontent.com/zzhenglab/COFdraw/gh-pages/library.json)
 - [Web editor](https://zzhenglab.github.io/COFdraw/)
 - [Instructions](https://zzhenglab.github.io/COFdraw/SKILL.md)
 - [Download the offline skill ZIP](https://zzhenglab.github.io/COFdraw/cofdraw-online.zip)
@@ -22,3 +26,81 @@ Match an exact structure by name, ID, building blocks or DOI in library.json. Fo
 - [COF-300 diagonal view](https://zzhenglab.github.io/COFdraw/render/cof-300/diagonal.svg)
 
 Finite drawings illustrate connectivity. Crystal projections show heavy-atom fragments with inferred bonds. Include coordinate attribution and license with each reference crystal. Check noncommercial terms. Do not infer experimental measurements from illustrations.
+
+## Structure IDs
+
+- tfb-tapb | TFB-TAB / TFB + TAPB | hcb_3_3
+- bdba-hhtp | COF-5 / COF-5 (BDBA + HHTP) | hcb_3_2
+- tp-pa | TpPa / Tp + Pa | hcb_3_2
+- tfb-pa | COF-LZU1 / TFB + Pa | hcb_3_2
+- tfppy-pa | ILCOF-1 / TFPPy + Pa | sql_4_2
+- tfb-pdan | TFB + PDAN | hcb_3_2
+- tfb-hydrazine | TFB + Ha | hcb_3_2
+- tfb-deth | COF-42 / TFB + DETH | hcb_3_2
+- tp-pa_so3h | TpPa-SO3H / SCOF / Tp + Pa-SO3H | hcb_3_2
+- tfpt-tapt | TFPT + TAPT | hcb_3_3
+- tfta-tapt | TFTA + TAPT | hcb_3_2
+- por_cho-pa | Por-CHO + Pa | sql_4_2
+- tfb-tapt | TFB + TAPT | hcb_3_3
+- tfb-tapa | TFB + TAPA | hcb_3_3
+- tfpb-tapb | TFPB + TAPB | hcb_3_3
+- tfpb-tapt | TFPB + TAPT | hcb_3_3
+- tfpb-tapa | TFPB + TAPA | hcb_3_3
+- tfpt-tapb | TFPT + TAPB | hcb_3_3
+- tfpt-tapa | TFPT + TAPA | hcb_3_3
+- tfb-benzidine | TFB + BD | hcb_3_2
+- tfb-pame2 | TFB + Pa-Me2 | hcb_3_2
+- tfb-pa_so3h | TFB + Pa-SO3H | hcb_3_2
+- tfpb-pa | TFPB + Pa | hcb_3_2
+- tfpb-benzidine | TFPB + BD | hcb_3_2
+- tfpb-pame2 | TFPB + Pa-Me2 | hcb_3_2
+- tfpt-pa | TFPT + Pa | hcb_3_2
+- tfpt-benzidine | TFPT + BD | hcb_3_2
+- tfpt-pame2 | TFPT + Pa-Me2 | hcb_3_2
+- tp-benzidine | Tp + BD | hcb_3_2
+- tp-pame2 | Tp + Pa-Me2 | hcb_3_2
+- tp-tapb | Tp + TAPB | hcb_3_3
+- tp-tapt | Tp + TAPT | hcb_3_3
+- tp-tapa | Tp + TAPA | hcb_3_3
+- tfpb-pdan | TFPB + PDAN | hcb_3_2
+- tfpt-hydrazine | TFPT + Ha | hcb_3_2
+- tfb-dmth | TFB + DMTH | hcb_3_2
+- tp-deth | Tp + DETH | hcb_3_2
+- tp-dmth | Tp + DMTH | hcb_3_2
+- ta-tapb | TA + TAPB | hcb_3_2
+- ta-tapt | TA + TAPT | hcb_3_2
+- tfta-tapb | TFTA + TAPB | hcb_3_2
+- dmtp-tapb | TPB-DMTP-COF / DMTA + TAPB | hcb_3_2
+- dmtp-tapt | DMTA + TAPT | hcb_3_2
+- tfppy-benzidine | TFPPy + BD | sql_4_2
+- por_cho-benzidine | Biph-COF / Por-CHO + BD | sql_4_2
+- ta-pytta | Py-1P / TA + PyTTA | sql_4_2
+- tfta-pytta | TFTA + PyTTA | sql_4_2
+- dmtp-pytta | DMTA + PyTTA | sql_4_2
+- tfppy-pytta | TFPPy + PyTTA | sql_4_4
+- por_cho-pytta | Por-CHO + PyTTA | sql_4_4
+- bdba-cv_6f7725577a054592 | BDBA + DBA[12]-OH | hcb_3_2
+- bpbda-hhtp | BPBDA + HHTP | hcb_3_2
+- bpbda-cv_6f7725577a054592 | BPBDA + DBA[12]-OH | hcb_3_2
+- btba-thb | BTBA + THB | hcb_3_2
+- btba-thdma | BTBA + THDMA | hcb_3_2
+- btpa-thb | BTPA + THB | hcb_3_2
+- btpa-thdma | BTPA + THDMA | hcb_3_2
+- btba-hhtp | BTBA + HHTP | hcb_3_3
+- btpa-hhtp | BTPA + HHTP | hcb_3_3
+- recovered_tfbp-pa | TFBP + Pa | sql_4_2
+- tfpb-deth | COF-43 / TFPB + DETH | hcb_3_2
+- tfppy-tapa | COF-76 / TFPPy + TAPA | alternating_hexagon
+- tfppy-azoda | Azo-COF (Wang 2022) / TFPPy + Azo | sql_4_2
+- tfppy-cv_5141c71c7cba5e76 | Tp-COF (Wang 2022) / TFPPy + p-Terphenyl-4,4″-diamine | sql_4_2
+- tfppy-hydrazine | Py-Azine / TFPPy + Ha | sql_4_2
+- por_cho-deth | H2Por-DETH-COF / Por-CHO + DETH | sql_4_2
+- por_cho-feed_67c28950c4a7 | Ethane-COF / Por-CHO + Ethane dianiline | sql_4_2
+- por_cho-feed_e58134332e43 | Piperazine-COF / Por-CHO + BANPZ | sql_4_2
+- tp-feed_504ea0e4247e | TP-EDAE / Tp + EDAE | hcb_3_2
+- tp-feed_5b0d17a771ee | TP-BDDA / Tp + BDDA | hcb_3_2
+- cof-102 | COF-102 | ctn
+- cof-103 | COF-103 | ctn
+- cof-105 | COF-105 | ctn
+- cof-108 | COF-108 | bor
+- cof-300 | COF-300 | dia

@@ -7,6 +7,10 @@ description: Render publication figures of covalent organic frameworks (COFs) fr
 
 Use the bundled chemistry graphs and renderer. Return an actual downloadable SVG when execution is available. Keep the source attribution with the figure and identify the rendering as a finite design, illustrative stack, or reference crystal. Developed by Zheng Lab (WashU).
 
+## Direct access
+
+If the Pages domain is unavailable, use the GitHub mirrors for [the agent guide and compact ID list](https://raw.githubusercontent.com/zzhenglab/COFdraw/gh-pages/llms.txt), [the SVG index](https://raw.githubusercontent.com/zzhenglab/COFdraw/gh-pages/library.json) or [the skill ZIP](https://raw.githubusercontent.com/zzhenglab/COFdraw/gh-pages/cofdraw-online.zip). For any static file, including an SVG, replace the prefix `https://zzhenglab.github.io/COFdraw/` with `https://raw.githubusercontent.com/zzhenglab/COFdraw/gh-pages/`. Keep the original Pages URL for interactive views.
+
 ## Start
 
 If this file came from the web, [download the complete skill](https://zzhenglab.github.io/COFdraw/cofdraw-online.zip). In a code-enabled chat, unpack the ZIP in a working directory and run commands from its `cofdraw-online` folder. A compatible skill host can also load that folder directly. No API key, external service, or package installation is needed for bundled figures.
@@ -28,8 +32,11 @@ Python alone supports all listed pore counts for `acs` and `rings` in `single` a
 node scripts/render.cjs --id tfb-tapb --pores 3 --style rings --layout pair --transparent --out panels.svg
 node scripts/render.cjs --id tp-pa --style channel --palette "Mist blue & blush" --measure --out perspective.svg
 node scripts/render.cjs --project drawing.json --out edited.svg
+node scripts/render.cjs --view "https://zzhenglab.github.io/COFdraw/?example=tfb-tapb&style=stack&pores=3" --out stack.svg
 node scripts/render.cjs --palettes
 ```
+
+If given a link from **Export → Copy view link**, pass the entire URL as one quoted argument to `--view`. Keep all query parameters. The renderer reads the camera, palette and pore count locally without opening the network. For a preset link without a custom camera you may also retrieve the matching static SVG directly.
 
 ## Figure choices
 
