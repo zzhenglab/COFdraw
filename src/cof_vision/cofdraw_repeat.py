@@ -392,6 +392,12 @@ def _fit_sheet(template,fragments,order,linkage=None,straight_only=False,planar_
         if aligned is not None:
             return aligned
     states = _self_states(cell_blocks[0]) if template == 'self_square' else [cell_blocks]
+    if template == 'sql_4_4' and linkage == 'imine' and not any(_specified_stereo(b['mol']) for b in cell_blocks):
+        from .cofdraw_depiction import port_symmetry_ranks
+        partner = cell_blocks[1]
+        ranks = port_symmetry_ranks(partner['mol'])
+        if len({ranks[dummy] for dummy, _ in partner['ports']}) == 1:
+            states.append([cell_blocks[0], _rotated_block(partner, math.pi / 2)])
     if template == 'hcb_3_2':
         # The last three sites are edge midpoints around the first node.
         # Rotate copies of the spacer together so equivalent arms can meet
