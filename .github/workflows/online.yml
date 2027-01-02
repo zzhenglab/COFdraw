@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           mkdir site
-          cp -R index.html COFdraw.ipynb SKILL.md llms.txt library.json cofdraw-0.10.7-py3-none-any.whl cofdraw-online.zip cof-5.svg cof-300.svg tfb-tapb.svg agents render structures sitemap.xml googlefe6441c41eceddf7.html .nojekyll site/
+          cp -R index.html manifest.webmanifest icon-*.png COFdraw.ipynb SKILL.md llms.txt library.json cofdraw-0.10.7-py3-none-any.whl cofdraw-online.zip cof-5.svg cof-300.svg tfb-tapb.svg agents render structures sitemap.xml googlefe6441c41eceddf7.html .nojekyll site/
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b
         with:
           path: site
