@@ -24,6 +24,18 @@ The [online skill](https://zzhenglab.github.io/COFdraw/SKILL.md) includes 75 exa
 
 For custom chemistry, precursor SMILES, CDXML or periodic model building, use the separate [full chemistry skill](https://github.com/zzhenglab/COFdraw/releases/download/agent-skill/cofdraw-skill.zip). For metal–organic frameworks, use [MOFdraw](https://zzhenglab.github.io/MOFdraw/).
 
+## Python installation
+
+Use a fresh Python 3.10+ environment separate from the desktop source. This package includes the COFdraw Online renderer, all 75 examples and PNG export.
+
+```sh
+python -m pip install https://zzhenglab.github.io/COFdraw/cofdraw-0.10.7-py3-none-any.whl
+cofdraw --list COF-5
+cofdraw COF-5 --style rings --layout scheme --out figures
+```
+
+The command saves a PNG preview, full PNG, SVG and JSON record in a new folder. Without Node.js, it uses the bundled vector for the requested preset. With Node.js 18.3 or later, it runs the JavaScript renderer. Use `cofdraw --vector --help` to explore custom views.
+
 ## Desktop drawing workspace
 
 ![COFdraw 0.10.7 with the COF-953 precursor in the left editor and a kagome patch on the canvas. The central hexagonal pore is purple and its six triangular neighbors are green.](docs/assets/cofdraw-workspace-v0107.png)
