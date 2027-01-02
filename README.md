@@ -26,15 +26,17 @@ For custom chemistry, precursor SMILES, CDXML or periodic model building, use th
 
 ## Python installation
 
-Use a fresh Python 3.10+ environment separate from the desktop source. This package includes the COFdraw Online renderer, all 75 examples and PNG export.
+Install [COFdraw from PyPI](https://pypi.org/project/cofdraw/) in a fresh Python 3.10+ environment. The standalone renderer includes all 75 examples and PNG export. Use a separate environment for the desktop source.
 
 ```sh
-python -m pip install https://zzhenglab.github.io/COFdraw/cofdraw-0.10.7-py3-none-any.whl
+python -m pip install cofdraw
 cofdraw --list COF-5
 cofdraw COF-5 --style rings --layout scheme --out figures
 ```
 
 The command saves a PNG preview, full PNG, SVG and JSON record in a new folder. Without Node.js, it uses the bundled vector for the requested preset. With Node.js 18.3 or later, it runs the JavaScript renderer. Use `cofdraw --vector --help` to explore custom views.
+
+[Download the wheel directly](https://zzhenglab.github.io/COFdraw/cofdraw-0.10.7-py3-none-any.whl) if you need to transfer the installer to another computer.
 
 ## Desktop drawing workspace
 
