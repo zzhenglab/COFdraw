@@ -4,8 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>COFdraw Online</title>
-  <meta name="description" content="Draw and render covalent organic frameworks with COFdraw Online. Search monomers, view crystals and export SVG and PNG figures. Developed by Zheng Lab (WashU).">
+<title>COFdraw | Draw covalent organic framework figures online</title>
+<meta name="description" content="Draw covalent organic frameworks, compare monomers and pore views, and export SVG or PNG figures with COFdraw by Zheng Lab (WashU).">
+<link rel="canonical" href="https://zzhenglab.github.io/COFdraw/">
+<link rel="sitemap" type="application/xml" href="./sitemap.xml">
+<link rel="alternate" type="application/json" href="./library.json" title="Structure index">
+<meta property="og:title" content="COFdraw | Draw covalent organic framework figures online"><meta property="og:description" content="Draw covalent organic frameworks, compare monomers and pore views, and export SVG or PNG figures with COFdraw by Zheng Lab (WashU).">
+<meta property="og:url" content="https://zzhenglab.github.io/COFdraw/"><meta property="og:image" content="https://zzhenglab.github.io/COFdraw/cof-5.svg">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "COFdraw", "url": "https://zzhenglab.github.io/COFdraw/", "applicationCategory": "ScienceApplication", "operatingSystem": "Web browser", "description": "Draw covalent organic frameworks, compare monomers and pore views, and export SVG or PNG figures with COFdraw by Zheng Lab (WashU).", "inLanguage": "en", "image": "https://zzhenglab.github.io/COFdraw/cof-5.svg", "author": {"@type": "Organization", "name": "Zheng Lab (WashU)"}, "sameAs": "https://github.com/zzhenglab/COFdraw"}</script>
   <link rel="alternate" type="application/json" title="COFdraw rendering index" href="./library.json">
   <link rel="help" title="Agent skill and direct SVG links" href="./agents/">
   <link rel="alternate" type="text/plain" title="Agent guide" href="./llms.txt">
@@ -616,7 +623,7 @@ dialog i{margin-left:auto}
           <button id="show-render" class="primary"><i data-icon="cube"></i>Render drawing</button>
         </section>
       </div>
-      <footer><p id="scope"></p><div class="row between"><button id="get-agent" class="text">Agent skill ↗</button><a id="publication" target="_blank" rel="noopener" hidden>Related paper ↗</a></div></footer>
+      <footer><p id="scope"></p><div class="row between"><button id="get-agent" class="text">Agent skill ↗</button><a href="./structures/">Structure index</a><a id="publication" target="_blank" rel="noopener" hidden>Related paper ↗</a></div></footer>
     </aside>
   </main>
   <dialog id="gallery" aria-labelledby="gallery-title">
@@ -656,13 +663,13 @@ dialog i{margin-left:auto}
     <a class="button" href="https://github.com/zzhenglab/COFdraw/releases/download/v0.10.7-faststart.1/COFdraw-Windows.zip"><i data-icon="download"></i> Windows <small>ZIP · 100 MB</small></a>
     <a class="button" href="https://github.com/zzhenglab/COFdraw/releases/download/v0.10.7-mac-beta.21/COFdraw-macOS-arm64.zip"><i data-icon="download"></i> Mac · Apple silicon <small>Beta · 59 MB</small></a>
     <a class="button" href="https://github.com/zzhenglab/COFdraw/releases/download/v0.10.7-mac-beta.21/COFdraw-macOS-x86_64.zip"><i data-icon="download"></i> Mac · Intel <small>Beta · 76 MB</small></a>
-    <div class="row between small-links"><a href="https://github.com/zzhenglab/COFdraw#cofdraw" target="_blank" rel="noopener">Installation &amp; source ↗</a>
+    <div class="row between small-links"><a href="https://github.com/zzhenglab/COFdraw#desktop-drawing-workspace" target="_blank" rel="noopener">Installation &amp; source ↗</a>
       <a href="https://github.com/zzhenglab/COFdraw#citing-cofdraw" target="_blank" rel="noopener">How to cite ↗</a></div>
     <section id="agent-tools">
       <h3>Render with ChatGPT or Claude</h3>
-      <p>Share the public link with an agent for ready-made SVGs, or download the skill for custom renders in a chat with code execution.</p>
+      <p>Download the skill ZIP and keep it zipped. <a href="./agents/">See installation steps for ChatGPT and Claude</a>.</p><p>Try “Draw COF-5 with filled rings and both precursors. Return the SVG and PNG.”</p>
       <div class="row between agent-link"><a href="./agents/" target="_blank" rel="noopener">SVG library &amp; agent links ↗</a><button class="text" id="copy-skill">Copy link</button></div>
-      <div class="row split"><a class="button" download href="./cofdraw-online.zip"><i data-icon="download"></i> Agent skill</a><button class="primary" id="copy-prompt">Copy prompt</button></div>
+      <div class="row split"><a class="button" download href="./cofdraw-online.zip"><i data-icon="download"></i> Skill ZIP</a><button class="primary" id="copy-prompt">Copy prompt</button></div>
       <div class="row between small-links"><a href="https://raw.githubusercontent.com/zzhenglab/COFdraw/gh-pages/SKILL.md" target="_blank" rel="noopener">Read instructions ↗</a>
       <a href="https://github.com/zzhenglab/COFdraw/releases/download/agent-skill/cofdraw-skill.zip">Full chemistry skill ↗</a></div>
       <textarea id="prompt-text" readonly aria-label="Prompt for a rendering agent" hidden></textarea>
