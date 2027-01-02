@@ -1,6 +1,10 @@
 <p align="center"><img src="docs/assets/cofdraw-logo.png" alt="" width="72"></p>
 
-# COFdraw
+# COFdraw · Draw publication-quality covalent organic framework figures
+
+**[Launch COFdraw Online](https://zzhenglab.github.io/COFdraw/)** · [Browse 75 structures](https://zzhenglab.github.io/COFdraw/structures/) · [Agent skill ZIP](https://zzhenglab.github.io/COFdraw/cofdraw-online.zip)
+
+Developed by **Zheng Lab (WashU)**. Choose a COF by name, compare pore drawings and crystal projections, and export SVG or PNG figures. No installation is needed for the online editor.
 
 Draw covalent organic frameworks from their building blocks, explore periodic crystal models, and compare simulated properties. The desktop app opens in a 2D chemical drawing workspace. You can start with monomers, a COF name, a COFex record, or a description. The drawing engine and catalog run locally.
 
@@ -8,7 +12,19 @@ Draw covalent organic frameworks from their building blocks, explore periodic cr
 
 **409 monomers · 38 topology entries · 24,760 hypothetical periodic CIFs.** For a paper, pin the software version and dataset snapshot under [Citing COFdraw](#citing-cofdraw).
 
-**Draw in an online chat.** Paste this repository URL and ask for a COF graphic. A chat with browsing can show the published COF-5 drawing immediately. To make a new drawing, a Python-enabled chat can use the uploadable skill ZIP. [COF-5 PNG](https://raw.githubusercontent.com/zzhenglab/COFdraw/main/skills/cofdraw/assets/cof-5/drawing.png) · [Generated CIF](https://raw.githubusercontent.com/zzhenglab/COFdraw/main/skills/cofdraw/assets/cof-5/built-aa.cif) · [Download the skill ZIP](https://github.com/zzhenglab/COFdraw/releases/download/agent-skill/cofdraw-skill.zip) · [Read the skill as plain text](https://raw.githubusercontent.com/zzhenglab/COFdraw/main/skills/cofdraw/SKILL.md)
+## Draw with ChatGPT or Claude
+
+1. [Download the COFdraw Online skill ZIP](https://zzhenglab.github.io/COFdraw/cofdraw-online.zip). Keep it zipped.
+2. In [ChatGPT Skills](https://chatgpt.com/skills), choose **Add → Upload from your computer**. Select the ZIP and check **Installed**. [ChatGPT installation guide](https://help.openai.com/en/articles/20001066-skills-in-chatgpt).
+3. Start a new chat and ask “Draw COF-5 with filled rings and its two precursors. Show a preview and return the SVG and PNG.”
+
+In [Claude](https://claude.ai/plugins), enable code execution and file creation. Open **Plugins → Add → Upload plugin** and select the same ZIP. If your sidebar shows **Customize**, use **Skills → + → Create skill → Upload a skill**. [Claude installation guide](https://support.claude.com/en/articles/12512180-use-skills-in-claude).
+
+The [online skill](https://zzhenglab.github.io/COFdraw/SKILL.md) includes 75 examples. Python can retrieve bundled SVGs offline. Custom views require Node.js 18.3 or later. PNG export uses resvg-py or CairoSVG. [Open COF-5](https://zzhenglab.github.io/COFdraw/structures/cof-5.html) or [view the COF-300 crystal projection](https://zzhenglab.github.io/COFdraw/structures/cof-300.html). A chat without code execution can use the [direct SVG library](https://zzhenglab.github.io/COFdraw/agents/).
+
+For custom chemistry, precursor SMILES, CDXML or periodic model building, use the separate [full chemistry skill](https://github.com/zzhenglab/COFdraw/releases/download/agent-skill/cofdraw-skill.zip). For metal–organic frameworks, use [MOFdraw](https://zzhenglab.github.io/MOFdraw/).
+
+## Desktop drawing workspace
 
 ![COFdraw 0.10.7 with the COF-953 precursor in the left editor and a kagome patch on the canvas. The central hexagonal pore is purple and its six triangular neighbors are green.](docs/assets/cofdraw-workspace-v0107.png)
 
