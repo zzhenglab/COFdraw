@@ -6,7 +6,8 @@ GitHub mirror for static files, including the skill ZIP and SVGs, is https://raw
 
 ## Find and render
 
-- [Python installation](https://github.com/zzhenglab/COFdraw#python-installation)
+- [Install COFdraw from PyPI](https://pypi.org/project/cofdraw/) with `python -m pip install cofdraw` (Python 3.10+)
+- [Command examples](https://github.com/zzhenglab/COFdraw#python-installation)
 
 - [Structure pages with provenance](https://zzhenglab.github.io/COFdraw/structures/)
 - [Install in ChatGPT or Claude](https://zzhenglab.github.io/COFdraw/agents/)
