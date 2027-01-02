@@ -150,6 +150,14 @@ def test_saved_square_incidence_and_hand_edited_coordinates_survive(aldehyde, am
     assert repeat_patch(recipe, 2)[3]['pore_count'] == 4
 
 
+def test_saved_square_corner_cannot_use_opposite_pyrene_ports():
+    from cof_vision.cofdraw_chemistry import best_port_pair
+
+    partner = sql_design('feed_97d130d567b8')['components']['B']
+    assert best_port_pair(partner, 90, saved_pair=(2, 3))[:2] == (2, 3)
+    assert best_port_pair(partner, 90, saved_pair=(1, 3))[:2] != (1, 3)
+
+
 def test_sheet_geometry_is_recognized_on_reopen_and_after_a_manual_edit():
     recipe = json.loads(json.dumps(sql_design('feed_97d130d567b8')))
     clear_source_registration(recipe)

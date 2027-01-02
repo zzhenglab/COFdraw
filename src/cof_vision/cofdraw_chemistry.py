@@ -351,6 +351,18 @@ def _port_fit(fragment_smiles, angle, site_roles, saved_pair=None):
         for candidate in candidates:
             if candidate[1:3] == saved_pair and math.isclose(candidate[0], best[0], abs_tol=1e-7, rel_tol=0):
                 return candidate
+        saved = next((row for row in candidates if row[1:3] == saved_pair), None)
+        if saved and angle == 90 and len(ports) == 4 and not roles:
+            def marked_pair(pair):
+                tagged = Chem.Mol(mol)
+                for label, (idx, _) in ports.items():
+                    tagged.GetAtomWithIdx(idx).SetAtomMapNum(pair.index(label) + 1 if label in pair else 0)
+                return Chem.MolToSmiles(tagged)
+
+            signature = marked_pair(saved_pair)
+            if any(marked_pair(row[1:3]) == signature for row in candidates
+                   if math.isclose(row[0], best[0], abs_tol=1e-7, rel_tol=0)):
+                return saved
     return best
 
 def design_signature(recipe):
