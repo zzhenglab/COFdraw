@@ -1,0 +1,54 @@
+name: Publish COFdraw renderer to PyPI
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the tested renderer to PyPI
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 8c37cd872dbdf7e71a7c48c6d735cf96648ca30f
+          path: online
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install build twine
+      - run: python packaging/python_renderer.py distribution online/cofdraw-online.zip
+      - run: python -m build distribution --outdir dist
+      - run: python -m twine check dist/*
+      - run: |
+          python -m pip install dist/*.whl
+          cd "$RUNNER_TEMP"
+          cofdraw --list COF-5
+          cofdraw COF-5 --style rings --layout scheme --out figure
+          test -s figure/drawing.svg
+          test -s figure/drawing.png
+          test -s figure/preview.png
+          python -c "import json; assert json.load(open('figure/review.json'))['id']=='bdba-hhtp'"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: distributions
+          path: dist/
+  publish:
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: distributions
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
