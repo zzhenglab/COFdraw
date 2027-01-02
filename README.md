@@ -8,7 +8,7 @@ Developed by **Zheng Lab (WashU)**. Choose a COF by name, compare pore drawings 
 
 Draw covalent organic frameworks from their building blocks, explore periodic crystal models, and compare simulated properties. The desktop app opens in a 2D chemical drawing workspace. You can start with monomers, a COF name, a COFex record, or a description. The drawing engine and catalog run locally.
 
-**[Download for Windows](https://github.com/zzhenglab/COFdraw/releases/download/v0.10.7-faststart.1/COFdraw-Windows.zip)** · **[Download for Mac (beta)](https://github.com/zzhenglab/COFdraw/releases/tag/v0.10.7-mac-beta.21)** · **[Download the screening dataset](https://github.com/zzhenglab/COFdraw/releases/tag/screening-2026-11-30-final)**
+**[Download for Windows](https://github.com/zzhenglab/COFdraw/releases/download/v0.10.7-faststart.1/COFdraw-Windows.zip)** · **[Download for Mac (beta)](https://github.com/zzhenglab/COFdraw/releases/tag/v0.10.7-mac-beta.25)** · **[Download the screening dataset](https://github.com/zzhenglab/COFdraw/releases/tag/screening-2026-11-30-final)**
 
 **409 monomers · 38 topology entries · 24,760 hypothetical periodic CIFs.** For a paper, pin the software version and dataset snapshot under [Citing COFdraw](#citing-cofdraw).
 
@@ -170,7 +170,10 @@ The linkage gallery draws on the classification and reaction schemes discussed b
 | Platform | First launch |
 | --- | --- |
 | Windows x64 | Extract the **entire ZIP** to a writable folder and open `COFdraw.exe`. Keep `COFdraw.exe.config`, `_internal`, and `data` beside it. The package includes Python. [Windows startup help](docs/windows-startup.md) |
-| macOS beta | Choose the [Apple silicon (arm64) ZIP](https://github.com/zzhenglab/COFdraw/releases/download/v0.10.7-mac-beta.21/COFdraw-macOS-arm64.zip) or the [Intel (x86_64) ZIP](https://github.com/zzhenglab/COFdraw/releases/download/v0.10.7-mac-beta.21/COFdraw-macOS-x86_64.zip). Extract the ZIP, move **COFdraw.app** to Applications, and follow the first-open instructions for your build. [Mac beta downloads and tested macOS versions](https://github.com/zzhenglab/COFdraw/releases/tag/v0.10.7-mac-beta.21) |
+| macOS beta | Choose the [Apple silicon (arm64) ZIP](https://github.com/zzhenglab/COFdraw/releases/download/v0.10.7-mac-beta.25/COFdraw-macOS-arm64.zip) or the [Intel (x86_64) ZIP](https://github.com/zzhenglab/COFdraw/releases/download/v0.10.7-mac-beta.25/COFdraw-macOS-x86_64.zip). Extract the ZIP, move **COFdraw.app** to Applications, and follow the first-open instructions for your build. [Mac beta downloads and tested macOS versions](https://github.com/zzhenglab/COFdraw/releases/tag/v0.10.7-mac-beta.25) |
+| iPhone or iPad | Open [COFdraw Online](https://zzhenglab.github.io/COFdraw/) in Safari and choose **Share → Add to Home Screen**. Enable **Open as Web App** if shown. An internet connection is required. |
+
+The [iOS developer build](https://github.com/zzhenglab/COFdraw/actions/workflows/ios.yml) opens the online editor in WebKit and supports the native share sheet. The workflow produces a simulator build and an unsigned device build for iOS 16 or later. To run it on your own device, use XcodeGen in [packaging/ios](packaging/ios), then select a signing team in Xcode.
 
 ## From building blocks to a figure
 
